@@ -5,7 +5,7 @@ and your sessions are stored only on your phone.
 
 ## What it does
 
-- Log live and online sessions: cash games, tournaments and sit & gos, with buy-ins, rebuys and cash-outs
+- Log IRL and online sessions, either live as you play or after the game: cash games, tournaments and sit & gos, with buy-ins, rebuys and cash-outs
 - Live session timer with rebuys, a session loss limit and break reminders
 - Graphs, stats, live vs online comparison, results calendar and a luck-or-skill check
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image

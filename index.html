@@ -898,7 +898,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -907,7 +907,7 @@ const DAY = 86400000;
 const GAME_LIST = ["No-Limit Hold'em", 'Pot-Limit Omaha', 'PLO5', 'PLO6', 'Double-board PLO', "Dealer's choice", 'Short Deck', "Limit Hold'em", 'Mixed games'];
 const GAME_SHORT = { "No-Limit Hold'em": 'NLHE', 'Pot-Limit Omaha': 'PLO', "Limit Hold'em": 'LHE' };
 const FORMAT_NAME = { cash: 'Cash game', mtt: 'Tournament', sng: 'Sit & Go' };
-const WHERE_NAME = { live: 'Live', online: 'Online' };
+const WHERE_NAME = { live: 'IRL', online: 'Online' }; // where you played; a 'live session' is the timer
 const CURRENCIES = [
   ['GBP', 'British pound'], ['EUR', 'Euro'], ['USD', 'US dollar (use for USDT)'], ['CAD', 'Canadian dollar'],
   ['AUD', 'Australian dollar'], ['NZD', 'New Zealand dollar'], ['CHF', 'Swiss franc'], ['SEK', 'Swedish krona'],
@@ -918,7 +918,7 @@ const RANGES = [
   ['all', 'All time', 'all time'], ['month', 'This month', 'this month'], ['30d', 'Last 30 days', 'last 30 days'],
   ['90d', 'Last 90 days', 'last 90 days'], ['ytd', 'This year', 'this year'], ['12m', 'Last 12 months', 'last 12 months'],
 ];
-const WHERE_FILTERS = [['all', 'Live & online'], ['live', 'Live only'], ['online', 'Online only']];
+const WHERE_FILTERS = [['all', 'IRL & online'], ['live', 'IRL only'], ['online', 'Online only']];
 const FORMAT_FILTERS = [['all', 'All formats'], ['cash', 'Cash games'], ['mtt', 'Tournaments'], ['sng', 'Sit & Gos']];
 
 /* ---------- small utilities */
@@ -1261,7 +1261,7 @@ function scopePhrase() {
   const f = UI.filters;
   const parts = [];
   const fmt = { cash: 'cash games', mtt: 'tournaments', sng: 'sit & gos' }[f.format];
-  if (f.where !== 'all') parts.push(f.where + ' ' + (fmt || 'games'));
+  if (f.where !== 'all') parts.push((f.where === 'live' ? 'IRL' : 'online') + ' ' + (fmt || 'games'));
   else if (fmt) parts.push(fmt);
   if (f.game !== 'all') parts.push(parts.length ? f.game : f.game + ' games');
   const range = RANGES.find((r) => r[0] === f.range)[2];
@@ -1353,7 +1353,7 @@ function tourneyStats(list) {
 
 /* ---------- breakdowns */
 const DIMENSIONS = [
-  ['stakes', 'Stakes'], ['game', 'Game'], ['venue', 'Venue'], ['format', 'Format'], ['where', 'Live or online'],
+  ['stakes', 'Stakes'], ['game', 'Game'], ['venue', 'Venue'], ['format', 'Format'], ['where', 'IRL or online'],
   ['weekday', 'Day'], ['tod', 'Time of day'], ['length', 'Length'], ['tags', 'Tags'],
 ];
 const ORDERED_DIMS = new Set(['stakes', 'format', 'where', 'weekday', 'tod', 'length']);
@@ -1932,9 +1932,9 @@ function kvHTML(items, cls = '') {
 function emptyHTML() {
   return `<section class="empty">${STACK_SVG}
     <h2>Your graph starts with your first session</h2>
-    <p>Start the timer when you sit down at a table, or log a game you’ve already played.</p>
-    <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Add rebuys as you go, then cash out</span></button>
-    <button class="btn secondary" data-act="add-session">Log a finished session</button>
+    <p>Track a session as you play, or log one after it’s finished. Either way it can be IRL or online.</p>
+    <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Track it as you play, with a timer and rebuys</span></button>
+    <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played</span></button>
     <button class="btn quiet" data-act="demo-add">Try the app with sample data</button></section>`;
 }
 function noMatchHTML() {
@@ -1964,9 +1964,9 @@ function homeHTML() {
     <p class="hero-value ${pol(sm.profit)}">${esc(money(sm.profit, { sign: true }))}</p>
     <p class="hero-sub">${esc(sub)}.</p>
   </section>
-  ${UI.tables.cum ? cumTableHTML(list) : `<div class="chart" data-chart="cum" aria-label="Cumulative results graph"></div>${gs.mode === 'split' ? `<div class="legend"><span><i style="background:var(--s1)"></i>Live</span><span><i style="background:var(--s2)"></i>Online</span></div>` : ''}`}
+  ${UI.tables.cum ? cumTableHTML(list) : `<div class="chart" data-chart="cum" aria-label="Cumulative results graph"></div>${gs.mode === 'split' ? `<div class="legend"><span><i style="background:var(--s1)"></i>IRL</span><span><i style="background:var(--s2)"></i>Online</span></div>` : ''}`}
   <div class="chart-ctrl">
-    <div class="seg" role="group" aria-label="Lines">${segBtn('graph-mode', 'total', 'Total', gs.mode)}${segBtn('graph-mode', 'split', 'Live/online', gs.mode)}</div>
+    <div class="seg" role="group" aria-label="Lines">${segBtn('graph-mode', 'total', 'Total', gs.mode)}${segBtn('graph-mode', 'split', 'IRL/online', gs.mode)}</div>
     <div class="seg" role="group" aria-label="Horizontal axis">${segBtn('graph-x', 'date', 'Date', gs.x)}${segBtn('graph-x', 'n', 'Sessions', gs.x)}</div>
     <button class="mini-btn icon-only" data-act="toggle-table" data-id="cum" aria-label="${UI.tables.cum ? 'Show as graph' : 'Show as table'}" title="${UI.tables.cum ? 'Show as graph' : 'Show as table'}">${UI.tables.cum ? ICON.chart : ICON.table}</button>
   </div>
@@ -1992,8 +1992,8 @@ function liveOnlineHTML(list) {
   const a = summarize(L), b = summarize(O);
   const cell = (v, cls = '') => `<td class="${cls}">${esc(v)}</td>`;
   const row = (label, f, colored) => `<tr><th scope="row">${esc(label)}</th>${[a, b].map((x) => { const r = f(x); return cell(r[0], colored && r[1] != null ? pol(r[1]) : ''); }).join('')}</tr>`;
-  return `<section class="sec"><div class="sec-h"><h2>Live vs online</h2></div>
-    <table class="vs"><thead><tr><td></td><th scope="col"><i style="background:var(--s1)"></i>Live</th><th scope="col"><i style="background:var(--s2)"></i>Online</th></tr></thead><tbody>
+  return `<section class="sec"><div class="sec-h"><h2>IRL vs online</h2></div>
+    <table class="vs"><thead><tr><td></td><th scope="col"><i style="background:var(--s1)"></i>IRL</th><th scope="col"><i style="background:var(--s2)"></i>Online</th></tr></thead><tbody>
       ${row('Profit', (x) => [money(x.profit, { sign: true }), x.profit], true)}
       ${row('Hourly rate', (x) => [x.hourly == null ? '—' : money(x.hourly, { sign: true }), x.hourly], true)}
       ${row('Win rate', (x) => [pct(x.winRate)])}
@@ -2040,13 +2040,13 @@ function drawCum(host) {
   if (gs.mode === 'split') {
     const sp = splitSeries(list, gs.x);
     lineChart(host, {
-      series: [{ name: 'Live', color: 'var(--s1)', pts: sp.live }, { name: 'Online', color: 'var(--s2)', pts: sp.online }],
+      series: [{ name: 'IRL', color: 'var(--s1)', pts: sp.live }, { name: 'Online', color: 'var(--s2)', pts: sp.online }],
       xType, endLabels: true, height: 230, skipFirst: true,
-      aria: `Running total for live and online sessions. Live ${money(sp.live[sp.live.length - 1].y, { sign: true })}, online ${money(sp.online[sp.online.length - 1].y, { sign: true })}.`,
+      aria: `Running total for IRL and online sessions. IRL ${money(sp.live[sp.live.length - 1].y, { sign: true })}, online ${money(sp.online[sp.online.length - 1].y, { sign: true })}.`,
       tip: (i) => {
         const s = list[i - 1];
         const row = (name, color, v) => `<span class="row"><span class="key" style="background:${color}"></span><strong class="${v < -0.004 ? 'tneg' : ''}">${esc(money(v, { sign: true }))}</strong><span class="t2">${name}</span></span>`;
-        return `${row('Live', 'var(--s1)', sp.live[i].y)}${row('Online', 'var(--s2)', sp.online[i].y)}<span class="t2">After ${esc(when(s))}, ${esc(s.venue || WHERE_NAME[s.where])}</span>`;
+        return `${row('IRL', 'var(--s1)', sp.live[i].y)}${row('Online', 'var(--s2)', sp.online[i].y)}<span class="t2">After ${esc(when(s))}, ${esc(s.venue || WHERE_NAME[s.where])}</span>`;
       },
     });
     return;
@@ -2346,7 +2346,7 @@ function openFilter(key) {
     : key === 'where' ? WHERE_FILTERS
       : key === 'format' ? FORMAT_FILTERS
         : [['all', 'All games'], ...gamesPlayed().map((g) => [g, g])];
-  const title = { range: 'Time range', where: 'Live or online', format: 'Format', game: 'Game' }[key];
+  const title = { range: 'Time range', where: 'IRL or online', format: 'Format', game: 'Game' }[key];
   const cur = UI.filters[key];
   openSheet({
     title,
@@ -2358,8 +2358,9 @@ function openAddMenu() {
   const last = (real.length ? real : DB.sessions)[(real.length ? real : DB.sessions).length - 1];
   openSheet({
     title: 'Add a session',
-    body: `<button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Starts a timer. Add rebuys as you go, then cash out.</span></button>
-      <button class="btn secondary" data-act="add-session">Log a finished session</button>
+    body: `<p class="help" style="margin:0 0 14px">Both work for IRL and online games. You choose which on the next screen.</p>
+      <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Track it as you play, with a timer and rebuys</span></button>
+      <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played</span></button>
       ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}`,
   });
 }
@@ -2452,7 +2453,7 @@ function sessionFormHTML(m, mode) {
   if (!curs.includes(cur)) curs.push(cur);
   const auto = mode === 'new' || live ? ' data-auto="1"' : '';
   return `<form class="form" data-form="${mode}" data-id="${esc(m.id || '')}" data-demo="${m.demo ? 1 : 0}" novalidate>
-  <div class="field"><span class="lbl">Where</span>${segHTML('where', [['live', 'Live'], ['online', 'Online']], m.where)}</div>
+  <div class="field"><span class="lbl">Where you’re playing</span>${segHTML('where', [['live', 'IRL'], ['online', 'Online']], m.where)}</div>
   <div class="field"><span class="lbl">Format</span>${segHTML('format', [['cash', 'Cash'], ['mtt', 'Tournament'], ['sng', 'Sit & Go']], m.format)}</div>
   <div class="field"><label class="lbl" for="f-game">Game</label>${gameSelectHTML(m.game)}</div>
   <div class="field"><label class="lbl" for="f-venue" data-lbl-live="Venue" data-lbl-online="Site">${m.where === 'online' ? 'Site' : 'Venue'}</label>
@@ -2966,7 +2967,7 @@ function settingsBodyHTML() {
   const missing = [...new Set([...DB.sessions.map((s) => s.currency), ...DB.txns.map((t) => t.currency)])].filter((c) => c !== st.currency && !(Number(st.rates[c]) > 0));
   const defRow = (w) => {
     const d = st.defaults[w];
-    return `<p class="set-sub">${w === 'live' ? 'Live sessions' : 'Online sessions'}</p>
+    return `<p class="set-sub">${w === 'live' ? 'IRL sessions' : 'Online sessions'}</p>
       <div class="field"><label class="lbl" for="d-${w}-v">${w === 'live' ? 'Venue' : 'Site'}</label><input class="in" id="d-${w}-v" data-set="def" data-w="${w}" data-k="venue" value="${esc(d.venue || '')}" autocapitalize="words" maxlength="80"></div>
       <div class="row2"><div class="field"><label class="lbl" for="d-${w}-sb">Small blind</label>${moneyInput(`d-${w}-sb`, 'x', d.sb, st.currency, `data-set="def" data-w="${w}" data-k="sb"`)}</div><div class="field"><label class="lbl" for="d-${w}-bb">Big blind</label>${moneyInput(`d-${w}-bb`, 'x', d.bb, st.currency, `data-set="def" data-w="${w}" data-k="bb"`)}</div></div>
       <div class="field" style="margin-top:18px"><label class="lbl" for="d-${w}-bi">Buy-in</label>${moneyInput(`d-${w}-bi`, 'x', d.buyIn, st.currency, `data-set="def" data-w="${w}" data-k="buyIn"`)}</div>`;
@@ -2989,7 +2990,7 @@ function settingsBodyHTML() {
     <button type="button" class="btn secondary" style="margin-top:10px" data-act="cur-add">${ICON.plus}Add currency</button>
   </div>
   <div class="set-group"><h3>New session defaults</h3><p class="help">Filled in for you when you log or start a session. Leave the blinds blank for home games.</p>
-    <div class="field"><span class="lbl">Start new sessions as</span><div class="seg full" role="group">${[['live', 'Live'], ['online', 'Online']].map(([v, l]) => `<button type="button" data-act="set-def-where" data-v="${v}" aria-pressed="${st.defaults.where === v}">${l}</button>`).join('')}</div></div>
+    <div class="field"><span class="lbl">Start new sessions as</span><div class="seg full" role="group">${[['live', 'IRL'], ['online', 'Online']].map(([v, l]) => `<button type="button" data-act="set-def-where" data-v="${v}" aria-pressed="${st.defaults.where === v}">${l}</button>`).join('')}</div></div>
     ${defRow('live')}${defRow('online')}
   </div>
   <div class="set-group"><h3>Goals and limits</h3>
@@ -3304,7 +3305,12 @@ const ACTIONS = {
     const g = el.closest('[data-seg]');
     g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
     const f = el.closest('form');
-    if (g.dataset.seg === 'where' && f && f.dataset.form !== 'edit') applyDefaults(f, el.dataset.v);
+    if (g.dataset.seg === 'where' && f) {
+      if (f.dataset.form !== 'edit') applyDefaults(f, el.dataset.v);
+      const vc = f.querySelector('[data-chips="venue"]'), sc = f.querySelector('[data-chips="stakes"]');
+      if (vc) vc.innerHTML = venueChipsHTML(el.dataset.v);
+      if (sc) sc.innerHTML = stakesChipsHTML(el.dataset.v);
+    }
     formUpdate(f);
   },
   'pick-venue': (el) => { const i = el.closest('form').querySelector('[data-f="venue"]'); i.value = el.dataset.v; i.dataset.auto = '0'; },
