@@ -883,6 +883,37 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 /* ---------- live alerts */
 .live-alerts { margin-top: 2px; }
 
+/* ---------- sites */
+.site-chips + .in { margin-top: 10px; }
+.opt-list button > span { padding: 9px 0; }
+.opt-list button small { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 450; color: var(--ink-2); }
+.site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.site-row:active { background: var(--seg); }
+.site-row > svg { flex: none; width: 18px; height: 18px; color: var(--ink-3); }
+.sr-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sr-name { font-size: 17px; font-weight: 620; }
+.sr-name .badge { vertical-align: 2px; }
+.site-row small { color: var(--ink-2); font-size: 13.5px; }
+.compare .sec-h { align-items: center; }
+.compare .sec-h .seg button { height: 30px; padding: 0 11px; font-size: 14px; }
+.vs.sites th, .vs.sites td { font-size: 15px; }
+.vs.sites thead th { padding-left: 10px; white-space: nowrap; }
+.vs.sites thead th:first-child { text-align: left; padding-left: 0; }
+.vs.sites tbody td { width: auto; padding-left: 10px; white-space: nowrap; }
+.vs.sites tbody td:last-child { width: 15%; }
+.vs.sites tbody th { color: var(--ink); font-weight: 620; font-size: 15px; line-height: 1.25; }
+.vs.sites tbody th small { display: block; color: var(--ink-2); font-size: 12.5px; font-weight: 500; }
+
 </style>
 </head>
 <body>
@@ -898,7 +929,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -920,6 +951,13 @@ const RANGES = [
 ];
 const WHERE_FILTERS = [['all', 'IRL & online'], ['live', 'IRL only'], ['online', 'Online only']];
 const FORMAT_FILTERS = [['all', 'All formats'], ['cash', 'Cash games'], ['mtt', 'Tournaments'], ['sng', 'Sit & Gos']];
+const NO_FILTERS = () => ({ range: 'all', where: 'all', format: 'all', game: 'all', site: 'all' });
+/** The places you play. Stakes here fill in a new session when you pick the site. */
+const DEFAULT_SITES = [
+  { name: 'Home game', where: 'live', sb: null, bb: null, buyIn: 10, currency: null },
+  { name: 'CoinPoker', where: 'online', sb: 0.1, bb: 0.25, buyIn: 25, currency: null },
+  { name: 'Unibet', where: 'online', sb: null, bb: null, buyIn: null, currency: null },
+];
 
 /* ---------- small utilities */
 const $ = (s, r = document) => r.querySelector(s);
@@ -999,7 +1037,7 @@ let STORAGE_OK = true;
 const UI = {
   tab: 'home',
   hide: false,
-  filters: { range: 'all', where: 'all', format: 'all', game: 'all' },
+  filters: NO_FILTERS(),
   search: '',
   tables: {},
   lastDeleted: null,
@@ -1033,6 +1071,8 @@ function defaultDB() {
       bankroll: { start: null, startMs: null, cashBuyIns: 30, mttBuyIns: 100, demo: false },
       goals: { profit: null, hours: null, lossLimit: null, sessionLimit: null, sessionHours: null },
       customGames: [],
+      sites: DEFAULT_SITES.map((x) => ({ ...x })),
+      compare: 'where',
       lastBackupMs: null,
       installHintDone: false,
       backupNagUntil: 0,
@@ -1103,6 +1143,48 @@ function cleanLive(l, baseCur) {
   return { ...s, endMs: null, buyIns: buyIns.length ? buyIns : [{ amt: 0, ms: s.startMs }], nextAlertMs: Number(l.nextAlertMs) || null, alertHours: Number(l.alertHours) || null };
 }
 
+const siteKey = (name) => String(name || '').trim().toLowerCase();
+function cleanSite(x) {
+  if (!x || typeof x !== 'object') return null;
+  const name = String(x.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!name) return null;
+  const n = (v) => { const r = numOrNull(v); return r != null && r >= 0 ? r : null; };
+  return {
+    name,
+    where: x.where === 'online' ? 'online' : 'live',
+    sb: n(x.sb), bb: n(x.bb), buyIn: n(x.buyIn),
+    currency: typeof x.currency === 'string' && /^[A-Z]{3}$/.test(x.currency) ? x.currency : null,
+  };
+}
+function cleanSites(arr) {
+  const seen = new Set();
+  return (Array.isArray(arr) ? arr : []).map(cleanSite).filter((x) => x && !seen.has(siteKey(x.name)) && seen.add(siteKey(x.name))).slice(0, 40);
+}
+/** Data saved before sites existed: start from the usual three, keep the old per-session defaults, and add every venue already used. */
+function migrateSites(settings, sessions) {
+  const list = DEFAULT_SITES.map((x) => ({ ...x }));
+  const find = (name) => list.find((x) => siteKey(x.name) === siteKey(name));
+  ['live', 'online'].forEach((w) => {
+    const d = settings.defaults && settings.defaults[w];
+    if (!d || !String(d.venue || '').trim()) return;
+    let site = find(d.venue);
+    if (!site) { site = { name: String(d.venue).trim(), where: w, currency: null }; list.push(site); }
+    site.sb = d.sb ?? null; site.bb = d.bb ?? null; site.buyIn = d.buyIn ?? null;
+  });
+  const used = new Map();
+  sessions.forEach((s) => {
+    const k = siteKey(s.venue);
+    if (!k) return;
+    const e = used.get(k) || { name: s.venue.trim(), live: 0, online: 0 };
+    e[s.where]++;
+    used.set(k, e);
+  });
+  [...used.values()].sort((a, b) => (b.live + b.online) - (a.live + a.online)).forEach((e) => {
+    if (!find(e.name)) list.push({ name: e.name, where: e.online > e.live ? 'online' : 'live' });
+  });
+  return cleanSites(list);
+}
+
 function normalize(d) {
   const def = defaultDB();
   if (!d || typeof d !== 'object') return def;
@@ -1118,6 +1200,8 @@ function normalize(d) {
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
+  settings.sites = d.settings && Array.isArray(d.settings.sites) ? cleanSites(d.settings.sites) : migrateSites(settings, out.sessions);
+  if (!['where', 'site'].includes(settings.compare)) settings.compare = 'where';
   return out;
 }
 
@@ -1250,7 +1334,8 @@ function rangeStart(r) {
 function matchesFilters(s, f = UI.filters) {
   return (f.where === 'all' || s.where === f.where)
     && (f.format === 'all' || s.format === f.format)
-    && (f.game === 'all' || s.game === f.game);
+    && (f.game === 'all' || s.game === f.game)
+    && (!f.site || f.site === 'all' || siteKey(s.venue) === f.site);
 }
 function filtered() {
   const from = rangeStart(UI.filters.range);
@@ -1261,7 +1346,8 @@ function scopePhrase() {
   const f = UI.filters;
   const parts = [];
   const fmt = { cash: 'cash games', mtt: 'tournaments', sng: 'sit & gos' }[f.format];
-  if (f.where !== 'all') parts.push((f.where === 'live' ? 'IRL' : 'online') + ' ' + (fmt || 'games'));
+  if (f.site && f.site !== 'all') parts.push(siteLabel(f.site) + (fmt ? ' ' + fmt : ''));
+  else if (f.where !== 'all') parts.push((f.where === 'live' ? 'IRL' : 'online') + ' ' + (fmt || 'games'));
   else if (fmt) parts.push(fmt);
   if (f.game !== 'all') parts.push(parts.length ? f.game : f.game + ' games');
   const range = RANGES.find((r) => r[0] === f.range)[2];
@@ -1353,7 +1439,7 @@ function tourneyStats(list) {
 
 /* ---------- breakdowns */
 const DIMENSIONS = [
-  ['stakes', 'Stakes'], ['game', 'Game'], ['venue', 'Venue'], ['format', 'Format'], ['where', 'IRL or online'],
+  ['stakes', 'Stakes'], ['venue', 'Site'], ['game', 'Game'], ['format', 'Format'], ['where', 'IRL or online'],
   ['weekday', 'Day'], ['tod', 'Time of day'], ['length', 'Length'], ['tags', 'Tags'],
 ];
 const ORDERED_DIMS = new Set(['stakes', 'format', 'where', 'weekday', 'tod', 'length']);
@@ -1361,7 +1447,7 @@ function groupKeys(s, dim) {
   switch (dim) {
     case 'stakes': return [stakesInfo(s)];
     case 'game': return [{ key: s.game, label: s.game }];
-    case 'venue': return [{ key: (s.venue || '').toLowerCase() || '—', label: s.venue || 'No venue' }];
+    case 'venue': { const k = siteKey(s.venue); return [{ key: k || '—', label: k ? siteLabel(k) : 'No site', order: k ? undefined : 1e9 }]; }
     case 'format': return [{ key: s.format, label: FORMAT_NAME[s.format], order: { cash: 0, mtt: 1, sng: 2 }[s.format] }];
     case 'where': return [{ key: s.where, label: WHERE_NAME[s.where], order: s.where === 'live' ? 0 : 1 }];
     case 'weekday': {
@@ -1817,6 +1903,7 @@ const ICON = {
   eye: I('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
   eyeOff: I('<path d="M3.5 3.5l17 17"/><path d="M10.4 5.7A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.8M6.7 6.7A16.6 16.6 0 0 0 2.5 12S6 18.5 12 18.5c1.8 0 3.4-.6 4.8-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
   chev: I('<path d="m6 9 6 6 6-6"/>'),
+  next: I('<path d="m9 6 6 6-6 6"/>'),
   close: I('<path d="M6 6l12 12M18 6 6 18"/>'),
   plus: I('<path d="M12 5v14M5 12h14"/>'),
   table: I('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>'),
@@ -1850,6 +1937,7 @@ function railHTML() {
   const filters = t === 'bankroll' || (t === 'sessions' && UI.sessView === 'hands') ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
     ${pill('range', RANGES.find((r) => r[0] === f.range)[1], f.range !== 'all')}
     ${pill('where', WHERE_FILTERS.find((r) => r[0] === f.where)[1], f.where !== 'all')}
+    ${pill('site', f.site === 'all' ? 'All sites' : siteLabel(f.site), f.site !== 'all')}
     ${pill('format', FORMAT_FILTERS.find((r) => r[0] === f.format)[1], f.format !== 'all')}
     ${pill('game', f.game === 'all' ? 'All games' : f.game, f.game !== 'all')}
     ${anyFilter() ? '<button class="pill plain" data-act="reset-filters">Reset</button>' : ''}
@@ -1978,30 +2066,12 @@ function homeHTML() {
     ['Current run', streak],
     ['Biggest downswing', sm.dd > 0 ? money(-sm.dd, { sign: true }) : '—', null, sm.dd > 0 ? 'neg' : ''],
   ])}
-  ${liveOnlineHTML(list)}
+  ${compareHTML(list)}
   ${goals}
   ${showMonths ? `<section class="sec"><div class="sec-h"><h2>By month</h2><button class="mini-btn" data-act="toggle-table" data-id="months">${UI.tables.months ? ICON.chart + 'Chart' : ICON.table + 'Table'}</button></div>
     ${UI.tables.months ? monthsTableHTML(months) : `<div class="chart" data-chart="months"></div>`}</section>` : ''}
   <section class="sec"><div class="sec-h"><h2>Recent sessions</h2>${list.length > 5 ? '<button class="link-btn" data-act="tab" data-tab="sessions">See all</button>' : ''}</div>
     ${recent.map(sessionRow).join('')}</section>`;
-}
-function liveOnlineHTML(list) {
-  if (UI.filters.where !== 'all') return '';
-  const L = list.filter((s) => s.where === 'live'), O = list.filter((s) => s.where === 'online');
-  if (!L.length || !O.length) return '';
-  const a = summarize(L), b = summarize(O);
-  const cell = (v, cls = '') => `<td class="${cls}">${esc(v)}</td>`;
-  const row = (label, f, colored) => `<tr><th scope="row">${esc(label)}</th>${[a, b].map((x) => { const r = f(x); return cell(r[0], colored && r[1] != null ? pol(r[1]) : ''); }).join('')}</tr>`;
-  return `<section class="sec"><div class="sec-h"><h2>IRL vs online</h2></div>
-    <table class="vs"><thead><tr><td></td><th scope="col"><i style="background:var(--s1)"></i>IRL</th><th scope="col"><i style="background:var(--s2)"></i>Online</th></tr></thead><tbody>
-      ${row('Profit', (x) => [money(x.profit, { sign: true }), x.profit], true)}
-      ${row('Hourly rate', (x) => [x.hourly == null ? '—' : money(x.hourly, { sign: true }), x.hourly], true)}
-      ${row('Win rate', (x) => [pct(x.winRate)])}
-      ${row('Average session', (x) => [money(x.avg, { sign: true }), x.avg], true)}
-      ${row('Sessions', (x) => [String(x.n)])}
-      ${row('Hours played', (x) => [x.hours ? fmtHours(x.hours) : '—'])}
-      ${row('Biggest downswing', (x) => [x.dd > 0 ? money(-x.dd, { sign: true }) : '—', x.dd > 0 ? -1 : null], true)}
-    </tbody></table></section>`;
 }
 function segBtn(act, v, label, cur) { return `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${esc(label)}</button>`; }
 function goalsHTML() {
@@ -2345,12 +2415,13 @@ function openFilter(key) {
   const opts = key === 'range' ? RANGES.map((r) => [r[0], r[1]])
     : key === 'where' ? WHERE_FILTERS
       : key === 'format' ? FORMAT_FILTERS
-        : [['all', 'All games'], ...gamesPlayed().map((g) => [g, g])];
-  const title = { range: 'Time range', where: 'IRL or online', format: 'Format', game: 'Game' }[key];
+        : key === 'site' ? [['all', 'All sites'], ...siteFilterOptions()]
+          : [['all', 'All games'], ...gamesPlayed().map((g) => [g, g])];
+  const title = { range: 'Time range', where: 'IRL or online', format: 'Format', game: 'Game', site: 'Site' }[key];
   const cur = UI.filters[key];
   openSheet({
     title,
-    body: `<ul class="opt-list" role="radiogroup" aria-label="${esc(title)}">${opts.map(([v, l]) => `<li><button role="radio" aria-checked="${cur === v}" data-act="set-filter" data-key="${key}" data-v="${esc(v)}"><span>${esc(l)}</span>${cur === v ? ICON.check : ''}</button></li>`).join('')}</ul>`,
+    body: `<ul class="opt-list" role="radiogroup" aria-label="${esc(title)}">${opts.map(([v, l, sub]) => `<li><button role="radio" aria-checked="${cur === v}" data-act="set-filter" data-key="${key}" data-v="${esc(v)}"><span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${cur === v ? ICON.check : ''}</button></li>`).join('')}</ul>`,
   });
 }
 function openAddMenu() {
@@ -2370,22 +2441,24 @@ function sessionModel(t = {}) {
   const where = t.where || DB.settings.defaults.where || 'live';
   const d = DB.settings.defaults[where] || {};
   const has = (k) => Object.prototype.hasOwnProperty.call(t, k);
+  const venue = has('venue') ? t.venue : defaultSiteName(where);
+  const sd = siteDefaults(venue);
   return {
     id: t.id || null,
     demo: !!t.demo,
     where,
     format: t.format || d.format || 'cash',
     game: t.game || d.game || GAME_LIST[0],
-    venue: has('venue') ? t.venue : d.venue || '',
-    sb: has('sb') ? t.sb : d.sb ?? null,
-    bb: has('bb') ? t.bb : d.bb ?? null,
-    buyIns: t.buyIns && t.buyIns.length ? t.buyIns.slice() : [d.buyIn ?? null],
+    venue,
+    sb: has('sb') ? t.sb : sd.sb,
+    bb: has('bb') ? t.bb : sd.bb,
+    buyIns: t.buyIns && t.buyIns.length ? t.buyIns.slice() : [sd.buyIn],
     fee: t.fee ?? null,
     cashOut: t.cashOut ?? null,
     position: t.position ?? null,
     entrants: t.entrants ?? null,
     hands: t.hands ?? null,
-    currency: t.currency || base(),
+    currency: t.currency || (sd.currency && (sd.currency === base() || Number(DB.settings.rates[sd.currency]) > 0) ? sd.currency : base()),
     tags: t.tags || [],
     notes: t.notes || '',
     startMs: t.startMs || roundTo15(Date.now() - 3 * HOUR),
@@ -2404,27 +2477,22 @@ function gameSelectHTML(game) {
   return `<select class="in" id="f-game" data-f="game">${games.map((g) => `<option value="${esc(g)}"${g === game ? ' selected' : ''}>${esc(g)}</option>`).join('')}<option value="__custom">Another game…</option></select>
     <input class="in" data-f="gameCustom" placeholder="Name of the game" autocapitalize="words" maxlength="60" hidden style="margin-top:8px">`;
 }
-function venueChipsHTML(where) {
+function stakesChipsHTML(where, venue) {
   const counts = new Map();
-  DB.sessions.forEach((s) => { if (s.where === where && s.venue) counts.set(s.venue, (counts.get(s.venue) || 0) + 1); });
-  const d = DB.settings.defaults[where] && DB.settings.defaults[where].venue;
-  if (d && !counts.has(d)) counts.set(d, 0.5);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
-    .map(([v]) => `<button type="button" class="chip" data-act="pick-venue" data-v="${esc(v)}">${esc(v)}</button>`).join('');
-}
-function stakesChipsHTML(where) {
-  const counts = new Map();
-  DB.sessions.forEach((s) => {
-    if (s.where !== where || s.format !== 'cash' || !(s.bb > 0)) return;
+  const pool = DB.sessions.filter((s) => s.where === where && s.format === 'cash' && s.bb > 0);
+  const k0 = siteKey(venue);
+  const here = k0 ? pool.filter((s) => siteKey(s.venue) === k0) : [];
+  (here.length ? here : pool).forEach((s) => {
     const k = `${s.sb || ''}|${s.bb}|${s.currency}`;
     const e = counts.get(k) || { n: 0, s };
     e.n++;
     counts.set(k, e);
   });
-  const d = DB.settings.defaults[where];
-  if (d && d.bb > 0) {
-    const k = `${d.sb || ''}|${d.bb}|${base()}`;
-    if (!counts.has(k)) counts.set(k, { n: 0.5, s: { sb: d.sb, bb: d.bb, currency: base() } });
+  const site = findSite(venue);
+  if (site && site.bb > 0) {
+    const cur = site.currency || base();
+    const k = `${site.sb || ''}|${site.bb}|${cur}`;
+    if (!counts.has(k)) counts.set(k, { n: 0.5, s: { sb: site.sb, bb: site.bb, currency: cur } });
   }
   return [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 5)
     .map(({ s }) => `<button type="button" class="chip" data-act="pick-stakes" data-sb="${s.sb ?? ''}" data-bb="${s.bb}">${esc((s.sb > 0 ? blind(s.sb, s.currency) + '/' : '') + blind(s.bb, s.currency))}</button>`).join('');
@@ -2456,12 +2524,12 @@ function sessionFormHTML(m, mode) {
   <div class="field"><span class="lbl">Where you’re playing</span>${segHTML('where', [['live', 'IRL'], ['online', 'Online']], m.where)}</div>
   <div class="field"><span class="lbl">Format</span>${segHTML('format', [['cash', 'Cash'], ['mtt', 'Tournament'], ['sng', 'Sit & Go']], m.format)}</div>
   <div class="field"><label class="lbl" for="f-game">Game</label>${gameSelectHTML(m.game)}</div>
-  <div class="field"><label class="lbl" for="f-venue" data-lbl-live="Venue" data-lbl-online="Site">${m.where === 'online' ? 'Site' : 'Venue'}</label>
-    <input class="in" id="f-venue" data-f="venue" value="${esc(m.venue)}"${auto} autocomplete="off" autocapitalize="words" maxlength="80" placeholder="${m.where === 'online' ? 'e.g. CoinPoker' : 'e.g. Home game'}">
-    <div class="chips" data-chips="venue">${venueChipsHTML(m.where)}</div></div>
+  <div class="field"><span class="lbl" id="f-venue-l" data-lbl-live="Venue" data-lbl-online="Site">${m.where === 'online' ? 'Site' : 'Venue'}</span>
+    <div class="chips wrap site-chips" role="group" aria-labelledby="f-venue-l" data-chips="venue">${venueChipsHTML(m.where, m.venue)}</div>
+    <input class="in" id="f-venue" data-f="venue" value="${esc(m.venue)}"${auto} aria-labelledby="f-venue-l" autocomplete="off" autocapitalize="words" maxlength="80" placeholder="${m.where === 'online' ? 'Name of the site' : 'Name of the venue'}"${isSiteOf(m.venue, m.where) || !m.venue ? ' hidden' : ''}></div>
   <div class="field" data-show="cash"${tour ? ' hidden' : ''}><span class="lbl">Blinds</span>
     <div class="row2">${moneyInput('f-sb', 'sb', m.sb, cur, `aria-label="Small blind" placeholder="Small"${auto}`)}${moneyInput('f-bb', 'bb', m.bb, cur, `aria-label="Big blind" placeholder="Big"${auto}`)}</div>
-    <div class="chips" data-chips="stakes">${stakesChipsHTML(m.where)}</div>
+    <div class="chips" data-chips="stakes">${stakesChipsHTML(m.where, m.venue)}</div>
     <p class="help">Leave these blank for a home game where you just buy in.</p></div>
   <div class="field"><label class="lbl" for="f-bi0">Buy-in</label>${moneyInput('f-bi0', 'buyin0', m.buyIns[0], cur, auto)}</div>
   <div class="field" data-show="tour"${tour ? '' : ' hidden'}><label class="lbl" for="f-fee">Fee</label>${moneyInput('f-fee', 'fee', m.fee || null, cur)}<p class="help">The rake on top of the buy-in, if it’s listed separately.</p></div>
@@ -2477,7 +2545,7 @@ function sessionFormHTML(m, mode) {
     <div class="row2"><div class="field"><label class="lbl" for="f-start">Started</label><input class="in" type="time" id="f-start" data-f="start" value="${hhmm(m.startMs)}"></div>
       <div class="field"><label class="lbl" for="f-end">Finished</label><input class="in" type="time" id="f-end" data-f="end" value="${m.endMs ? hhmm(m.endMs) : ''}"></div></div>
     <p class="help" data-dur style="margin:6px 0 18px"></p>`}
-  ${curs.length > 1 ? `<div class="field"><label class="lbl" for="f-cur">Currency</label><select class="in" id="f-cur" data-f="currency">${curs.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(cur)}">`}
+  ${curs.length > 1 ? `<div class="field"><label class="lbl" for="f-cur">Currency</label><select class="in" id="f-cur" data-f="currency"${auto}>${curs.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(cur)}">`}
   ${live ? '' : `<details class="more"${m.hands || m.tags.length || m.notes ? ' open' : ''}><summary>More details${ICON.chev}</summary>
     <div class="field" data-show="cash"${tour ? ' hidden' : ''}><label class="lbl" for="f-hands">Hands played</label><input class="in" id="f-hands" data-f="hands" inputmode="numeric" value="${esc(m.hands ?? '')}" placeholder="From the poker client"><p class="help">Adds bb/100 to your stats for cash games.</p></div>
     <div class="field"><label class="lbl" for="f-tags">Tags</label><input class="in" id="f-tags" data-f="tags" value="${esc(m.tags.join(', '))}" autocapitalize="off" placeholder="e.g. bomb pots, deep stack"><div class="chips" data-chips="tags">${tagChipsHTML()}</div><p class="help">Separate tags with commas. Stats can break your results down by tag.</p></div>
@@ -2509,14 +2577,6 @@ function formTimes(form) {
   if (endMs < startMs) { endMs += DAY; nextDay = true; }
   return { startMs, endMs, nextDay };
 }
-function applyDefaults(form, where) {
-  const d = DB.settings.defaults[where] || {};
-  const set = (f, v) => { const el = form.querySelector(`[data-f="${f}"]`); if (el && el.dataset.auto === '1') el.value = v == null ? '' : typeof v === 'number' ? numStr(v) : v; };
-  set('venue', d.venue || '');
-  set('sb', d.sb);
-  set('bb', d.bb);
-  set('buyin0', d.buyIn);
-}
 function formUpdate(form) {
   if (!form) return;
   const kind = form.dataset.form;
@@ -2527,6 +2587,7 @@ function formUpdate(form) {
     else { rp.textContent = '—'; rp.className = 'amt'; }
     return;
   }
+  if (kind === 'site') { siteFormUpdate(form); return; }
   if (kind === 'txn') {
     const type = segValue(form, 'type');
     form.querySelectorAll('[data-lbl-dep]').forEach((el) => { el.textContent = type === 'withdrawal' ? el.dataset.lblWd : el.dataset.lblDep; });
@@ -2540,7 +2601,7 @@ function formUpdate(form) {
   form.querySelectorAll('[data-lbl-cash]').forEach((el) => { el.textContent = tour ? el.dataset.lblTour : el.dataset.lblCash; });
   form.querySelectorAll('[data-lbl-live]').forEach((el) => { el.textContent = where === 'online' ? el.dataset.lblOnline : el.dataset.lblLive; });
   const venue = form.querySelector('[data-f="venue"]');
-  if (venue) venue.placeholder = where === 'online' ? 'e.g. CoinPoker' : 'e.g. Home game';
+  if (venue) venue.placeholder = where === 'online' ? 'Name of the site' : 'Name of the venue';
   const gsel = form.querySelector('[data-f="game"]'), gc = form.querySelector('[data-f="gameCustom"]');
   if (gsel && gc) gc.hidden = gsel.value !== '__custom';
   const curEl = form.querySelector('[data-f="currency"]');
@@ -2657,6 +2718,7 @@ function saveSessionForm(form) {
   if (errs.length) return;
   rememberGame(game);
   const id = form.dataset.id;
+  if (!id) rememberSite(s.venue, s.where);
   const clean = cleanSession({ ...s, id: id || uid(), demo: !!id && form.dataset.demo === '1' }, base());
   if (id) {
     const i = DB.sessions.findIndex((x) => x.id === id);
@@ -2695,6 +2757,7 @@ function beginLive(form) {
   showErrors(form, errs);
   if (errs.length) return;
   rememberGame(game);
+  rememberSite(s.venue, s.where);
   const base0 = cleanSession({ ...s, buyIns: [0] }, base());
   DB.live = { ...base0, endMs: null, buyIns: [{ amt: s.buyIns[0] || 0, ms: s.startMs }], notes: '', tags: [] };
   save();
@@ -2848,7 +2911,10 @@ function saveBankrollStart(form) {
 function openTxn(id) {
   const t = id ? DB.txns.find((x) => x.id === id) : null;
   const m = t || { type: 'deposit', amount: null, ms: Date.now(), currency: base(), account: '', note: '' };
-  const accounts = [...new Set([...DB.txns.map((x) => x.account).filter(Boolean), ...DB.sessions.filter((s) => s.where === 'online' && s.venue).map((s) => s.venue)])].slice(0, 6);
+  const accounts = [];
+  [...sitesFor('online').map((x) => x.name), ...DB.txns.map((x) => x.account), ...DB.sessions.filter((s) => s.where === 'online').map((s) => s.venue)]
+    .forEach((a) => { if (siteKey(a) && !accounts.some((b) => siteKey(b) === siteKey(a))) accounts.push(a.trim()); });
+  accounts.splice(6);
   const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
   openSheet({
     title: t ? 'Edit deposit or withdrawal' : 'Deposit or withdrawal',
@@ -2965,17 +3031,11 @@ function settingsBodyHTML() {
   const others = Object.keys(st.rates).filter((c) => c !== st.currency);
   const addable = CURRENCIES.filter(([c]) => c !== st.currency && !others.includes(c));
   const missing = [...new Set([...DB.sessions.map((s) => s.currency), ...DB.txns.map((t) => t.currency)])].filter((c) => c !== st.currency && !(Number(st.rates[c]) > 0));
-  const defRow = (w) => {
-    const d = st.defaults[w];
-    return `<p class="set-sub">${w === 'live' ? 'IRL sessions' : 'Online sessions'}</p>
-      <div class="field"><label class="lbl" for="d-${w}-v">${w === 'live' ? 'Venue' : 'Site'}</label><input class="in" id="d-${w}-v" data-set="def" data-w="${w}" data-k="venue" value="${esc(d.venue || '')}" autocapitalize="words" maxlength="80"></div>
-      <div class="row2"><div class="field"><label class="lbl" for="d-${w}-sb">Small blind</label>${moneyInput(`d-${w}-sb`, 'x', d.sb, st.currency, `data-set="def" data-w="${w}" data-k="sb"`)}</div><div class="field"><label class="lbl" for="d-${w}-bb">Big blind</label>${moneyInput(`d-${w}-bb`, 'x', d.bb, st.currency, `data-set="def" data-w="${w}" data-k="bb"`)}</div></div>
-      <div class="field" style="margin-top:18px"><label class="lbl" for="d-${w}-bi">Buy-in</label>${moneyInput(`d-${w}-bi`, 'x', d.buyIn, st.currency, `data-set="def" data-w="${w}" data-k="buyIn"`)}</div>`;
-  };
   const storageText = STORAGE_OK
     ? 'Everything is saved on this phone, inside this app. Nothing is uploaded anywhere.'
     : 'This copy can’t save to your phone. Open the app from your Home Screen icon to keep your data.';
   return `
+  ${sitesSettingsHTML()}
   <div class="set-group"><h3>Appearance</h3>
     <div class="field" style="margin-top:10px"><div class="seg full" role="group" aria-label="Theme">${[['system', 'Match phone'], ['dark', 'Dark'], ['light', 'Light']].map(([v, l]) => `<button type="button" data-act="set-theme" data-v="${v}" aria-pressed="${st.theme === v}">${l}</button>`).join('')}</div></div>
     <div class="set-row"><span>Hide amounts when the app opens<small>Handy if you show your stats to friends. The eye button in the top bar does this too.</small></span><button type="button" class="chip" data-act="set-hide-default" aria-pressed="${!!st.hide}">${st.hide ? 'On' : 'Off'}</button></div>
@@ -2988,10 +3048,6 @@ function settingsBodyHTML() {
     <div class="row2" style="margin-top:12px"><select class="in" data-new-cur aria-label="Currency to add">${addable.map(([c, n]) => `<option value="${c}">${c}, ${esc(n)}</option>`).join('')}</select>${moneyInput('', 'x', null, st.currency, `data-new-rate aria-label="What 1 unit is worth in ${st.currency}" placeholder="e.g. 0.79"`)}</div>
     <p class="help">The box on the right is what 1 of that currency is worth in ${esc(st.currency)}.</p>
     <button type="button" class="btn secondary" style="margin-top:10px" data-act="cur-add">${ICON.plus}Add currency</button>
-  </div>
-  <div class="set-group"><h3>New session defaults</h3><p class="help">Filled in for you when you log or start a session. Leave the blinds blank for home games.</p>
-    <div class="field"><span class="lbl">Start new sessions as</span><div class="seg full" role="group">${[['live', 'IRL'], ['online', 'Online']].map(([v, l]) => `<button type="button" data-act="set-def-where" data-v="${v}" aria-pressed="${st.defaults.where === v}">${l}</button>`).join('')}</div></div>
-    ${defRow('live')}${defRow('online')}
   </div>
   <div class="set-group"><h3>Goals and limits</h3>
     <div class="set-row"><span>Monthly goals and loss limit<small>${[st.goals.profit ? 'Profit ' + money(st.goals.profit, { mask: false }) : '', st.goals.hours ? 'Hours ' + st.goals.hours : '', st.goals.lossLimit ? 'Limit ' + money(st.goals.lossLimit, { mask: false }) : '', st.goals.sessionLimit ? 'Session limit ' + money(st.goals.sessionLimit, { mask: false }) : '', st.goals.sessionHours ? 'Break after ' + st.goals.sessionHours + ' h' : ''].filter(Boolean).join(', ') || 'None set'}</small></span><button type="button" class="chip" data-act="open-goals">Edit</button></div>
@@ -3119,6 +3175,7 @@ async function restoreFile(file) {
     DB.txns.push(...incoming.txns.filter((t) => !haveT.has(t.id)));
     const haveH = new Set(DB.hands.map((h) => h.id));
     DB.hands.push(...incoming.hands.filter((h) => !haveH.has(h.id)));
+    incoming.settings.sites.forEach((x) => { if (!findSite(x.name)) DB.settings.sites.push(x); });
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
   save();
@@ -3153,7 +3210,7 @@ async function deleteAll() {
   if (k !== 'ok') return;
   DB = defaultDB();
   UI.hide = false;
-  UI.filters = { range: 'all', where: 'all', format: 'all', game: 'all' };
+  UI.filters = NO_FILTERS();
   save();
   applyTheme();
   closeAllSheets();
@@ -3210,7 +3267,7 @@ function makeSample() {
       const buyIns = [stack];
       if (profitBB * bb < -stack * 0.8) buyIns.push(stack);
       const profit = Math.max(-sum(buyIns), profitBB * bb);
-      out.push({ startMs: start, endMs: start + Math.round(dur * 60) * 60000, where: 'online', format: 'cash', game: "No-Limit Hold'em", venue: 'CoinPoker', sb, bb, buyIns, cashOut: round2(sum(buyIns) + profit), hands, currency: cur, tags: rnd() < 0.12 ? ['tilted'] : [] });
+      out.push({ startMs: start, endMs: start + Math.round(dur * 60) * 60000, where: 'online', format: 'cash', game: "No-Limit Hold'em", venue: wd === 3 ? 'Unibet' : 'CoinPoker', sb, bb, buyIns, cashOut: round2(sum(buyIns) + profit), hands, currency: cur, tags: rnd() < 0.12 ? ['tilted'] : [] });
     }
     if (wd === 0 && rnd() < 0.4) {
       const start = at(day, 18, 0);
@@ -3293,8 +3350,13 @@ const ACTIONS = {
   'open-settings': () => openSettings(),
   'close-sheet': () => closeSheet(),
   'filter': (el) => openFilter(el.dataset.key),
-  'set-filter': (el) => { UI.filters[el.dataset.key] = el.dataset.v; closeAllSheets(); render(); },
-  'reset-filters': () => { UI.filters = { range: 'all', where: 'all', format: 'all', game: 'all' }; render(); },
+  'set-filter': (el) => {
+    UI.filters[el.dataset.key] = el.dataset.v;
+    // a site that has no games left under the new IRL/online choice would leave every screen empty
+    if (el.dataset.key === 'where' && UI.filters.site !== 'all' && !DB.sessions.some((s) => matchesFilters(s, { ...NO_FILTERS(), where: UI.filters.where, site: UI.filters.site }))) UI.filters.site = 'all';
+    closeAllSheets(); render();
+  },
+  'reset-filters': () => { UI.filters = NO_FILTERS(); render(); },
   'add-menu': () => openAddMenu(),
   'add-session': () => { closeAllSheets(); openSessionForm({}, 'new'); },
   'add-like': (el) => { const s = DB.sessions.find((x) => x.id === el.dataset.id); closeAllSheets(); openSessionForm(s ? likeTemplate(s) : {}, 'new'); },
@@ -3305,15 +3367,9 @@ const ACTIONS = {
     const g = el.closest('[data-seg]');
     g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
     const f = el.closest('form');
-    if (g.dataset.seg === 'where' && f) {
-      if (f.dataset.form !== 'edit') applyDefaults(f, el.dataset.v);
-      const vc = f.querySelector('[data-chips="venue"]'), sc = f.querySelector('[data-chips="stakes"]');
-      if (vc) vc.innerHTML = venueChipsHTML(el.dataset.v);
-      if (sc) sc.innerHTML = stakesChipsHTML(el.dataset.v);
-    }
+    if (g.dataset.seg === 'where' && f) onFormWhere(f, el.dataset.v);
     formUpdate(f);
   },
-  'pick-venue': (el) => { const i = el.closest('form').querySelector('[data-f="venue"]'); i.value = el.dataset.v; i.dataset.auto = '0'; },
   'pick-stakes': (el) => {
     const f = el.closest('form');
     const sb = f.querySelector('[data-f="sb"]'), bb = f.querySelector('[data-f="bb"]'), bi = f.querySelector('[data-f="buyin0"]');
@@ -3474,7 +3530,7 @@ function init() {
   if (STORAGE_OK && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize };
 }
 
 /* ---------- hand notes */
@@ -4141,6 +4197,338 @@ function liveAlertsHTML(L) {
   if (hrs > 0) h += `<p class="help" style="margin:8px 0 0">Break reminder after ${esc(fmtDur(hrs))} of play. It shows while the app is open.</p>`;
   return `<div class="live-alerts">${h}</div>`;
 }
+
+/* ---------- sites and venues: where you play, picked when you log a session */
+function findSite(name) {
+  const k = siteKey(name);
+  return k ? DB.settings.sites.find((x) => siteKey(x.name) === k) || null : null;
+}
+const sitesFor = (where) => DB.settings.sites.filter((x) => x.where === where);
+function isSiteOf(name, where) { const s = findSite(name); return !!s && s.where === where; }
+function defaultSiteName(where) {
+  const want = DB.settings.defaults[where] && DB.settings.defaults[where].venue;
+  const s = findSite(want);
+  if (s && s.where === where) return s.name;
+  const first = sitesFor(where)[0];
+  return first ? first.name : '';
+}
+/** The tidy name for a site key: the saved site's spelling, or how it was typed in a session. */
+function siteLabel(key) {
+  const k = siteKey(key);
+  const s = DB.settings.sites.find((x) => siteKey(x.name) === k);
+  if (s) return s.name;
+  const x = DB.sessions.find((y) => siteKey(y.venue) === k);
+  return x ? x.venue.trim() : String(key || '');
+}
+function siteCounts() {
+  const m = new Map();
+  DB.sessions.forEach((s) => { const k = siteKey(s.venue); if (k) m.set(k, (m.get(k) || 0) + 1); });
+  return m;
+}
+function lastCashAt(name) {
+  const k = siteKey(name);
+  if (!k) return null;
+  for (let i = DB.sessions.length - 1; i >= 0; i--) {
+    const s = DB.sessions[i];
+    if (s.format === 'cash' && siteKey(s.venue) === k) return s;
+  }
+  return null;
+}
+/** Stakes to fill in for a new session here: the site's own, or else your last cash game there. */
+function siteDefaults(name) {
+  const site = findSite(name);
+  const last = lastCashAt(name);
+  const own = site && (site.bb > 0 || site.buyIn > 0);
+  const src = own ? { sb: site.sb, bb: site.bb, buyIn: site.buyIn }
+    : last ? { sb: last.sb, bb: last.bb, buyIn: last.buyIns[0] ?? null }
+      : { sb: null, bb: null, buyIn: null };
+  return { ...src, currency: (site && site.currency) || (last && last.currency) || null };
+}
+/** A venue typed into a new session becomes a site you can pick next time. */
+function rememberSite(name, where) {
+  const n = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!n || findSite(n)) return;
+  DB.settings.sites.push({ name: n.slice(0, 80), where: where === 'online' ? 'online' : 'live', sb: null, bb: null, buyIn: null, currency: null });
+}
+
+/* ---------- picking a site in the session form */
+function venueChipsHTML(where, selected) {
+  const k = siteKey(selected);
+  const list = sitesFor(where);
+  const listed = list.some((x) => siteKey(x.name) === k);
+  const other = list.length ? 'Other' : where === 'online' ? 'Add a site' : 'Add a venue';
+  return list.map((x) => `<button type="button" class="chip" data-act="pick-venue" data-v="${esc(x.name)}" aria-pressed="${siteKey(x.name) === k}">${esc(x.name)}</button>`).join('')
+    + `<button type="button" class="chip" data-act="venue-other" aria-pressed="${!!k && !listed}">${ICON.plus}${other}</button>`;
+}
+function renderVenue(form, where, name) {
+  const vc = form.querySelector('[data-chips="venue"]'), vin = form.querySelector('[data-f="venue"]');
+  if (vc) vc.innerHTML = venueChipsHTML(where, name);
+  if (vin) vin.hidden = !siteKey(name) || isSiteOf(name, where);
+}
+function applySiteDefaults(form, name) {
+  const d = siteDefaults(name);
+  const set = (f, v) => { const el = form.querySelector(`[data-f="${f}"]`); if (el && el.dataset.auto === '1') el.value = v == null ? '' : numStr(v); };
+  set('sb', d.sb);
+  set('bb', d.bb);
+  set('buyin0', d.buyIn);
+  const cur = form.querySelector('select[data-f="currency"]');
+  if (cur && cur.dataset.auto === '1') cur.value = d.currency && [...cur.options].some((o) => o.value === d.currency) ? d.currency : base();
+}
+function setSite(form, name, explicit) {
+  const vin = form.querySelector('[data-f="venue"]');
+  if (!vin) return;
+  const where = segValue(form, 'where');
+  vin.value = name || '';
+  if (explicit) vin.dataset.auto = '0';
+  renderVenue(form, where, name);
+  applySiteDefaults(form, name);
+  const sc = form.querySelector('[data-chips="stakes"]');
+  if (sc) sc.innerHTML = stakesChipsHTML(where, name);
+  formUpdate(form);
+}
+/** Switching IRL/online: move to that side's default site, unless you typed a venue of your own. */
+function onFormWhere(form, w) {
+  const vin = form.querySelector('[data-f="venue"]');
+  if (!vin) return;
+  const cur = vin.value.trim();
+  const known = findSite(cur);
+  if ((known && known.where === w) || (cur && !known && vin.dataset.auto !== '1')) {
+    renderVenue(form, w, cur);
+    const sc = form.querySelector('[data-chips="stakes"]');
+    if (sc) sc.innerHTML = stakesChipsHTML(w, cur);
+  } else setSite(form, defaultSiteName(w), false);
+}
+
+/* ---------- filter */
+function siteFilterOptions() {
+  const f = UI.filters;
+  const m = new Map();
+  DB.sessions.forEach((s) => {
+    const k = siteKey(s.venue);
+    if (!k || (f.where !== 'all' && s.where !== f.where)) return;
+    const e = m.get(k) || { k, n: 0, live: 0, online: 0 };
+    e.n++; e[s.where]++;
+    m.set(k, e);
+  });
+  return [...m.values()].sort((a, b) => b.n - a.n)
+    .map((e) => [e.k, siteLabel(e.k), `${e.online > e.live ? 'Online' : 'IRL'}, ${plural(e.n, 'session')}`]);
+}
+
+/* ---------- Home: IRL vs online, or site by site */
+function siteGroups(list) {
+  const m = new Map();
+  list.forEach((s) => {
+    const k = siteKey(s.venue);
+    const e = m.get(k) || { k, list: [], live: 0, online: 0 };
+    e.list.push(s); e[s.where]++;
+    m.set(k, e);
+  });
+  let rows = [...m.values()].sort((a, b) => (a.k === '') - (b.k === '') || b.list.length - a.list.length);
+  if (rows.length > 6) {
+    const rest = rows.slice(5);
+    rows = rows.slice(0, 5);
+    rows.push({ k: '*', n: rest.length, list: rest.flatMap((r) => r.list).sort((a, b) => a.startMs - b.startMs), live: 0, online: 0 });
+  }
+  return rows.map((r) => {
+    const site = r.k && r.k !== '*' ? findSite(r.k) : null;
+    const where = site ? site.where : r.online > r.live ? 'online' : r.live ? 'live' : null;
+    return {
+      ...r,
+      label: r.k === '*' ? `${r.n} other sites` : r.k ? siteLabel(r.k) : 'No site',
+      sub: where ? WHERE_NAME[where] : '',
+      sm: summarize(r.list),
+    };
+  });
+}
+function whereTableHTML(list) {
+  const a = summarize(list.filter((s) => s.where === 'live')), b = summarize(list.filter((s) => s.where === 'online'));
+  const cell = (v, cls = '') => `<td class="${cls}">${esc(v)}</td>`;
+  const row = (label, f, colored) => `<tr><th scope="row">${esc(label)}</th>${[a, b].map((x) => { const r = f(x); return cell(r[0], colored && r[1] != null ? pol(r[1]) : ''); }).join('')}</tr>`;
+  return `<table class="vs"><thead><tr><td></td><th scope="col"><i style="background:var(--s1)"></i>IRL</th><th scope="col"><i style="background:var(--s2)"></i>Online</th></tr></thead><tbody>
+      ${row('Profit', (x) => [money(x.profit, { sign: true }), x.profit], true)}
+      ${row('Hourly rate', (x) => [x.hourly == null ? '—' : money(x.hourly, { sign: true }), x.hourly], true)}
+      ${row('Win rate', (x) => [pct(x.winRate)])}
+      ${row('Average session', (x) => [money(x.avg, { sign: true }), x.avg], true)}
+      ${row('Sessions', (x) => [String(x.n)])}
+      ${row('Hours played', (x) => [x.hours ? fmtHours(x.hours) : '—'])}
+      ${row('Biggest downswing', (x) => [x.dd > 0 ? money(-x.dd, { sign: true }) : '—', x.dd > 0 ? -1 : null], true)}
+    </tbody></table>`;
+}
+function siteTableHTML(rows) {
+  return `<table class="vs sites"><thead><tr><th scope="col">Site</th><th scope="col">Profit</th><th scope="col">Hourly</th><th scope="col">Sessions</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><th scope="row">${esc(r.label)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</th>
+      <td class="${pol(r.sm.profit)}">${esc(money(r.sm.profit, { sign: true }))}</td>
+      <td class="${r.sm.hourly == null ? '' : pol(r.sm.hourly)}">${r.sm.hourly == null ? '—' : esc(money(r.sm.hourly, { sign: true }))}</td>
+      <td>${r.sm.n}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+function compareHTML(list) {
+  const f = UI.filters;
+  const canWhere = f.where === 'all' && f.site === 'all' && list.some((s) => s.where === 'live') && list.some((s) => s.where === 'online');
+  const groups = f.site === 'all' ? siteGroups(list) : [];
+  const canSites = groups.length >= 2;
+  if (!canWhere && !canSites) return '';
+  let mode = DB.settings.compare === 'site' ? 'site' : 'where';
+  if (mode === 'where' && !canWhere) mode = 'site';
+  if (mode === 'site' && !canSites) mode = 'where';
+  const both = canWhere && canSites;
+  const head = both
+    ? `<h2>Where you play</h2><div class="seg" role="group" aria-label="Compare">${segBtn('compare', 'where', 'IRL/online', mode)}${segBtn('compare', 'site', 'Sites', mode)}</div>`
+    : `<h2>${mode === 'where' ? 'IRL vs online' : 'By site'}</h2>`;
+  return `<section class="sec compare"><div class="sec-h">${head}</div>${mode === 'where' ? whereTableHTML(list) : siteTableHTML(groups)}</section>`;
+}
+
+/* ---------- settings */
+function siteRowHTML(x, counts) {
+  const n = counts.get(siteKey(x.name)) || 0;
+  const cur = x.currency || base();
+  const bits = [];
+  if (x.bb > 0) bits.push((x.sb > 0 ? blind(x.sb, cur) + '/' : '') + blind(x.bb, cur));
+  if (x.buyIn > 0) bits.push(moneyTidy(x.buyIn, cur, false) + ' buy-in');
+  if (!bits.length) bits.push(n ? 'Stakes from your last session' : 'No stakes set');
+  if (x.currency && x.currency !== base()) bits.push('in ' + x.currency);
+  bits.push(n ? plural(n, 'session') : 'no sessions yet');
+  const def = defaultSiteName(x.where) === x.name;
+  return `<button type="button" class="site-row" data-act="edit-site" data-k="${esc(siteKey(x.name))}"><span class="sr-main"><span class="sr-name">${esc(x.name)}${def ? '<span class="badge">Default</span>' : ''}</span><small>${esc(bits.join(', '))}</small></span>${ICON.next}</button>`;
+}
+function sitesSettingsHTML() {
+  const st = DB.settings;
+  const counts = siteCounts();
+  const group = (w, label) => {
+    const list = sitesFor(w);
+    return `<p class="set-sub">${label}</p>${list.length ? list.map((x) => siteRowHTML(x, counts)).join('') : `<p class="help" style="margin:0 0 6px">No ${w === 'live' ? 'venues' : 'sites'} yet.</p>`}`;
+  };
+  return `<div class="set-group"><h3>Sites and venues</h3><p class="help">Pick one when you log a session. You can then filter and compare your results by site.</p>
+    ${group('live', 'IRL')}${group('online', 'Online')}
+    <button type="button" class="btn secondary" style="margin-top:16px" data-act="add-site">${ICON.plus}Add a site or venue</button>
+    <div class="field" style="margin-top:22px;margin-bottom:0"><span class="lbl">Start new sessions as</span><div class="seg full" role="group" aria-label="Start new sessions as">${[['live', 'IRL'], ['online', 'Online']].map(([v, l]) => `<button type="button" data-act="set-def-where" data-v="${v}" aria-pressed="${st.defaults.where === v}">${l}</button>`).join('')}</div></div>
+  </div>`;
+}
+function openSiteEditor(key) {
+  const x = key ? DB.settings.sites.find((s) => siteKey(s.name) === key) : null;
+  if (key && !x) return;
+  const m = x || { name: '', where: 'online', sb: null, bb: null, buyIn: null, currency: null };
+  const n = x ? siteCounts().get(key) || 0 : 0;
+  const isDef = !!x && defaultSiteName(x.where) === x.name;
+  const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
+  if (m.currency && !curs.includes(m.currency)) curs.push(m.currency);
+  const cur = m.currency || base();
+  const wLabel = (w) => (w === 'online' ? 'online' : 'IRL');
+  openSheet({
+    title: x ? 'Edit site' : 'Add a site or venue',
+    tall: true,
+    body: `<form class="form" data-form="site" data-k="${esc(key || '')}" novalidate>
+      <div class="field"><label class="lbl" for="st-name">Name</label><input class="in" id="st-name" data-f="name" value="${esc(m.name)}" maxlength="80" autocapitalize="words" autocomplete="off" placeholder="e.g. Tom’s house">${n ? `<p class="help">Used in ${plural(n, 'session')}. Renaming it renames them too.</p>` : ''}</div>
+      <div class="field"><span class="lbl">IRL or online</span>${segHTML('swhere', [['live', 'IRL'], ['online', 'Online']], m.where)}</div>
+      <p class="set-sub">Stakes</p>
+      <p class="help" style="margin:-4px 0 12px">Filled in when you pick this site for a new session. Leave them blank to use the stakes from your last session there.</p>
+      <div class="row2">${moneyInput('st-sb', 'sb', m.sb, cur, 'aria-label="Small blind" placeholder="Small blind"')}${moneyInput('st-bb', 'bb', m.bb, cur, 'aria-label="Big blind" placeholder="Big blind"')}</div>
+      <div class="field" style="margin-top:14px"><label class="lbl" for="st-bi">Buy-in</label>${moneyInput('st-bi', 'buyIn', m.buyIn, cur)}</div>
+      ${curs.length > 1 ? `<div class="field"><label class="lbl" for="st-cur">Currency</label><select class="in" id="st-cur" data-f="currency">${curs.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select><p class="help">New sessions here are logged in this currency.</p></div>` : ''}
+      ${isDef ? `<p class="help" data-def-note style="margin:4px 0 20px">New ${wLabel(m.where)} sessions start with this site.</p>`
+    : `<div class="set-row" style="margin-bottom:20px"><span data-def-lbl>Start new ${wLabel(m.where)} sessions here</span><button type="button" class="chip" data-act="site-default" data-f="isDefault" aria-pressed="false">Off</button></div>`}
+      <button type="button" class="btn primary" data-act="save-site">${x ? 'Save changes' : 'Add site'}</button>
+      ${x ? `<button type="button" class="btn danger" data-act="delete-site" data-k="${esc(key)}">Remove site</button>` : ''}
+    </form>`,
+    onMount: (sh) => { if (!x) setTimeout(() => { const i = sh.querySelector('[data-f="name"]'); if (i) i.focus(); }, 350); },
+  });
+}
+function siteFormUpdate(form) {
+  const w = segValue(form, 'swhere');
+  const lbl = form.querySelector('[data-def-lbl]');
+  if (lbl) lbl.textContent = `Start new ${w === 'online' ? 'online' : 'IRL'} sessions here`;
+  const curEl = form.querySelector('[data-f="currency"]');
+  const cur = curEl ? curEl.value : base();
+  form.querySelectorAll('[data-cur-sym]').forEach((el) => { el.textContent = curSym(cur); });
+}
+function renameSite(oldName, newName) {
+  const k = siteKey(oldName);
+  let n = 0;
+  DB.sessions.forEach((s) => { if (siteKey(s.venue) === k) { s.venue = newName; n++; } });
+  if (DB.live && siteKey(DB.live.venue) === k) DB.live.venue = newName;
+  DB.txns.forEach((t) => { if (siteKey(t.account) === k) t.account = newName; });
+  ['live', 'online'].forEach((w) => { if (siteKey(DB.settings.defaults[w].venue) === k) DB.settings.defaults[w].venue = newName; });
+  if (UI.filters.site === k) UI.filters.site = siteKey(newName);
+  return n;
+}
+function saveSite(form) {
+  const key = form.dataset.k;
+  const old = key ? DB.settings.sites.find((s) => siteKey(s.name) === key) : null;
+  const q = (f) => form.querySelector(`[data-f="${f}"]`);
+  const errs = [];
+  const name = q('name').value.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!name) errs.push([q('name'), 'Give it a name.']);
+  const clash = name && DB.settings.sites.find((s) => s !== old && siteKey(s.name) === siteKey(name));
+  if (clash) errs.push([q('name'), `You already have ${clash.name}.`]);
+  const num = (f) => {
+    const el = q(f), raw = el.value.trim();
+    if (!raw) return null;
+    const v = parseAmount(raw);
+    if (!isFinite(v) || v < 0) { errs.push([el, 'Enter an amount, like 0.25, or leave it blank.']); return null; }
+    return round2(v);
+  };
+  const sb = num('sb'), bb = num('bb'), buyIn = num('buyIn');
+  if (sb != null && bb == null) errs.push([q('bb'), 'Add the big blind too, or clear the small blind.']);
+  if (sb != null && bb != null && sb > bb) errs.push([q('sb'), 'The small blind should be smaller than the big blind.']);
+  showErrors(form, errs);
+  if (errs.length) return;
+  const where = segValue(form, 'swhere');
+  const curEl = q('currency');
+  const site = cleanSite({ name, where, sb, bb, buyIn, currency: curEl && curEl.value !== base() ? curEl.value : null });
+  const makeDefault = !!form.querySelector('[data-f="isDefault"][aria-pressed="true"]');
+  let renamed = 0;
+  if (old) {
+    DB.settings.sites[DB.settings.sites.indexOf(old)] = site;
+    if (old.name !== site.name) renamed = renameSite(old.name, site.name);
+  } else DB.settings.sites.push(site);
+  if (makeDefault) DB.settings.defaults[where].venue = site.name;
+  save();
+  closeSheet();
+  refreshSettings();
+  render();
+  toast(!old ? `${site.name} added` : renamed ? `Saved, and renamed ${plural(renamed, 'session')}` : 'Site saved');
+}
+async function deleteSite(key) {
+  const i = DB.settings.sites.findIndex((s) => siteKey(s.name) === key);
+  if (i < 0) return;
+  const x = DB.settings.sites[i];
+  const n = siteCounts().get(key) || 0;
+  const kept = n === 1 ? `Your session there keeps the name ${x.name}.` : `Your ${n} sessions there keep the name ${x.name}.`;
+  const k = await dialog({
+    title: `Remove ${x.name}?`,
+    text: `${n ? kept + ' ' : ''}It just won’t be offered when you log a session.`,
+    buttons: [['cancel', 'Keep it'], ['ok', 'Remove', 'danger']],
+  });
+  if (k !== 'ok') return;
+  DB.settings.sites.splice(i, 1);
+  save();
+  closeSheet();
+  refreshSettings();
+  render();
+  toast(`${x.name} removed`, { label: 'Undo', fn: () => { if (!findSite(x.name)) DB.settings.sites.splice(Math.min(i, DB.settings.sites.length), 0, x); save(); refreshSettings(); render(); } });
+}
+
+Object.assign(ACTIONS, {
+  'pick-venue': (el) => { const f = el.closest('form'); if (f) setSite(f, el.dataset.v, true); },
+  'venue-other': (el) => {
+    const f = el.closest('form');
+    const vin = f && f.querySelector('[data-f="venue"]');
+    if (!vin) return;
+    if (findSite(vin.value)) vin.value = '';
+    vin.dataset.auto = '0';
+    f.querySelectorAll('[data-chips="venue"] .chip').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    vin.hidden = false;
+    vin.focus();
+    const sc = f.querySelector('[data-chips="stakes"]');
+    if (sc) sc.innerHTML = stakesChipsHTML(segValue(f, 'where'), vin.value);
+  },
+  'compare': (el) => { DB.settings.compare = el.dataset.v; save(); render(); },
+  'add-site': () => openSiteEditor(null),
+  'edit-site': (el) => openSiteEditor(el.dataset.k),
+  'save-site': (el) => { const f = formOf(el); if (f) saveSite(f); },
+  'delete-site': (el) => deleteSite(el.dataset.k),
+  'site-default': (el) => { const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', String(on)); el.textContent = on ? 'On' : 'Off'; },
+});
 
 /* ---------- start (last, so every module above has loaded) */
 init();
