@@ -1,0 +1,29 @@
+# Stacked – poker tracker
+
+A poker results tracker that runs as a Home Screen app on your iPhone. It works offline,
+and your sessions are stored only on your phone.
+
+## Put it on your iPhone
+
+1. On github.com, create a new **public** repository (for example `poker-tracker`).
+2. Unzip the download in the Files app (tap the zip). In the repository, tap
+   **Add file → Upload files**, choose every file from the unzipped folder, and commit.
+   If you can't see Upload files, tap **aA → Request Desktop Website** in Safari.
+3. Go to **Settings → Pages**. Under Build and deployment, set Source to
+   **Deploy from a branch**, pick **main** and **/(root)**, then **Save**.
+4. After a minute or two, open `https://YOUR-USERNAME.github.io/poker-tracker/` in Safari.
+   Tap the three dots by the address bar, then **Share → Add to Home Screen**.
+5. From then on, open Stacked from its Home Screen icon.
+
+## Your data
+
+- Sessions are saved on the phone, inside the Home Screen app. A Safari tab keeps a separate copy.
+- Deleting the Home Screen icon deletes the data, so use **Settings → Back up now** every so often
+  and keep the file in Files or iCloud Drive. **Restore from a backup** brings it back.
+- The repository being public only shows the app's code, not your results.
+
+## Updating
+
+Upload the new files over the old ones. The app picks up the new version the next time it opens online.
+
+The Archivo typeface is used under the SIL Open Font License (see ARCHIVO-OFL.txt).
