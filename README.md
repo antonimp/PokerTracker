@@ -3,6 +3,13 @@
 A poker results tracker that runs as a Home Screen app on your iPhone. It works offline,
 and your sessions are stored only on your phone.
 
+## What it does
+
+- Log live and online sessions: cash games, tournaments and sit & gos, with buy-ins, rebuys and cash-outs
+- Live session timer with rebuys, a session loss limit and break reminders
+- Graphs, stats, live vs online comparison, results calendar and a luck-or-skill check
+- Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
+
 ## Put it on your iPhone
 
 1. On github.com, create a new **public** repository (for example `poker-tracker`).

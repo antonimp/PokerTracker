@@ -53,6 +53,7 @@ html[data-theme="light"] {
   --tip-ink: #F2EEE6;
   --tip-ink-2: #A3ACC0;
   --tip-loss: #FF7B6E;
+  --band: rgba(18, 24, 38, 0.09);
   --warn-bg: #FFF3D1;
   --warn-icon: #B97C00;
   --bar-bg: rgba(246, 247, 249, 0.94);
@@ -83,6 +84,7 @@ html[data-theme="dark"] {
   --tip-ink: #121826;
   --tip-ink-2: #586174;
   --tip-loss: #B42318;
+  --band: rgba(242, 238, 230, 0.10);
   --warn-bg: #2F2A1C;
   --warn-icon: #FBB315;
   --bar-bg: rgba(15, 24, 48, 0.94);
@@ -519,6 +521,7 @@ svg { flex: none; }
 .btn.danger { color: var(--loss); border: 1px solid var(--line-strong); }
 .btn.quiet { color: var(--ink-2); min-height: 44px; font-weight: 600; font-size: 16px; }
 .btn + .btn { margin-top: 10px; }
+.row2 > .btn + .btn { margin-top: 0; }
 .btn .sub { display: block; font-size: 13px; font-weight: 480; opacity: 0.78; margin-top: 1px; }
 .btn.tall { min-height: 68px; flex-direction: column; gap: 0; }
 .btn:active { filter: brightness(0.92); }
@@ -759,6 +762,127 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
   .seg button { padding: 0 8px; font-size: 13.5px; }
 }
 
+/* ---------- v1.1: home extras */
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hero-top .mini-btn { margin: -8px -4px -8px 0; }
+table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.vs th, .vs td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: right; font-size: 15.5px; }
+.vs thead th { font-size: 14px; font-weight: 650; color: var(--ink-2); border-bottom-color: var(--line-strong); }
+.vs thead td { border-bottom-color: var(--line-strong); }
+.vs thead th i { display: inline-block; width: 14px; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 7px; }
+.vs tbody th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 14.5px; }
+.vs tbody td { font-weight: 720; width: 31%; }
+
+/* ---------- sessions views */
+.view-seg { margin: 18px 0 2px; }
+
+/* ---------- playing cards */
+.pc {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 24, 48, 0.2);
+  color: #121826;
+  line-height: 1;
+  font-stretch: 85%;
+  flex: none;
+}
+.pc.s-h, .pc.s-d { color: #C42B20; }
+.pc b { font-weight: 780; }
+.pc .suit { display: block; }
+.pc.sm { width: 24px; height: 32px; font-size: 12.5px; border-radius: 4px; }
+.pc.sm .suit { width: 10px; height: 10px; margin-top: 2px; }
+.pc.md { width: 40px; height: 54px; font-size: 19px; border-radius: 6px; }
+.pc.md .suit { width: 16px; height: 16px; margin-top: 4px; }
+.pc.empty { background: transparent; border: 1.5px dashed var(--line-strong); }
+.board { display: inline-flex; align-items: center; gap: 3px; }
+.board .gap, .slots .gap { width: 6px; flex: none; }
+.hrow { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.hrow:active { background: var(--seg); }
+.hcards { display: flex; flex-wrap: wrap; gap: 3px; flex: none; width: 51px; }
+.hmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.htitle { font-size: 16px; line-height: 1.3; font-weight: 640; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.htitle .badge { vertical-align: 1px; }
+.hrow .board { margin: 3px 0 1px; }
+.hfoot { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.hfoot .ssub { min-width: 0; }
+.hfoot .samt { font-size: 16px; }
+.badge.rev { background: var(--warn-bg); color: var(--ink); }
+.slots { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.slot { padding: 2px; border-radius: 8px; }
+.slot.active { box-shadow: 0 0 0 2px var(--focus); }
+.lbl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.lbl-row .lbl { margin: 0; }
+.lbl-row .seg button { height: 30px; padding: 0 12px; }
+.picker { padding: 12px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); }
+.picker .help { margin: 0 0 10px; }
+.ranks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.ranks button { height: 44px; border-radius: 10px; background: var(--seg); font-size: 18px; font-weight: 720; }
+.suits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 10px; }
+.suits button { height: 50px; display: grid; place-items: center; border-radius: 10px; background: var(--seg); color: var(--ink); }
+.suits button .suit { width: 26px; height: 26px; }
+.suits .s-h, .suits .s-d { color: var(--loss); }
+.ranks button[aria-pressed="true"], .suits button[aria-pressed="true"] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--ink); }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+
+/* ---------- calendar */
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 12px; }
+.cal-head .icon-btn { color: var(--ink); background: var(--seg); }
+.cal-title { text-align: center; min-width: 0; }
+.cal-title h2 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 780; font-stretch: 76%; }
+.cal-title p { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+.cal-title strong { font-weight: 720; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { padding: 2px 0 4px; text-align: center; font-size: 12px; font-weight: 620; color: var(--ink-2); }
+.cal-cell {
+  min-width: 0;
+  aspect-ratio: 1 / 1.1;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.cal-cell .cd { font-size: 13px; font-weight: 560; color: var(--ink-2); }
+.cal-cell.has .cd { color: var(--ink); font-weight: 720; }
+.cal-cell .ca { font-size: 11.5px; font-weight: 760; color: var(--ink); letter-spacing: -0.01em; }
+.cal-cell.has.pos { background: color-mix(in srgb, var(--ink) var(--a), transparent); }
+.cal-cell.has.neg { background: color-mix(in srgb, var(--loss) var(--a), transparent); }
+.cal-cell.today { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.cal-cell.sel { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.cal-cell.future .cd { opacity: 0.45; }
+.cal-cell.pad { visibility: hidden; }
+
+/* ---------- luck vs skill */
+.luck-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 4px; }
+.luck-num { margin: 0; font-size: 60px; line-height: 0.95; font-weight: 830; font-stretch: 64%; }
+.luck-lbl { margin: 0; font-size: 15px; color: var(--ink-2); max-width: 28ch; }
+.luck-text { margin: 12px 0 0; font-size: 15.5px; }
+.ci { margin: 30px 0 4px; }
+.ci-track { position: relative; height: 34px; }
+.ci-band { position: absolute; top: 12px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+.ci-zero { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--ink-2); }
+.ci-zero em { position: absolute; top: -19px; left: 0; transform: translateX(-50%); font-style: normal; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.ci-dot { position: absolute; top: 9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 2px solid var(--page); }
+.ci-dot.pos { background: var(--ink); }
+.ci-dot.neg { background: var(--loss); }
+.ci-ends { position: relative; height: 20px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ci-ends span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.sub-h { margin: 28px 0 0; font-size: 17px; font-weight: 720; }
+.chart .band { fill: var(--band); }
+.legend .sw-band { width: 16px; height: 10px; border-radius: 2px; background: var(--band); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* ---------- share */
+.share-preview { margin: 6px 0 10px; border-radius: 14px; overflow: hidden; background: var(--rail); aspect-ratio: 1080 / 1350; }
+.share-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- live alerts */
+.live-alerts { margin-top: 2px; }
+
 </style>
 </head>
 <body>
@@ -774,7 +898,7 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
 (function () {
 'use strict';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -857,7 +981,7 @@ function roundTo15(ms) { const d = new Date(ms); d.setSeconds(0, 0); d.setMinute
 function fmtDur(h) {
   if (!(h > 0)) return '';
   const m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60;
-  return hh ? (mm ? `${hh} h ${mm} min` : `${hh} h`) : `${mm} min`;
+  return hh ? (mm ? `${hh} h ${mm} min` : `${hh} h`) : mm ? `${mm} min` : 'under a minute';
 }
 function fmtHours(h) { return (h >= 100 ? Math.round(h).toLocaleString(LOCALE) : h >= 10 ? Math.round(h) : Math.round(h * 10) / 10) + ' h'; }
 function fmtClock(ms) {
@@ -879,6 +1003,14 @@ const UI = {
   search: '',
   tables: {},
   lastDeleted: null,
+  sessView: 'list',
+  calMonth: null,
+  calDay: null,
+  handFilter: 'all',
+  shareKind: null,
+  shareAmounts: null,
+  shareFile: null,
+  shareUrl: null,
 };
 
 function defaultDB() {
@@ -886,6 +1018,7 @@ function defaultDB() {
     v: 1,
     sessions: [],
     txns: [],
+    hands: [],
     live: null,
     settings: {
       currency: 'GBP',
@@ -898,7 +1031,7 @@ function defaultDB() {
         online: { format: 'cash', game: "No-Limit Hold'em", venue: 'CoinPoker', sb: 0.1, bb: 0.25, buyIn: 25 },
       },
       bankroll: { start: null, startMs: null, cashBuyIns: 30, mttBuyIns: 100, demo: false },
-      goals: { profit: null, hours: null, lossLimit: null },
+      goals: { profit: null, hours: null, lossLimit: null, sessionLimit: null, sessionHours: null },
       customGames: [],
       lastBackupMs: null,
       installHintDone: false,
@@ -967,7 +1100,7 @@ function cleanLive(l, baseCur) {
   const buyIns = (Array.isArray(l.buyIns) ? l.buyIns : [])
     .map((b) => ({ amt: Number(b && b.amt), ms: Number(b && b.ms) }))
     .filter((b) => isFinite(b.amt) && b.amt >= 0 && isFinite(b.ms));
-  return { ...s, endMs: null, buyIns: buyIns.length ? buyIns : [{ amt: 0, ms: s.startMs }] };
+  return { ...s, endMs: null, buyIns: buyIns.length ? buyIns : [{ amt: 0, ms: s.startMs }], nextAlertMs: Number(l.nextAlertMs) || null, alertHours: Number(l.alertHours) || null };
 }
 
 function normalize(d) {
@@ -981,6 +1114,7 @@ function normalize(d) {
     settings,
     sessions: Array.isArray(d.sessions) ? d.sessions.map((s) => cleanSession(s, settings.currency)).filter(Boolean) : [],
     txns: Array.isArray(d.txns) ? d.txns.map((t) => cleanTxn(t, settings.currency)).filter(Boolean) : [],
+    hands: Array.isArray(d.hands) ? d.hands.map(cleanHand).filter(Boolean) : [],
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
@@ -1046,8 +1180,8 @@ function money(v, o = {}) {
   const s = o.compact && abs >= 10000
     ? nf(cur, { notation: 'compact', maximumFractionDigits: 1 }).format(abs)
     : nf(cur, { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(abs);
-  if (r < 0) return '\u2212' + s;
-  if (o.sign && r > 0) return '+' + s;
+  if (r < 0) return '\u2212\u2060' + s;
+  if (o.sign && r > 0) return '+\u2060' + s;
   return s;
 }
 /** Whole amounts without decimals, others with two. */
@@ -1460,6 +1594,10 @@ function lineChart(host, cfg) {
   let xmin = xs[0], xmax = xs[xs.length - 1];
   if (xmax - xmin < 1e-9) { xmin -= 1; xmax += 1; }
   const ys = series.flatMap((s) => s.pts.map((p) => p.y));
+  const bandPts = [];
+  if (cfg.band) {
+    for (let k = 0; k <= 48; k++) { const x = xmin + ((xmax - xmin) * k) / 48; const [lo, hi] = cfg.band(x); bandPts.push({ x, lo, hi }); ys.push(lo, hi); }
+  }
   const nt = niceTicks(cfg.zero === false ? Math.min(...ys) : Math.min(0, ...ys), cfg.zero === false ? Math.max(...ys) : Math.max(0, ...ys), 4);
   const labs = nt.ticks.map((t) => (cfg.fmtY ? cfg.fmtY(t, nt.step) : fmtTick(t, nt.step)));
   const M = { t: 16, r: cfg.endLabels ? 100 : 20, b: 28, l: gutter(labs) };
@@ -1474,7 +1612,12 @@ function lineChart(host, cfg) {
     g += `<line class="grid${isZero(t) ? ' zero' : ''}" x1="${M.l}" x2="${W}" y1="${y}" y2="${y}"/>`;
     if (labs[i]) g += `<text class="tick" x="${M.l - 8}" y="${y + 4}" text-anchor="end">${esc(labs[i])}</text>`;
   });
-  const xt = cfg.xType === 'time' ? timeTicks(xmin, xmax) : indexTicks(xmin, xmax);
+  const xt = cfg.xType === 'time' ? timeTicks(xmin, xmax) : indexTicks(xmin, xmax).map((t) => ({ v: t.v, label: cfg.fmtX ? cfg.fmtX(t.v) : t.label }));
+  if (bandPts.length) {
+    const up = bandPts.map((b, i) => (i ? 'L' : 'M') + sx(b.x).toFixed(1) + ' ' + sy(b.hi).toFixed(1)).join('');
+    const down = bandPts.slice().reverse().map((b) => 'L' + sx(b.x).toFixed(1) + ' ' + sy(b.lo).toFixed(1)).join('');
+    g += `<path class="band" d="${up}${down}Z"/>`;
+  }
   for (const t of xt) {
     const x = sx(t.v);
     if (x < M.l + 14 || x > W - M.r - 14) continue;
@@ -1485,7 +1628,7 @@ function lineChart(host, cfg) {
   if (cfg.polarity) {
     const s = series[0];
     defs += `<clipPath id="${id}u"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="${id}d"><rect x="0" y="${y0}" width="${W}" height="${Math.max(0, H - y0)}"/></clipPath>`;
-    g += `<path class="wash pos" d="${A(s.pts)}" clip-path="url(#${id}u)"/><path class="wash neg" d="${A(s.pts)}" clip-path="url(#${id}d)"/>`;
+    if (!cfg.noWash) g += `<path class="wash pos" d="${A(s.pts)}" clip-path="url(#${id}u)"/><path class="wash neg" d="${A(s.pts)}" clip-path="url(#${id}d)"/>`;
     g += `<path class="ln pos" d="${P(s.pts)}" clip-path="url(#${id}u)"/><path class="ln neg" d="${P(s.pts)}" clip-path="url(#${id}d)"/>`;
     const last = s.pts[s.pts.length - 1];
     g += `<circle class="dot ${pol(last.y)}" cx="${sx(last.x).toFixed(1)}" cy="${sy(last.y).toFixed(1)}" r="4.5"/>`;
@@ -1682,6 +1825,7 @@ const ICON = {
   info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/>'),
   check: I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   search: I('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
+  share: I('<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/>'),
 };
 function chipSVG(live) {
   let spots = '';
@@ -1703,7 +1847,7 @@ function railHTML() {
   const title = { home: 'Stacked', sessions: 'Sessions', stats: 'Stats', bankroll: 'Bankroll' }[t];
   const f = UI.filters;
   const pill = (key, label, on) => `<button class="pill${on ? ' on' : ''}" data-act="filter" data-key="${key}" aria-haspopup="dialog">${esc(label)}${ICON.chev}</button>`;
-  const filters = t === 'bankroll' ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
+  const filters = t === 'bankroll' || (t === 'sessions' && UI.sessView === 'hands') ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
     ${pill('range', RANGES.find((r) => r[0] === f.range)[1], f.range !== 'all')}
     ${pill('where', WHERE_FILTERS.find((r) => r[0] === f.where)[1], f.where !== 'all')}
     ${pill('format', FORMAT_FILTERS.find((r) => r[0] === f.format)[1], f.format !== 'all')}
@@ -1740,6 +1884,7 @@ function mountCharts() {
       else if (kind === 'months') drawMonths(h);
       else if (kind === 'hist') drawHist(h);
       else if (kind === 'bank') drawBank(h);
+      else if (kind === 'luck') drawLuck(h);
     } catch (e) { console.error(e); h.innerHTML = '<p class="help">This chart could not be drawn.</p>'; }
   });
 }
@@ -1815,7 +1960,7 @@ function homeHTML() {
   const showMonths = months.length >= 2;
   return `${banners}
   <section class="hero" aria-label="Results">
-    <p class="hero-label">Profit ${esc(scopePhrase())}</p>
+    <div class="hero-top"><p class="hero-label">Profit ${esc(scopePhrase())}</p><button class="mini-btn" data-act="open-share" aria-label="Share your graph as an image">${ICON.share}Share</button></div>
     <p class="hero-value ${pol(sm.profit)}">${esc(money(sm.profit, { sign: true }))}</p>
     <p class="hero-sub">${esc(sub)}.</p>
   </section>
@@ -1833,11 +1978,30 @@ function homeHTML() {
     ['Current run', streak],
     ['Biggest downswing', sm.dd > 0 ? money(-sm.dd, { sign: true }) : '—', null, sm.dd > 0 ? 'neg' : ''],
   ])}
+  ${liveOnlineHTML(list)}
   ${goals}
   ${showMonths ? `<section class="sec"><div class="sec-h"><h2>By month</h2><button class="mini-btn" data-act="toggle-table" data-id="months">${UI.tables.months ? ICON.chart + 'Chart' : ICON.table + 'Table'}</button></div>
     ${UI.tables.months ? monthsTableHTML(months) : `<div class="chart" data-chart="months"></div>`}</section>` : ''}
   <section class="sec"><div class="sec-h"><h2>Recent sessions</h2>${list.length > 5 ? '<button class="link-btn" data-act="tab" data-tab="sessions">See all</button>' : ''}</div>
     ${recent.map(sessionRow).join('')}</section>`;
+}
+function liveOnlineHTML(list) {
+  if (UI.filters.where !== 'all') return '';
+  const L = list.filter((s) => s.where === 'live'), O = list.filter((s) => s.where === 'online');
+  if (!L.length || !O.length) return '';
+  const a = summarize(L), b = summarize(O);
+  const cell = (v, cls = '') => `<td class="${cls}">${esc(v)}</td>`;
+  const row = (label, f, colored) => `<tr><th scope="row">${esc(label)}</th>${[a, b].map((x) => { const r = f(x); return cell(r[0], colored && r[1] != null ? pol(r[1]) : ''); }).join('')}</tr>`;
+  return `<section class="sec"><div class="sec-h"><h2>Live vs online</h2></div>
+    <table class="vs"><thead><tr><td></td><th scope="col"><i style="background:var(--s1)"></i>Live</th><th scope="col"><i style="background:var(--s2)"></i>Online</th></tr></thead><tbody>
+      ${row('Profit', (x) => [money(x.profit, { sign: true }), x.profit], true)}
+      ${row('Hourly rate', (x) => [x.hourly == null ? '—' : money(x.hourly, { sign: true }), x.hourly], true)}
+      ${row('Win rate', (x) => [pct(x.winRate)])}
+      ${row('Average session', (x) => [money(x.avg, { sign: true }), x.avg], true)}
+      ${row('Sessions', (x) => [String(x.n)])}
+      ${row('Hours played', (x) => [x.hours ? fmtHours(x.hours) : '—'])}
+      ${row('Biggest downswing', (x) => [x.dd > 0 ? money(-x.dd, { sign: true }) : '—', x.dd > 0 ? -1 : null], true)}
+    </tbody></table></section>`;
 }
 function segBtn(act, v, label, cur) { return `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${esc(label)}</button>`; }
 function goalsHTML() {
@@ -1916,8 +2080,12 @@ function drawMonths(host) {
 
 /* ---------- sessions */
 function sessionsHTML() {
-  if (!DB.sessions.length) return bannersHTML() + emptyHTML();
-  return `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, tags or notes" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
+  const v = UI.sessView;
+  const seg = `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('sess-view', 'list', 'List', v)}${segBtn('sess-view', 'calendar', 'Calendar', v)}${segBtn('sess-view', 'hands', 'Hands', v)}</div>`;
+  if (v === 'hands') return seg + handsHTML();
+  if (!DB.sessions.length) return seg + bannersHTML() + emptyHTML();
+  if (v === 'calendar') return seg + calendarHTML();
+  return seg + `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, tags or notes" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
     <div id="session-list">${sessionListHTML()}</div>`;
 }
 function sessionListHTML() {
@@ -1963,6 +2131,7 @@ function statsHTML() {
     ['Longest winning run', plural(sm.maxW, 'session')],
     ['Longest losing run', plural(sm.maxL, 'session')],
   ])}</section>
+  ${luckHTML(list)}
   <section class="sec"><div class="sec-h"><h2>Breakdown</h2></div>
     <div class="chips" role="group" aria-label="Break down by">${DIMENSIONS.map(([k, label]) => `<button class="chip" data-act="dim" data-v="${k}" aria-pressed="${dim === k}">${esc(label)}</button>`).join('')}</div>
     ${hbarsHTML(rows)}</section>
@@ -2085,6 +2254,7 @@ function updateLiveTimers() {
   $$('[data-live-timer]').forEach((el) => { if (el.textContent !== t) el.textContent = t; });
   const short = t.slice(0, t.lastIndexOf(':'));
   $$('[data-live-timer-short]').forEach((el) => { if (el.textContent !== short) el.textContent = short; });
+  checkLiveAlerts();
 }
 
 /* ---------- sheets, dialogs, toast */
@@ -2311,6 +2481,7 @@ function sessionFormHTML(m, mode) {
     <div class="field" data-show="cash"${tour ? ' hidden' : ''}><label class="lbl" for="f-hands">Hands played</label><input class="in" id="f-hands" data-f="hands" inputmode="numeric" value="${esc(m.hands ?? '')}" placeholder="From the poker client"><p class="help">Adds bb/100 to your stats for cash games.</p></div>
     <div class="field"><label class="lbl" for="f-tags">Tags</label><input class="in" id="f-tags" data-f="tags" value="${esc(m.tags.join(', '))}" autocapitalize="off" placeholder="e.g. bomb pots, deep stack"><div class="chips" data-chips="tags">${tagChipsHTML()}</div><p class="help">Separate tags with commas. Stats can break your results down by tag.</p></div>
     <div class="field"><label class="lbl" for="f-notes">Notes</label><textarea class="in" id="f-notes" data-f="notes" rows="3" placeholder="Hands to review, how you played, who was there">${esc(m.notes)}</textarea></div></details>`}
+  ${edit ? `<div class="field"><span class="lbl">Hands from this session</span><div data-session-hands="${esc(m.id)}">${sessionHandsHTML(m.id)}</div></div>` : ''}
   <div class="form-actions">
     ${live ? '<button type="button" class="btn chipred" data-act="live-begin">Start the timer</button>' : `<button type="button" class="btn primary" data-act="save-session">${edit ? 'Save changes' : 'Save session'}</button>`}
     ${edit ? `<button type="button" class="btn secondary" data-act="add-like" data-id="${esc(m.id)}">Log another like this</button><button type="button" class="btn danger" data-act="delete-session" data-id="${esc(m.id)}">Delete session</button>` : ''}
@@ -2440,7 +2611,8 @@ function readSessionForm(form) {
       d.setHours(h, mi, 0, 0);
       if (d.getTime() > Date.now() + 5 * 60000) d.setDate(d.getDate() - 1);
     }
-    s.startMs = Math.min(d.getTime(), Date.now());
+    // left at the current minute: start the timer from this exact moment, not the top of the minute
+    s.startMs = st === hhmm(Date.now()) ? Date.now() : Math.min(d.getTime(), Date.now());
   } else {
     s.cashOut = num('cashOut', { required: true, msg: tour ? 'Enter your prize, or 0 if you didn’t cash.' : 'Enter what you cashed out with, or 0 if you lost it all.' });
     s.position = tour ? num('position', { int: true }) : null;
@@ -2541,6 +2713,8 @@ function liveBodyHTML() {
     <p class="live-in">In for <strong>${esc(money(totalIn, { cur: L.currency }))}</strong></p></div>
     <ul class="bi-list">${L.buyIns.map((b, i) => `<li><span>${i === 0 ? 'Buy-in' : word} at ${hhmm(b.ms)}</span><span class="amt">${esc(money(b.amt, { cur: L.currency }))}</span>${i ? `<button class="rb-x" data-act="live-rebuy-remove" data-i="${i}" aria-label="Remove this ${word.toLowerCase()}">${ICON.close}</button>` : ''}</li>`).join('')}</ul>
     <div class="row2">${last > 0 ? `<button class="btn secondary" data-act="live-rebuy" data-amt="${last}">${ICON.plus}${esc(moneyTidy(last, L.currency, false))}</button>` : ''}<button class="btn secondary" data-act="live-rebuy-other"${last > 0 ? '' : ' style="grid-column:1/-1"'}>${last > 0 ? 'Other amount' : 'Add a ' + word.toLowerCase()}</button></div>
+    ${liveAlertsHTML(L)}
+    <button class="btn secondary" style="margin-top:14px" data-act="hand-add" data-session="live">Save a hand${DB.hands.filter((h) => h.sessionId === L.id).length ? ` (${DB.hands.filter((h) => h.sessionId === L.id).length} saved)` : ''}</button>
     <div class="field" style="margin-top:20px"><label class="lbl" for="l-start">Started at</label><input class="in" type="time" id="l-start" data-live-start value="${hhmm(L.startMs)}"></div>
     <div class="field"><label class="lbl" for="l-notes">Notes</label><textarea class="in" id="l-notes" data-live-notes rows="3" placeholder="Hands to review, reads on players">${esc(L.notes || '')}</textarea></div>
     <button class="btn chipred" data-act="live-cashout">${tour ? 'Finish the tournament' : 'Cash out'}</button>
@@ -2556,8 +2730,9 @@ function refreshLiveSheet() {
   if (sh && sh.querySelector('[data-live-notes]')) sh.querySelector('.sheet-body').innerHTML = liveBodyHTML();
   render();
 }
-function liveRebuy(amt) {
+async function liveRebuy(amt) {
   if (!DB.live || !(amt >= 0)) return;
+  if (!(await confirmOverLimit(amt))) return;
   DB.live.buyIns.push({ amt: round2(amt), ms: Date.now() });
   save();
   refreshLiveSheet();
@@ -2625,7 +2800,7 @@ function saveCashOut(form) {
     endMs = e;
   }
   const tags = [...new Set(q('tags').value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 12);
-  const s = cleanSession({ ...L, id: uid(), endMs, buyIns: L.buyIns.map((b) => b.amt), cashOut: round2(co), position, entrants, hands, tags, notes: L.notes || '', demo: false }, base());
+  const s = cleanSession({ ...L, id: L.id || uid(), endMs, buyIns: L.buyIns.map((b) => b.amt), cashOut: round2(co), position, entrants, hands, tags, notes: L.notes || '', demo: false }, base());
   DB.sessions.push(s);
   DB.live = null;
   save();
@@ -2725,6 +2900,9 @@ function openGoals() {
       <div class="field"><label class="lbl" for="g-p">Monthly profit goal</label>${moneyInput('g-p', 'profit', g.profit, base())}</div>
       <div class="field"><label class="lbl" for="g-h">Monthly hours goal</label><input class="in" id="g-h" data-f="hours" inputmode="decimal" value="${esc(g.hours ?? '')}" placeholder="e.g. 20"></div>
       <div class="field"><label class="lbl" for="g-l">Monthly loss limit</label>${moneyInput('g-l', 'lossLimit', g.lossLimit, base())}<p class="help">Once you’re down this much in a month, you’ll see a warning on Home and before you start a live session.</p></div>
+      <p class="set-sub" style="margin-top:26px">Session alerts</p>
+      <div class="field"><label class="lbl" for="g-sl">Most you’ll buy in for in one session</label>${moneyInput('g-sl', 'sessionLimit', g.sessionLimit, base())}<p class="help">During a live session, you’ll be asked to confirm any rebuy that takes you past this.</p></div>
+      <div class="field"><label class="lbl" for="g-sh">Break reminder after (hours)</label><input class="in" id="g-sh" data-f="sessionHours" inputmode="decimal" value="${esc(g.sessionHours ?? '')}" placeholder="e.g. 3"><p class="help">Shows a reminder in a live session once you’ve played this long, then every hour. It can only show while the app is open.</p></div>
       <button type="button" class="btn primary" data-act="save-goals">Save</button></form>`,
   });
 }
@@ -2737,12 +2915,16 @@ function saveGoals(form) {
     if (!isFinite(n) || n <= 0) { errs.push([el, 'Enter a number above 0, or leave it blank.']); return null; }
     return round2(n);
   };
-  const g = { profit: val('profit'), hours: val('hours'), lossLimit: val('lossLimit') };
+  const g = { profit: val('profit'), hours: val('hours'), lossLimit: val('lossLimit'), sessionLimit: val('sessionLimit'), sessionHours: val('sessionHours') };
   showErrors(form, errs);
   if (errs.length) return;
   DB.settings.goals = g;
+  if (DB.live) { DB.live.nextAlertMs = null; DB.live.alertHours = null; }
   save();
-  closeAllSheets();
+  closeSheet();
+  const under = SHEETS.length ? SHEETS[SHEETS.length - 1].sh : null;
+  if (under && under.querySelector('[data-live-notes]')) under.querySelector('.sheet-body').innerHTML = liveBodyHTML();
+  if (under && under.getAttribute('aria-label') === 'Settings') refreshSettings();
   render();
   toast('Goals saved');
 }
@@ -2811,7 +2993,7 @@ function settingsBodyHTML() {
     ${defRow('live')}${defRow('online')}
   </div>
   <div class="set-group"><h3>Goals and limits</h3>
-    <div class="set-row"><span>Monthly goals and loss limit<small>${[st.goals.profit ? 'Profit ' + money(st.goals.profit, { mask: false }) : '', st.goals.hours ? 'Hours ' + st.goals.hours : '', st.goals.lossLimit ? 'Limit ' + money(st.goals.lossLimit, { mask: false }) : ''].filter(Boolean).join(', ') || 'None set'}</small></span><button type="button" class="chip" data-act="open-goals">Edit</button></div>
+    <div class="set-row"><span>Monthly goals and loss limit<small>${[st.goals.profit ? 'Profit ' + money(st.goals.profit, { mask: false }) : '', st.goals.hours ? 'Hours ' + st.goals.hours : '', st.goals.lossLimit ? 'Limit ' + money(st.goals.lossLimit, { mask: false }) : '', st.goals.sessionLimit ? 'Session limit ' + money(st.goals.sessionLimit, { mask: false }) : '', st.goals.sessionHours ? 'Break after ' + st.goals.sessionHours + ' h' : ''].filter(Boolean).join(', ') || 'None set'}</small></span><button type="button" class="chip" data-act="open-goals">Edit</button></div>
     <div class="set-row"><span>Bankroll rules<small>${st.bankroll.cashBuyIns} buy-ins for cash, ${st.bankroll.mttBuyIns} for tournaments</small></span><button type="button" class="chip" data-act="open-rules">Edit</button></div>
     <div class="set-row"><span>Starting bankroll<small>${st.bankroll.start != null ? money(st.bankroll.start, { mask: false }) : 'Not set'}</small></span><button type="button" class="chip" data-act="open-bankroll-start">Edit</button></div>
   </div>
@@ -2934,6 +3116,8 @@ async function restoreFile(file) {
     add.forEach((s) => { if (s.currency !== base() && !(DB.settings.rates[s.currency] > 0) && incoming.settings.rates[s.currency] > 0 && incoming.settings.currency === base()) DB.settings.rates[s.currency] = incoming.settings.rates[s.currency]; });
     DB.sessions.push(...add);
     DB.txns.push(...incoming.txns.filter((t) => !haveT.has(t.id)));
+    const haveH = new Set(DB.hands.map((h) => h.id));
+    DB.hands.push(...incoming.hands.filter((h) => !haveH.has(h.id)));
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
   save();
@@ -3049,6 +3233,7 @@ function addSample() {
     { id: uid('t'), ms: first + DAY * 70, type: 'deposit', amount: 50, currency: cur, account: 'CoinPoker', note: '', demo: true },
     { id: uid('t'), ms: first + DAY * 150, type: 'withdrawal', amount: 60, currency: cur, account: 'CoinPoker', note: 'Cashed out to bank', demo: true },
   ]);
+  DB.hands = DB.hands.filter((h) => !h.demo).concat(sampleHands(sessions));
   if (DB.settings.bankroll.start == null) {
     DB.settings.bankroll.start = 150;
     DB.settings.bankroll.startMs = first - DAY;
@@ -3060,10 +3245,22 @@ function addSample() {
   render();
   toast(`Added ${plural(sessions.length, 'sample session')}`);
 }
+function sampleHands(sessions) {
+  const pick = (f) => sessions.slice().reverse().find(f);
+  const home = pick((s) => s.venue === 'Home game' && s.game === "No-Limit Hold'em" && result(s) > 0);
+  const online = pick((s) => s.venue === 'CoinPoker' && s.format === 'cash' && result(s) < 0);
+  const plo = pick((s) => s.game === 'Double-board PLO') || pick((s) => s.venue === 'Home game' && s.game !== "No-Limit Hold'em");
+  const out = [];
+  if (online) out.push({ ms: online.startMs + 40 * 60000, sessionId: online.id, title: 'Called a river overbet with top pair', position: 'BTN', hero: ['Ah', 'Qc'], board: ['Qs', '9d', '4c', '2h', 'Kd'], result: -11.2, notes: 'Raised preflop, the big blind called. I bet small on the flop and checked back the turn. They overbet the river and I called. They had K9 for two pair.', lesson: 'Work out what they’d overbet with on that river before calling.', review: true });
+  if (home) out.push({ ms: home.startMs + 95 * 60000, sessionId: home.id, title: 'Flopped a set and got paid', position: 'BB', hero: ['7c', '7d'], board: ['7s', 'Kh', '2c', '9d', '4s'], result: 18, notes: 'Checked the flop, raised the turn, and they called all the way with top pair.', lesson: '', review: false });
+  if (plo) out.push({ ms: plo.startMs + 60 * 60000, sessionId: plo.id, title: 'Bomb pot: scooped both boards', position: 'CO', hero: ['As', 'Ks', 'Ad', 'Qd'], board: ['Ts', '7s', '2s', '9h', '3c'], board2: ['Td', '4d', '8d', 'Kh', 'Jc'], result: 24, notes: 'Made the nut flush on both boards.', lesson: '', review: false });
+  return out.map((h) => cleanHand({ ...h, id: uid('h'), demo: true }));
+}
 function removeSample() {
   const n = DB.sessions.filter((s) => s.demo).length;
   DB.sessions = DB.sessions.filter((s) => !s.demo);
   DB.txns = DB.txns.filter((t) => !t.demo);
+  DB.hands = DB.hands.filter((h) => !h.demo);
   if (DB.settings.bankroll.demo) { DB.settings.bankroll.start = null; DB.settings.bankroll.startMs = null; DB.settings.bankroll.demo = false; }
   save();
   closeAllSheets();
@@ -3258,7 +3455,7 @@ if (darkMQ) {
   if (darkMQ.addEventListener) darkMQ.addEventListener('change', onScheme); else if (darkMQ.addListener) darkMQ.addListener(onScheme);
 }
 
-/* ---------- start */
+/* ---------- start (called from 99-start.js) */
 function init() {
   load();
   UI.hide = !!DB.settings.hide;
@@ -3270,10 +3467,677 @@ function init() {
   }
   if (STORAGE_OK && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
-init();
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData };
 }
+
+/* ---------- hand notes */
+const RANKS = 'AKQJT98765432';
+const SUITS = { s: '\u2660', h: '\u2665', d: '\u2666', c: '\u2663' };
+const SUIT_NAME = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+const POSITIONS = ['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB'];
+const SUIT_SVG = {
+  s: '<path d="M12 2.6c-2.4 3.1-8.8 7.4-8.8 11.6 0 2.6 2.1 4.5 4.6 4.5 1.5 0 2.8-.7 3.6-1.8-.3 2-1.2 3.5-2.8 4.5h6.8c-1.6-1-2.5-2.5-2.8-4.5.8 1.1 2.1 1.8 3.6 1.8 2.5 0 4.6-1.9 4.6-4.5 0-4.2-6.4-8.5-8.8-11.6z"/>',
+  h: '<path d="M12 21.2C9.6 19.4 2.6 14.6 2.6 8.9c0-3 2.3-5.3 5.1-5.3 1.8 0 3.4.9 4.3 2.4.9-1.5 2.5-2.4 4.3-2.4 2.8 0 5.1 2.3 5.1 5.3 0 5.7-7 10.5-9.4 12.3z"/>',
+  d: '<path d="M12 2.2 19.4 12 12 21.8 4.6 12z"/>',
+  c: '<circle cx="12" cy="7.2" r="4.4"/><circle cx="6.9" cy="13.6" r="4.4"/><circle cx="17.1" cy="13.6" r="4.4"/><circle cx="12" cy="12.6" r="2.6"/><path d="M12 10.5c-.3 5.4-1 8.7-3.4 10.8h6.8c-2.4-2.1-3.1-5.4-3.4-10.8z"/>',
+};
+const suitSVG = (s) => `<svg class="suit" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${SUIT_SVG[s]}</svg>`;
+const RANK_NAME = { A: 'Ace', K: 'King', Q: 'Queen', J: 'Jack', T: '10' };
+const cardName = (c) => `${RANK_NAME[c[0]] || c[0]} of ${SUIT_NAME[c[1]]}`;
+const validCard = (c) => typeof c === 'string' && /^[AKQJT98765432][shdc]$/.test(c);
+const rankLabel = (r) => (r === 'T' ? '10' : r);
+
+function cleanHand(h) {
+  if (!h || typeof h !== 'object' || !isFinite(Number(h.ms))) return null;
+  const cards = (a, n) => (Array.isArray(a) ? a : []).slice(0, n).map((c) => (validCard(c) ? c : ''));
+  return {
+    id: String(h.id || uid('h')),
+    ms: Number(h.ms),
+    sessionId: h.sessionId ? String(h.sessionId) : null,
+    title: String(h.title || '').slice(0, 120),
+    position: POSITIONS.includes(h.position) ? h.position : '',
+    hero: cards(h.hero, 6),
+    board: cards(h.board, 5),
+    board2: cards(h.board2, 5),
+    result: numOrNull(h.result),
+    notes: String(h.notes || '').slice(0, 4000),
+    lesson: String(h.lesson || '').slice(0, 2000),
+    review: !!h.review,
+    demo: !!h.demo,
+  };
+}
+function cardHTML(c, size = '') {
+  if (!validCard(c)) return `<span class="pc empty ${size}" aria-hidden="true"></span>`;
+  const s = c[1];
+  return `<span class="pc ${size} s-${s}" role="img" aria-label="${cardName(c)}"><b>${rankLabel(c[0])}</b>${suitSVG(s)}</span>`;
+}
+const cardsHTML = (arr, size) => (arr || []).filter(validCard).map((c) => cardHTML(c, size)).join('');
+function boardHTML(b, size = 'sm') {
+  const flop = (b || []).slice(0, 3).filter(validCard);
+  const turn = b && b[3], river = b && b[4];
+  if (!flop.length && !validCard(turn)) return '';
+  return `<span class="board">${cardsHTML(flop, size)}${validCard(turn) ? `<span class="gap"></span>${cardHTML(turn, size)}` : ''}${validCard(river) ? `<span class="gap"></span>${cardHTML(river, size)}` : ''}</span>`;
+}
+function handSession(h) {
+  if (!h.sessionId) return null;
+  return DB.sessions.find((s) => s.id === h.sessionId) || (DB.live && DB.live.id === h.sessionId ? DB.live : null);
+}
+function handTitle(h) {
+  return h.title || (h.notes ? h.notes.split('\n')[0].slice(0, 80) : '') || 'Hand';
+}
+function handRow(h) {
+  const s = handSession(h);
+  const meta = [DF.dm.format(h.ms), s ? s.venue || WHERE_NAME[s.where] + ' game' : null, h.position || null].filter(Boolean).join(', ');
+  const n = h.hero.filter(validCard).length;
+  return `<button class="hrow" data-act="hand-edit" data-id="${esc(h.id)}">
+    <span class="hcards" style="width:${n > 4 ? 78 : 51}px">${cardsHTML(h.hero, 'sm') || '<span class="pc empty sm"></span>'}</span>
+    <span class="hmain"><span class="htitle">${esc(handTitle(h))}${h.review ? '<span class="badge rev">Review</span>' : ''}${h.demo ? '<span class="badge">Sample</span>' : ''}</span>
+      ${boardHTML(h.board)}${validCard((h.board2 || [])[0]) ? boardHTML(h.board2) : ''}
+      <span class="hfoot"><span class="ssub">${esc(meta)}</span>${h.result != null ? `<span class="samt ${pol(h.result)}">${esc(money(h.result, { sign: true, cur: s && s.currency ? s.currency : base() }))}</span>` : ''}</span></span></button>`;
+}
+function handsHTML() {
+  const all = DB.hands.slice().sort((a, b) => b.ms - a.ms);
+  const nRev = all.filter((h) => h.review).length;
+  const list = UI.handFilter === 'review' ? all.filter((h) => h.review) : all;
+  const empty = UI.handFilter === 'review'
+    ? '<h2>Nothing to review</h2><p>Mark a hand for review when you save it and it shows up here.</p>'
+    : '<h2>No hands saved yet</h2><p>Save hands you want to think about later: your cards, the board, what happened and what you’d do next time. You can save one during a live session too.</p>';
+  return `<div class="chart-ctrl"><div class="seg" role="group" aria-label="Show">${segBtn('hand-filter', 'all', 'All hands', UI.handFilter)}${segBtn('hand-filter', 'review', 'To review' + (nRev ? ` (${nRev})` : ''), UI.handFilter)}</div></div>
+    <button class="btn secondary" style="margin:14px 0 4px" data-act="hand-add">${ICON.plus}Save a hand</button>
+    ${list.length ? list.map(handRow).join('') : `<section class="empty" style="padding-top:18px">${empty}</section>`}`;
+}
+
+/* hand form */
+function holeCountFor(game) {
+  if (/PLO6/.test(game || '')) return 6;
+  if (/PLO5/.test(game || '')) return 5;
+  if (/Omaha|PLO/.test(game || '')) return 4;
+  return 2;
+}
+function slotsHTML(name, cards, n) {
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    if (name !== 'hero' && (i === 3 || i === 4)) h += '<span class="gap"></span>';
+    const c = cards[i] || '';
+    h += `<button type="button" class="slot" data-act="slot" data-slot="${name}-${i}" data-card="${esc(c)}" aria-label="${name === 'hero' ? 'Your card' : 'Board card'} ${i + 1}${validCard(c) ? ': ' + cardName(c) : ', empty'}">${cardHTML(c, 'md')}</button>`;
+  }
+  return h;
+}
+function sessionOptions(selected) {
+  const opts = ['<option value="">Not linked to a session</option>'];
+  if (DB.live) opts.push(`<option value="${esc(DB.live.id)}"${selected === DB.live.id ? ' selected' : ''}>Live session now, ${esc(DB.live.venue || WHERE_NAME[DB.live.where])}</option>`);
+  DB.sessions.slice().sort((a, b) => b.startMs - a.startMs).slice(0, 60)
+    .forEach((s) => opts.push(`<option value="${esc(s.id)}"${selected === s.id ? ' selected' : ''}>${esc(DF.dm.format(s.startMs) + ', ' + (s.venue || WHERE_NAME[s.where]))}</option>`));
+  if (selected && !opts.some((o) => o.includes(`value="${esc(selected)}"`))) opts.push(`<option value="${esc(selected)}" selected>Earlier session</option>`);
+  return opts.join('');
+}
+function handFormHTML(h) {
+  const s = handSession(h);
+  const n = h.hero.length || holeCountFor(s ? s.game : '');
+  const two = h.board2.some(validCard) || (s && /Double-board/.test(s.game));
+  const cur = s && s.currency ? s.currency : base();
+  return `<form class="form" data-form="hand" data-id="${esc(h.id || '')}" data-demo="${h.demo ? 1 : 0}" data-ms="${h.ms}" novalidate>
+    <div class="field"><label class="lbl" for="h-title">What happened, in a few words</label><input class="in" id="h-title" data-f="title" value="${esc(h.title)}" maxlength="120" placeholder="e.g. Called a river shove with top pair"></div>
+    <div class="field"><label class="lbl" for="h-sess">Session</label><select class="in" id="h-sess" data-f="session">${sessionOptions(h.sessionId)}</select></div>
+    <div class="field"><span class="lbl">Your position</span><div class="chips wrap" role="group" aria-label="Position">${POSITIONS.map((p) => `<button type="button" class="chip" data-act="pick-pos" data-v="${p}" aria-pressed="${h.position === p}">${p}</button>`).join('')}</div></div>
+    <div class="field"><div class="lbl-row"><span class="lbl">Your cards</span><div class="seg" role="group" aria-label="Number of hole cards">${[2, 4, 5, 6].map((k) => `<button type="button" data-act="hole-n" data-v="${k}" aria-pressed="${n === k}">${k}</button>`).join('')}</div></div>
+      <div class="slots" data-slots="hero">${slotsHTML('hero', h.hero, n)}</div></div>
+    <div class="field"><span class="lbl">Board</span><div class="slots" data-slots="board">${slotsHTML('board', h.board, 5)}</div></div>
+    <div class="field" data-board2${two ? '' : ' hidden'}><span class="lbl">Second board</span><div class="slots" data-slots="board2">${slotsHTML('board2', h.board2, 5)}</div></div>
+    <button type="button" class="chip" data-act="toggle-board2" style="margin:-6px 0 14px">${two ? 'Remove second board' : 'Add a second board'}</button>
+    <div class="picker" aria-label="Card picker">
+      <p class="help" data-pick-help>Tap a card slot above, then a rank and a suit.</p>
+      <div class="ranks" role="group" aria-label="Rank">${RANKS.split('').map((r) => `<button type="button" data-act="pick-rank" data-v="${r}" aria-pressed="false">${rankLabel(r)}</button>`).join('')}</div>
+      <div class="suits" role="group" aria-label="Suit">${'shdc'.split('').map((x) => `<button type="button" class="s-${x}" data-act="pick-suit" data-v="${x}" aria-pressed="false" aria-label="${SUIT_NAME[x]}">${suitSVG(x)}</button>`).join('')}</div>
+      <button type="button" class="chip" data-act="clear-card">Clear the selected card</button>
+    </div>
+    <div class="field" style="margin-top:20px"><span class="lbl">Result in this hand</span>
+      <div class="row2">${segHTML('hsign', [['won', 'Won'], ['lost', 'Lost']], h.result != null && h.result < 0 ? 'lost' : 'won')}${moneyInput('h-res', 'result', h.result == null ? null : Math.abs(h.result), cur, 'aria-label="Amount won or lost" placeholder="Optional"')}</div></div>
+    <div class="field"><label class="lbl" for="h-notes">How it played out</label><textarea class="in" id="h-notes" data-f="notes" rows="4" placeholder="Preflop raise from the cutoff, I called on the button…">${esc(h.notes)}</textarea></div>
+    <div class="field"><label class="lbl" for="h-lesson">What to do next time</label><textarea class="in" id="h-lesson" data-f="lesson" rows="2" placeholder="Optional">${esc(h.lesson)}</textarea></div>
+    <div class="field"><button type="button" class="chip" data-act="toggle-review" aria-pressed="${h.review}">${h.review ? ICON.check : ''}Mark for review</button></div>
+    <div class="form-actions"><button type="button" class="btn primary" data-act="hand-save">Save hand</button>
+      ${h.id ? `<button type="button" class="btn danger" data-act="hand-delete" data-id="${esc(h.id)}">Delete hand</button>` : ''}</div></form>`;
+}
+function openHandForm(h) {
+  const sh = openSheet({ title: h.id ? 'Edit hand' : 'Save a hand', tall: true, body: handFormHTML(h), headAct: { act: 'hand-save', label: 'Save' } });
+  const form = sh.querySelector('form');
+  const first = form.querySelector('.slot[data-card=""]') || form.querySelector('.slot');
+  setActiveSlot(form, first);
+}
+function newHandFor(sessionId) {
+  const s = sessionId ? DB.sessions.find((x) => x.id === sessionId) || (DB.live && DB.live.id === sessionId ? DB.live : null) : null;
+  const h = cleanHand({ ms: s && s !== DB.live ? s.startMs : Date.now(), sessionId: s ? s.id : null, hero: Array(holeCountFor(s ? s.game : '')).fill(''), review: false });
+  return { ...h, id: '' }; // a new hand has no id until it's saved
+}
+function setActiveSlot(form, slot) {
+  form.querySelectorAll('.slot.active').forEach((x) => x.classList.remove('active'));
+  if (slot) { slot.classList.add('active'); form.dataset.active = slot.dataset.slot; }
+  else delete form.dataset.active;
+  const help = form.querySelector('[data-pick-help]');
+  if (help) help.textContent = slot ? `Picking ${slot.dataset.slot.startsWith('hero') ? 'your card' : slot.dataset.slot.startsWith('board2') ? 'a second-board card' : 'a board card'} ${Number(slot.dataset.slot.split('-')[1]) + 1}. Tap a rank and a suit.` : 'Tap a card slot above, then a rank and a suit.';
+}
+function slotOrder(form) { return $$('.slot', form).filter((x) => !x.closest('[hidden]')); }
+function placeCard(form) {
+  const r = form.dataset.rank, s = form.dataset.suit;
+  if (!r || !s) return;
+  const slot = form.querySelector(`.slot[data-slot="${form.dataset.active}"]`) || slotOrder(form).find((x) => !x.dataset.card);
+  if (!slot) { toast('Tap a card slot first'); return; }
+  const card = r + s;
+  const dup = slotOrder(form).find((x) => x !== slot && x.dataset.card === card);
+  delete form.dataset.rank; delete form.dataset.suit;
+  form.querySelectorAll('[data-act="pick-rank"],[data-act="pick-suit"]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  if (dup) { toast(`The ${cardName(card).toLowerCase()} is already in this hand`); return; }
+  slot.dataset.card = card;
+  slot.innerHTML = cardHTML(card, 'md');
+  slot.setAttribute('aria-label', `${slot.dataset.slot.startsWith('hero') ? 'Your card' : 'Board card'}: ${cardName(card)}`);
+  const order = slotOrder(form);
+  const next = order.slice(order.indexOf(slot) + 1).find((x) => !x.dataset.card) || order.find((x) => !x.dataset.card) || null;
+  setActiveSlot(form, next);
+}
+function readSlots(form, name) {
+  const wrap = form.querySelector(`[data-slots="${name}"]`);
+  if (!wrap || wrap.closest('[hidden]')) return [];
+  return $$('.slot', wrap).map((x) => x.dataset.card || '');
+}
+function saveHandForm(form) {
+  const q = (f) => form.querySelector(`[data-f="${f}"]`);
+  const errs = [];
+  const amtEl = q('result');
+  let result = null;
+  if (amtEl.value.trim()) {
+    const n = parseAmount(amtEl.value);
+    if (!isFinite(n) || n < 0) errs.push([amtEl, 'Enter an amount, like 12.50, or leave it blank.']);
+    else result = round2(segValue(form, 'hsign') === 'lost' ? -n : n);
+  }
+  const posBtn = form.querySelector('[data-act="pick-pos"][aria-pressed="true"]');
+  const sessionId = q('session').value || null;
+  const s = sessionId ? DB.sessions.find((x) => x.id === sessionId) : null;
+  const hero = readSlots(form, 'hero');
+  const h = cleanHand({
+    id: form.dataset.id || uid('h'),
+    ms: form.dataset.id ? Number(form.dataset.ms) : s ? s.startMs : Date.now(),
+    sessionId,
+    title: q('title').value.trim(),
+    position: posBtn ? posBtn.dataset.v : '',
+    hero,
+    board: readSlots(form, 'board'),
+    board2: readSlots(form, 'board2'),
+    result,
+    notes: q('notes').value.trim(),
+    lesson: q('lesson').value.trim(),
+    review: form.querySelector('[data-act="toggle-review"]').getAttribute('aria-pressed') === 'true',
+    demo: !!form.dataset.id && form.dataset.demo === '1',
+  });
+  if (!h.title && !h.notes && !hero.some(validCard)) errs.push([q('title'), 'Add your cards, a few words or a note so you can find this hand later.']);
+  showErrors(form, errs);
+  if (errs.length) return;
+  if (form.dataset.id && s && Number(form.dataset.ms) !== s.startMs && DB.hands.find((x) => x.id === form.dataset.id)?.sessionId !== sessionId) h.ms = s.startMs;
+  const i = DB.hands.findIndex((x) => x.id === h.id);
+  if (i >= 0) DB.hands[i] = h; else DB.hands.push(h);
+  save();
+  closeSheet();
+  refreshUnderlyingHands();
+  render();
+  toast('Hand saved');
+}
+function refreshUnderlyingHands() {
+  const top = SHEETS.length ? SHEETS[SHEETS.length - 1].sh : null;
+  const box = top && top.querySelector('[data-session-hands]');
+  if (box) box.innerHTML = sessionHandsHTML(box.dataset.sessionHands);
+}
+function sessionHandsHTML(sessionId) {
+  const hs = DB.hands.filter((h) => h.sessionId === sessionId).sort((a, b) => a.ms - b.ms);
+  return `${hs.map(handRow).join('')}<button type="button" class="btn secondary" style="margin-top:12px" data-act="hand-add" data-session="${esc(sessionId)}">${ICON.plus}Save a hand from this session</button>`;
+}
+async function deleteHand(id) {
+  const h = DB.hands.find((x) => x.id === id);
+  if (!h) return;
+  const k = await dialog({ title: 'Delete this hand?', text: handTitle(h), buttons: [['cancel', 'Keep it'], ['ok', 'Delete hand', 'danger']] });
+  if (k !== 'ok') return;
+  DB.hands = DB.hands.filter((x) => x.id !== id);
+  save();
+  closeSheet();
+  refreshUnderlyingHands();
+  render();
+  toast('Hand deleted', { label: 'Undo', fn: () => { DB.hands.push(h); save(); refreshUnderlyingHands(); render(); } });
+}
+
+Object.assign(ACTIONS, {
+  'sess-view': (el) => { UI.sessView = el.dataset.v; render(); },
+  'hand-filter': (el) => { UI.handFilter = el.dataset.v; render(); },
+  'hand-add': (el) => {
+    const sid = el.dataset.session === 'live' ? (DB.live ? DB.live.id : null) : el.dataset.session || null;
+    openHandForm(newHandFor(sid));
+  },
+  'hand-edit': (el) => { const h = DB.hands.find((x) => x.id === el.dataset.id); if (h) openHandForm(h); },
+  'hand-save': (el) => { const f = formOf(el); if (f) saveHandForm(f); },
+  'hand-delete': (el) => deleteHand(el.dataset.id),
+  'slot': (el) => setActiveSlot(el.closest('form'), el),
+  'pick-rank': (el) => {
+    const f = el.closest('form');
+    f.dataset.rank = el.dataset.v;
+    f.querySelectorAll('[data-act="pick-rank"]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    placeCard(f);
+  },
+  'pick-suit': (el) => {
+    const f = el.closest('form');
+    f.dataset.suit = el.dataset.v;
+    f.querySelectorAll('[data-act="pick-suit"]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    placeCard(f);
+  },
+  'clear-card': (el) => {
+    const f = el.closest('form');
+    const slot = f.querySelector(`.slot[data-slot="${f.dataset.active}"]`);
+    if (!slot) { toast('Tap the card you want to clear first'); return; }
+    slot.dataset.card = '';
+    slot.innerHTML = cardHTML('', 'md');
+    setActiveSlot(f, slot);
+  },
+  'hole-n': (el) => {
+    const f = el.closest('form');
+    const n = Number(el.dataset.v);
+    const cur = readSlots(f, 'hero');
+    const kept = cur.filter(validCard).slice(0, n);
+    while (kept.length < n) kept.push('');
+    f.querySelector('[data-slots="hero"]').innerHTML = slotsHTML('hero', kept, n);
+    el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    setActiveSlot(f, f.querySelector('.slot[data-slot^="hero"][data-card=""]'));
+  },
+  'toggle-board2': (el) => {
+    const f = el.closest('form');
+    const box = f.querySelector('[data-board2]');
+    box.hidden = !box.hidden;
+    if (box.hidden) { box.querySelectorAll('.slot').forEach((x) => { x.dataset.card = ''; x.innerHTML = cardHTML('', 'md'); }); }
+    el.textContent = box.hidden ? 'Add a second board' : 'Remove second board';
+    setActiveSlot(f, box.hidden ? null : box.querySelector('.slot'));
+  },
+  'pick-pos': (el) => {
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    el.setAttribute('aria-pressed', String(on));
+  },
+  'toggle-review': (el) => {
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    el.setAttribute('aria-pressed', String(on));
+    el.innerHTML = (on ? ICON.check : '') + 'Mark for review';
+  },
+});
+
+/* ---------- results calendar */
+function calAmount(v) {
+  const r = Math.round(v);
+  const abs = Math.abs(r);
+  const s = abs >= 1000 ? (abs / 1000).toFixed(abs >= 10000 ? 0 : 1) + 'k' : String(abs);
+  return (r < 0 ? '\u2212' : r > 0 ? '+' : '') + s;
+}
+function calendarHTML() {
+  const key = UI.calMonth || monthKey(Date.now());
+  const [y, m] = key.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const days = new Date(y, m, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;
+  const list = DB.sessions.filter((s) => monthKey(s.startMs) === key && matchesFilters(s));
+  const byDay = new Map();
+  list.forEach((s) => {
+    const d = new Date(s.startMs).getDate();
+    const e = byDay.get(d) || { r: 0, n: 0, list: [] };
+    e.r += result(s); e.n++; e.list.push(s);
+    byDay.set(d, e);
+  });
+  const vals = [...byDay.values()];
+  const maxAbs = Math.max(1, ...vals.map((e) => Math.abs(e.r)));
+  const total = sum(vals.map((e) => e.r));
+  const up = vals.filter((e) => e.r > 0.004).length, down = vals.filter((e) => e.r < -0.004).length;
+  const today = new Date();
+  const isThisMonth = today.getFullYear() === y && today.getMonth() === m - 1;
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span class="cal-cell pad" aria-hidden="true"></span>';
+  for (let d = 1; d <= days; d++) {
+    const e = byDay.get(d);
+    const isToday = isThisMonth && today.getDate() === d;
+    const future = new Date(y, m - 1, d).getTime() > Date.now();
+    const sel = UI.calDay === d;
+    if (e) {
+      const a = 0.1 + 0.24 * Math.min(1, Math.abs(e.r) / maxAbs);
+      const label = `${DF.wdm.format(new Date(y, m - 1, d))}: ${plural(e.n, 'session')}, ${money(e.r, { sign: true })}`;
+      cells += `<button class="cal-cell has ${pol(e.r)}${sel ? ' sel' : ''}${isToday ? ' today' : ''}" style="--a:${(a * 100).toFixed(0)}%" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" aria-pressed="${sel}"><span class="cd">${d}</span>${UI.hide ? '' : `<span class="ca">${esc(calAmount(e.r))}</span>`}</button>`;
+    } else {
+      cells += `<span class="cal-cell${isToday ? ' today' : ''}${future ? ' future' : ''}"><span class="cd">${d}</span></span>`;
+    }
+  }
+  const day = UI.calDay && byDay.get(UI.calDay);
+  const bestDay = vals.length ? [...byDay.entries()].reduce((a, e) => (e[1].r > a[1].r ? e : a)) : null;
+  return `<div class="cal-head">
+      <button class="icon-btn cal-nav" data-act="cal-move" data-v="-1" aria-label="Previous month">${I('<path d="m15 6-6 6 6 6"/>')}</button>
+      <div class="cal-title"><h2>${esc(DF.my.format(first))}</h2><p>${list.length ? `<strong class="${pol(total)}">${esc(money(total, { sign: true }))}</strong> from ${plural(list.length, 'session')}` : 'No sessions this month'}</p></div>
+      <button class="icon-btn cal-nav" data-act="cal-move" data-v="1" aria-label="Next month">${I('<path d="m9 6 6 6-6 6"/>')}</button>
+    </div>
+    ${UI.filters.range !== 'all' ? '<p class="help" style="text-align:center;margin:0 0 8px">The time range filter doesn’t apply to the calendar.</p>' : ''}
+    <div class="cal-grid" role="grid" aria-label="${esc(DF.my.format(first))}">
+      ${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w, i) => `<span class="cal-wd" aria-hidden="true" title="${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}">${w}</span>`).join('')}
+      ${cells}
+    </div>
+    ${list.length ? kvHTML([
+      ['Days up', String(up), `${plural(byDay.size, 'day')} played`],
+      ['Days down', String(down), down ? '' : 'None this month'],
+      ['Best day', bestDay && bestDay[1].r > 0 ? money(bestDay[1].r, { sign: true }) : '—', bestDay && bestDay[1].r > 0 ? DF.dm.format(new Date(y, m - 1, bestDay[0])) : ''],
+      ['Hours played', fmtHours(sum(list.map(hoursOf))) ],
+    ]) : ''}
+    <section class="sec" style="margin-top:28px">${day ? `<div class="sec-h"><h2>${esc(DF.wdm.format(new Date(y, m - 1, UI.calDay)))}</h2><span class="hb-val ${pol(day.r)}">${esc(money(day.r, { sign: true }))}</span></div>${day.list.map(sessionRow).join('')}` : `<p class="help">${list.length ? 'Tap a coloured day to see its sessions.' : ''}</p>`}</section>`;
+}
+Object.assign(ACTIONS, {
+  'cal-move': (el) => {
+    const [y, m] = (UI.calMonth || monthKey(Date.now())).split('-').map(Number);
+    const d = new Date(y, m - 1 + Number(el.dataset.v), 1);
+    UI.calMonth = monthKey(d.getTime());
+    UI.calDay = null;
+    render();
+  },
+  'cal-day': (el) => { const d = Number(el.dataset.d); UI.calDay = UI.calDay === d ? null : d; render(); },
+});
+
+/* ---------- luck vs skill
+   Model: each session's result has mean (win rate x hours) and a variance that grows with hours played.
+   Win rate w = total profit / total hours. Variance per hour from the sessions' residuals.
+   Standard error of w = sd per hour / sqrt(total hours). A normal approximation gives the 95% range
+   and the chance the true rate is above zero. The same idea runs per 100 hands for bb/100. */
+function normCdf(z) {
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}
+const LUCK_MIN_SESSIONS = 8, LUCK_MIN_HOURS = 10;
+function luckStats(list) {
+  const timed = list.filter((s) => hoursOf(s) > 0);
+  const H = sum(timed.map(hoursOf));
+  if (timed.length < LUCK_MIN_SESSIONS || H < LUCK_MIN_HOURS) return { enough: false, n: timed.length, H };
+  const n = timed.length;
+  const P = sum(timed.map(result));
+  const w = P / H;
+  const v = (sum(timed.map((s) => (result(s) - w * hoursOf(s)) ** 2)) / H) * (n / (n - 1));
+  const sdh = Math.sqrt(v);
+  const se = sdh / Math.sqrt(H);
+  const pWin = se > 0 ? normCdf(w / se) : w > 0 ? 1 : 0;
+  return { enough: true, n, H, P, w, sdh, se, pWin, lo: w - 1.96 * se, hi: w + 1.96 * se, need: w > 0 ? (1.96 * sdh / w) ** 2 : null, timed };
+}
+function luckBB(list) {
+  const c = list.filter((s) => s.format === 'cash' && s.hands > 0 && s.bb > 0);
+  const N = sum(c.map((s) => s.hands)) / 100;
+  if (c.length < LUCK_MIN_SESSIONS || N < 10) return null;
+  const b = c.map((s) => resultRaw(s) / s.bb);
+  const w = sum(b) / N;
+  const v = (sum(c.map((s, i) => (b[i] - (w * s.hands) / 100) ** 2)) / N) * (c.length / (c.length - 1));
+  const sd = Math.sqrt(v), se = sd / Math.sqrt(N);
+  return { w, sd, se, lo: w - 1.96 * se, hi: w + 1.96 * se, pWin: se > 0 ? normCdf(w / se) : w > 0 ? 1 : 0, hands: Math.round(N * 100), need: w > 0 ? (1.96 * sd / w) ** 2 * 100 : null, n: c.length };
+}
+const signed1 = (v) => (v > 0.05 ? '+' : v < -0.05 ? '\u2212' : '') + Math.abs(v).toFixed(1);
+function chanceText(p) { return Math.round(clamp(p, 0.01, 0.99) * 100) + '%'; }
+function intervalHTML(lo, hi, w, fmt) {
+  const a = Math.min(lo, 0), b = Math.max(hi, 0);
+  const pad = (b - a) * 0.08 || 1;
+  const x = (v) => ((v - (a - pad)) / (b - a + 2 * pad)) * 100;
+  return `<div class="ci" aria-hidden="true">
+    <div class="ci-track"><span class="ci-band" style="left:${x(lo).toFixed(2)}%;width:${(x(hi) - x(lo)).toFixed(2)}%"></span>
+      <span class="ci-zero" style="left:${x(0).toFixed(2)}%"><em>Break-even</em></span>
+      <span class="ci-dot ${pol(w)}" style="left:${x(w).toFixed(2)}%"></span></div>
+    <div class="ci-ends"><span style="left:${clamp(x(lo), 13, 87).toFixed(2)}%">${esc(fmt(lo))}</span><span style="left:${clamp(x(hi), 13, 87).toFixed(2)}%">${esc(fmt(hi))}</span></div></div>`;
+}
+function luckHTML(list) {
+  const L = luckStats(list);
+  if (!L.enough) {
+    const ps = clamp(L.n / LUCK_MIN_SESSIONS, 0, 1), ph = clamp(L.H / LUCK_MIN_HOURS, 0, 1);
+    return `<section class="sec"><div class="sec-h"><h2>Luck or skill?</h2></div>
+      <p class="sec-note">Once you’ve logged ${LUCK_MIN_SESSIONS} sessions with finish times and ${LUCK_MIN_HOURS} hours of play, this shows how much of your result could be down to luck.</p>
+      <div class="meter"><div class="meter-top"><span>Sessions with times</span><span>${Math.min(L.n, LUCK_MIN_SESSIONS)} of ${LUCK_MIN_SESSIONS}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(ps * 100).toFixed(0)}%"></div></div></div>
+      <div class="meter"><div class="meter-top"><span>Hours played</span><span>${esc(fmtHours(Math.min(L.H, LUCK_MIN_HOURS)))} of ${LUCK_MIN_HOURS} h</span></div><div class="meter-track"><div class="meter-fill" style="width:${(ph * 100).toFixed(0)}%"></div></div></div></section>`;
+  }
+  const hr = (v) => money(v, { sign: true }) + '/h';
+  let verdict;
+  if (L.lo > 0) verdict = 'Even the low end is above break-even, so your results so far point to a real edge in these games.';
+  else if (L.hi < 0) verdict = 'Even the high end is below break-even, so for now your results point to losing in these games, not just bad luck.';
+  else if (L.w > 0) verdict = `That range still includes break-even, so luck alone could explain your profit so far. At this rate and with swings this size, you’d need about ${fmtHours(L.need)} in total to be 95% sure it isn’t luck.`;
+  else verdict = 'That range still includes break-even, so it’s too early to tell whether you’re a winning or a losing player.';
+  const B = luckBB(list);
+  return `<section class="sec"><div class="sec-h"><h2>Luck or skill?</h2></div>
+    <div class="luck-head"><p class="luck-num">${chanceText(L.pWin)}</p><p class="luck-lbl">chance you’re a winning player in these games, based on ${fmtHours(L.H)} of results</p></div>
+    <p class="luck-text">You’ve made ${esc(money(L.w, { sign: true }))} an hour. With swings this size, your true rate is probably between ${esc(money(L.lo, { sign: true }))} and ${esc(money(L.hi, { sign: true }))} an hour.</p>
+    ${UI.hide ? '' : intervalHTML(L.lo, L.hi, L.w, hr)}
+    <p class="luck-text">${esc(verdict)}</p>
+    <h3 class="sub-h">Your results against luck alone</h3>
+    <div class="chart" data-chart="luck"></div>
+    <div class="legend"><span><i style="background:var(--ink)"></i>Your running total</span><span><i class="sw-band"></i>Where a break-even player lands 95% of the time</span></div>
+    ${B ? `<h3 class="sub-h">Online cash, per 100 hands</h3>${kvHTML([
+      ['bb/100', signed1(B.w), `From ${B.hands.toLocaleString(LOCALE)} hands`, pol(B.w)],
+      ['Chance you’re winning', chanceText(B.pWin), 'From your bb/100'],
+      ['Likely range', `${signed1(B.lo)} to ${signed1(B.hi)}`, 'bb/100, 95% range'],
+      ['Swings', B.sd.toFixed(0) + ' bb', 'Standard deviation per 100 hands'],
+    ])}` : ''}
+    <p class="help" style="margin-top:14px">This treats every hour as independent and assumes your skill stays the same, so read it as a rough guide, not proof. It uses the filters at the top.</p></section>`;
+}
+function drawLuck(host) {
+  const L = luckStats(filtered());
+  if (!L.enough) return;
+  let t = 0, c = 0;
+  const pts = [{ x: 0, y: 0, s: null }];
+  L.timed.forEach((s) => { t += hoursOf(s); c += result(s); pts.push({ x: t, y: c, s }); });
+  const k = 1.96 * L.sdh;
+  lineChart(host, {
+    series: [{ name: 'You', pts }], polarity: true, noWash: true, xType: 'index', fmtX: (v) => v + ' h', height: 220, skipFirst: true,
+    band: (x) => [-k * Math.sqrt(x), k * Math.sqrt(x)],
+    aria: `Running total by hours played, against the range a break-even player would land in 95% of the time. After ${fmtHours(t)}: ${money(c, { sign: true })}, luck range plus or minus ${money(k * Math.sqrt(t))}.`,
+    tip: (i) => {
+      const p = pts[i];
+      return `<strong class="${p.y < -0.004 ? 'tneg' : ''}">${esc(money(p.y, { sign: true }))}</strong><span class="t2">After ${esc(fmtHours(p.x))} played</span><span class="t2">Luck range here: ±${esc(money(k * Math.sqrt(p.x), { dp: 0 }))}</span>`;
+    },
+  });
+}
+
+/* ---------- shareable graph image (drawn on a canvas, shared through the iPhone share sheet) */
+const SHARE_C = { bg: '#0F1830', ink: '#F2EEE6', ink2: '#A3ACC0', loss: '#FF7B6E', grid: '#24314F', axis: '#46557F', chip: '#D33B30', chipIn: '#B42F26', spot: '#F7F3EA' };
+function shareData(kind) {
+  if (kind === 'month') {
+    const from = rangeStart('month');
+    return { list: DB.sessions.filter((s) => s.startMs >= from).sort((a, b) => a.startMs - b.startMs), label: 'Profit, ' + DF.my.format(Date.now()) };
+  }
+  return { list: filtered(), label: 'Profit ' + scopePhrase() };
+}
+function setFont(g, weight, size, stretch) {
+  g.font = `${stretch ? stretch + ' ' : ''}${weight} ${size}px Archivo, -apple-system, system-ui, sans-serif`;
+  if (stretch && 'fontStretch' in g) { try { g.fontStretch = stretch; } catch (e) { /* older browsers */ } }
+}
+function drawChip(g, cx, cy, r) {
+  g.save();
+  g.translate(cx, cy);
+  g.fillStyle = SHARE_C.chip; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = SHARE_C.spot;
+  for (let k = 0; k < 8; k++) {
+    g.save(); g.rotate((k * Math.PI) / 4);
+    g.fillRect(-r * 0.11, -r * 0.99, r * 0.22, r * 0.31);
+    g.restore();
+  }
+  g.fillStyle = SHARE_C.chipIn; g.beginPath(); g.arc(0, 0, r * 0.64, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = SHARE_C.spot; g.lineWidth = r * 0.1; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(-r * 0.36, r * 0.2); g.lineTo(-r * 0.14, -r * 0.02); g.lineTo(r * 0.02, r * 0.11); g.lineTo(r * 0.36, -r * 0.26); g.stroke();
+  g.restore();
+}
+async function renderShareCard({ list, label, amounts }) {
+  try { if (document.fonts && document.fonts.load) await document.fonts.load('800 100px Archivo'); } catch (e) { /* use the fallback font */ }
+  const W = 1080, H = 1350, P = 84;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = SHARE_C.bg; g.fillRect(0, 0, W, H);
+  const sm = summarize(list);
+  const neg = sm.profit < -0.004;
+  // header
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = SHARE_C.ink; setFont(g, 820, 66, 'extra-condensed'); g.fillText('Stacked', P, 140);
+  drawChip(g, W - P - 40, 118, 40);
+  g.fillStyle = SHARE_C.ink2; setFont(g, 500, 40); g.fillText(label.length > 44 ? label.slice(0, 43) + '…' : label, P, 252);
+  // headline
+  g.fillStyle = neg ? SHARE_C.loss : SHARE_C.ink;
+  const big = amounts ? money(sm.profit, { sign: true, mask: false }).replace(/\u2060/g, '') : neg ? 'In the red' : 'In the black';
+  let size = amounts ? 236 : 170;
+  setFont(g, 830, size, 'extra-condensed');
+  while (g.measureText(big).width > W - 2 * P && size > 80) { size -= 8; setFont(g, 830, size, 'extra-condensed'); }
+  g.fillText(big, P - 4, 470);
+  let sub = `${plural(sm.n, 'session')}${sm.hours ? `, ${fmtHours(sm.hours)}` : ''}`;
+  if (amounts && sm.hourly != null) sub += `, ${money(sm.hourly, { sign: true, mask: false }).replace(/\u2060/g, '')} an hour`;
+  g.fillStyle = SHARE_C.ink2; setFont(g, 500, 40); g.fillText(sub, P, 548);
+  // graph
+  const x0 = P + (amounts ? 96 : 52), x1 = W - P, y0 = 650, y1 = 1130;
+  let cum = 0;
+  const pts = [0, ...list.map((s) => (cum += result(s)))];
+  const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts);
+  const nt = niceTicks(lo, hi, 3);
+  const sx = (i) => x0 + (pts.length > 1 ? (i / (pts.length - 1)) * (x1 - x0) : 0);
+  const sy = (v) => y0 + (1 - (v - nt.lo) / (nt.hi - nt.lo)) * (y1 - y0);
+  const zy = sy(0);
+  g.lineWidth = 2;
+  nt.ticks.forEach((t) => {
+    const y = Math.round(sy(t)) + 0.5;
+    g.strokeStyle = isZero(t) ? SHARE_C.axis : SHARE_C.grid;
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    if (amounts || isZero(t)) {
+      g.fillStyle = SHARE_C.ink2; setFont(g, 500, 28);
+      const lab = money(t, { dp: nt.step < 1 ? 2 : 0, mask: false }).replace(/\u2060/g, '');
+      g.fillText(lab, x0 - 16 - g.measureText(lab).width, y + 10);
+    }
+  });
+  const path = () => { g.beginPath(); pts.forEach((v, i) => (i ? g.lineTo(sx(i), sy(v)) : g.moveTo(sx(i), sy(v)))); };
+  const area = () => { path(); g.lineTo(sx(pts.length - 1), zy); g.lineTo(sx(0), zy); g.closePath(); };
+  [[0, zy, SHARE_C.ink, 'rgba(242,238,230,0.10)'], [zy, H, SHARE_C.loss, 'rgba(255,123,110,0.16)']].forEach(([top, bottom, stroke, fill]) => {
+    g.save();
+    g.beginPath(); g.rect(0, top, W, bottom - top); g.clip();
+    area(); g.fillStyle = fill; g.fill();
+    path(); g.strokeStyle = stroke; g.lineWidth = 6; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
+    g.restore();
+  });
+  const lx = sx(pts.length - 1), ly = sy(pts[pts.length - 1]);
+  g.fillStyle = SHARE_C.bg; g.beginPath(); g.arc(lx, ly, 17, 0, Math.PI * 2); g.fill();
+  g.fillStyle = neg ? SHARE_C.loss : SHARE_C.ink; g.beginPath(); g.arc(lx, ly, 12, 0, Math.PI * 2); g.fill();
+  if (list.length) {
+    g.fillStyle = SHARE_C.ink2; setFont(g, 500, 30);
+    g.fillText(DF.dmy.format(list[0].startMs), P, y1 + 54);
+    const end = DF.dmy.format(list[list.length - 1].startMs);
+    g.fillText(end, x1 - g.measureText(end).width, y1 + 54);
+  }
+  // footer
+  g.strokeStyle = SHARE_C.grid; g.lineWidth = 2; g.beginPath(); g.moveTo(P, 1236); g.lineTo(W - P, 1236); g.stroke();
+  g.fillStyle = SHARE_C.ink2; setFont(g, 500, 30); g.fillText('Tracked with Stacked', P, 1288);
+  const wr = `${pct(sm.winRate)} of sessions won`;
+  g.fillText(wr, W - P - g.measureText(wr).width, 1288);
+  return new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
+}
+function shareBodyHTML() {
+  return `<div class="field"><span class="lbl">What to share</span><div class="seg full" role="group" aria-label="What to share">${segBtn('share-kind', 'view', 'Home view', UI.shareKind)}${segBtn('share-kind', 'month', 'This month', UI.shareKind)}</div>
+      <p class="help">Home view uses the filters you have set at the top of the app.</p></div>
+    <div class="field"><span class="lbl">Amounts</span><div class="seg full" role="group" aria-label="Amounts">${segBtn('share-amt', 'show', 'Show amounts', UI.shareAmounts ? 'show' : 'hide')}${segBtn('share-amt', 'hide', 'Hide amounts', UI.shareAmounts ? 'show' : 'hide')}</div></div>
+    <div class="share-preview"><img alt="Preview of the image you’re about to share" data-share-img></div>
+    <p class="help" data-share-note style="text-align:center"></p>
+    <button class="btn primary" data-act="share-go" disabled>Share image</button>`;
+}
+let shareJob = 0;
+async function refreshSharePreview(sh) {
+  if (!sh) return;
+  const job = ++shareJob;
+  const btn = sh.querySelector('[data-act="share-go"]'), img = sh.querySelector('[data-share-img]'), note = sh.querySelector('[data-share-note]');
+  btn.disabled = true;
+  const { list, label } = shareData(UI.shareKind);
+  if (!list.length) { img.removeAttribute('src'); img.hidden = true; note.textContent = 'There are no sessions to show here yet.'; UI.shareFile = null; return; }
+  note.textContent = 'Drawing…';
+  const blob = await renderShareCard({ list, label, amounts: UI.shareAmounts });
+  if (job !== shareJob || !blob) return;
+  UI.shareFile = new File([blob], `stacked-graph-${ymd(Date.now())}.png`, { type: 'image/png' });
+  if (UI.shareUrl) URL.revokeObjectURL(UI.shareUrl);
+  UI.shareUrl = URL.createObjectURL(blob);
+  img.hidden = false;
+  img.src = UI.shareUrl;
+  note.textContent = '';
+  btn.disabled = false;
+}
+function openShare() {
+  if (UI.shareKind == null) UI.shareKind = 'view';
+  if (UI.shareAmounts == null) UI.shareAmounts = !UI.hide;
+  openSheet({ title: 'Share your graph', tall: true, body: shareBodyHTML(), onMount: (sh) => refreshSharePreview(sh) });
+}
+function shareSheet() { const top = SHEETS.length ? SHEETS[SHEETS.length - 1].sh : null; return top && top.querySelector('[data-share-img]') ? top : null; }
+Object.assign(ACTIONS, {
+  'open-share': () => openShare(),
+  'share-kind': (el) => { UI.shareKind = el.dataset.v; const sh = shareSheet(); if (sh) { sh.querySelector('.sheet-body').innerHTML = shareBodyHTML(); refreshSharePreview(sh); } },
+  'share-amt': (el) => { UI.shareAmounts = el.dataset.v === 'show'; const sh = shareSheet(); if (sh) { sh.querySelector('.sheet-body').innerHTML = shareBodyHTML(); refreshSharePreview(sh); } },
+  'share-go': () => {
+    const f = UI.shareFile;
+    if (!f) return;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f] }).catch((e) => { if (!e || e.name !== 'AbortError') downloadFile(f); });
+      return;
+    }
+    downloadFile(f);
+  },
+});
+function downloadFile(f) {
+  const url = URL.createObjectURL(f);
+  const a = document.createElement('a');
+  a.href = url; a.download = f.name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+}
+
+/* ---------- session alerts: a loss limit checked on every rebuy, and a time reminder while the app is open */
+const liveIn = (L) => sum(L.buyIns.map((b) => b.amt)) + (Number(L.fee) || 0);
+async function confirmOverLimit(amt) {
+  const L = DB.live;
+  const lim = Number(DB.settings.goals.sessionLimit);
+  if (!L || !(lim > 0)) return true;
+  const after = (liveIn(L) + amt) * rate(L.currency);
+  if (after <= lim + 0.004) return true;
+  const k = await dialog({
+    title: 'That’s past your session limit',
+    text: `This ${L.format === 'cash' ? 'rebuy' : 're-entry'} takes you to ${money(after, { mask: false })} in, over your limit of ${money(lim, { mask: false })} for one session.`,
+    buttons: [['ok', 'Add it anyway'], ['cancel', 'Don’t add it', 'primary']],
+  });
+  return k === 'ok';
+}
+let liveAlertOpen = false;
+function checkLiveAlerts() {
+  const L = DB.live;
+  const hrs = Number(DB.settings.goals.sessionHours);
+  if (!L || !(hrs > 0) || liveAlertOpen || document.hidden) return;
+  if (L.alertHours !== hrs || !L.nextAlertMs) { L.alertHours = hrs; L.nextAlertMs = L.startMs + hrs * HOUR; save(); }
+  if (Date.now() < L.nextAlertMs) return;
+  liveAlertOpen = true;
+  dialog({
+    title: `You’ve played ${fmtDur((Date.now() - L.startMs) / HOUR)}`,
+    text: `Time for a break? You’re in for ${money(liveIn(L), { cur: L.currency, mask: false })} this session. You’ll get another reminder in an hour.`,
+    buttons: [['cash', 'Cash out'], ['ok', 'Keep playing', 'primary']],
+  }).then((k) => {
+    liveAlertOpen = false;
+    if (!DB.live) return;
+    DB.live.nextAlertMs = Date.now() + HOUR;
+    save();
+    if (k === 'cash') { openLiveSheet(); openCashOut(); }
+  });
+}
+function liveAlertsHTML(L) {
+  const g = DB.settings.goals;
+  const lim = Number(g.sessionLimit), hrs = Number(g.sessionHours);
+  if (!(lim > 0) && !(hrs > 0)) return `<p class="help" style="margin:4px 0 0">Want a warning if a session gets away from you? <button class="link-btn" style="padding:0;font-size:inherit" data-act="open-goals">Set a session limit</button></p>`;
+  let h = '';
+  if (lim > 0) {
+    const inBase = liveIn(L) * rate(L.currency);
+    const used = clamp(inBase / lim, 0, 1);
+    h += `<div class="meter"><div class="meter-top"><span>Session limit</span><span>${esc(money(inBase))} of ${esc(money(lim))}</span></div><div class="meter-track"><div class="meter-fill${used >= 1 ? ' neg' : ''}" style="width:${(used * 100).toFixed(1)}%"></div></div></div>`;
+  }
+  if (hrs > 0) h += `<p class="help" style="margin:8px 0 0">Break reminder after ${esc(fmtDur(hrs))} of play. It shows while the app is open.</p>`;
+  return `<div class="live-alerts">${h}</div>`;
+}
+
+/* ---------- start (last, so every module above has loaded) */
+init();
 
 })();
 </script>
