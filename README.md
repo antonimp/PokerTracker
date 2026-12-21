@@ -10,7 +10,7 @@ and your sessions are stored only on your phone.
 - Your sites and venues (Home game, CoinPoker, Unibet to start) with their own stakes, so you can filter and compare results site by site
 - Graphs, stats, IRL vs online comparison, results calendar and a luck-or-skill check
 - A main game (No-Limit Hold'em to start): Stacked opens on it, and its profit, graphs, stats, goals and milestones count it. Other games, or all of them together, are a tap away on the game button, and Settings → Main game changes it
-- A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator
+- A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator. With imported hands, the leak finder also reads your own play: river bluffs that don't get enough folds for your bet sizes, river calls that don't win often enough for the price, strong hands you check on the river, bets with no pair and no draw on the flop and turn, open limps, opens against the chart and calls of raises with weak hands. Each finding shows the hands behind it and can be tracked as a leak
 - A study log that sits next to your results month by month
 - A quick review after each session (best decision, biggest mistake, what tilted you), searchable and collected in Improve › Review
 - A move-up planner that uses your buy-in rule to say when to take a shot at the next stake and when to drop back
@@ -23,6 +23,7 @@ and your sessions are stored only on your phone.
 - Your opens next to a common 6-max opening chart, seat by seat: a 13 by 13 grid of where you both open, where you fold what the chart opens and where you open what it folds, with the hands behind each square
 - A review list: flag a hand in the replayer, write what to look at, then mark it reviewed and the time goes in your study log
 - A leak tracker: note a leak you're working on, link it to a hand stat (a Track button appears next to any stat outside its usual range), and see that stat before you added it and since
+- River play (Stats › Hands › Your play): how many of your river bets are bluffs, how often you bet top pair or better, how often your river calls win, and how often you fold to river bets
 - More hand stats: steals and what you do in the blinds against them, your usual open, 3-bet and c-bet sizes and how each size does, where you win and lose (by how far each hand went), your win rate by stack depth, and your win rate at each stake with the range it's probably in
 - Search your hands by your cards (AK, QQ+, T9s), seat, result, showdown or all in, and pot size; tap one to replay it
 - Facing a raise: what you did when one player raised first and nobody called (3-bet, call or fold), next to a common 6-max chart, seat by seat

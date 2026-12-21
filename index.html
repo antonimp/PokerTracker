@@ -1242,6 +1242,12 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .home-sess-h .seg { flex: none; }
 .add-h { margin: 18px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
 .add-h:first-child { margin-top: 0; }
+/* ---------- 2.4: the leak finder reads your hands */
+.hl-sub { margin-top: 18px; }
+.hl-empty { margin: 6px 0 4px; }
+.leak .leak-tip { color: var(--ink); }
+.leak-acts { display: flex; gap: 18px; margin-top: 8px; }
+.leak-acts .link-btn { font-size: 14.5px; }
 
 
 </style>
@@ -1259,7 +1265,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -4124,7 +4130,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -5599,18 +5605,20 @@ function leakTipHTML(c, good) {
   const badge = good ? (strong ? 'Strong pattern' : 'Looks good so far') : strong ? 'Strong pattern' : 'Worth watching';
   return `<div class="leak${good ? ' good' : ''}"><div class="leak-top"><h3>${esc(title)}</h3><span class="lk-badge${strong ? ' strong' : ''}">${esc(badge)}</span></div><p>${esc(text)}</p></div>`;
 }
-function leaksHTML(list) {
-  const head = '<div class="sec-h"><h2>Leak finder</h2></div>';
+/** The session half of the leak finder: where your results drop below your usual. */
+function sessionLeaksBodyHTML(list) {
   if (list.length < LEAK_MIN_SESSIONS) {
-    return `<section class="sec">${head}<p class="sec-note">Once you’ve logged ${LEAK_MIN_SESSIONS} sessions, this looks for the sites, stakes, times and habits that cost you most. ${list.length ? `You have ${list.length} so far.` : ''}</p></section>`;
+    return `<p class="sec-note">Once you’ve logged ${LEAK_MIN_SESSIONS} sessions, this looks for the sites, stakes, times and habits that cost you most. ${list.length ? `You have ${list.length} so far.` : ''}</p>`;
   }
   const { leaks, best } = findLeaks(list);
   const rated = list.filter((s) => s.focus).length;
-  return `<section class="sec">${head}
-    <p class="sec-note">Where your results drop below your usual, from ${plural(list.length, 'session')}.</p>
+  return `<p class="sec-note">Where your results drop below your usual, from ${plural(list.length, 'session')}.</p>
     ${leaks.length ? leaks.map((c) => leakTipHTML(c, false)).join('') : '<p class="leak-none">No clear leaks. Nothing loses noticeably more than the rest of your sessions.</p>'}
     ${best ? leakTipHTML(best, true) : ''}
-    <p class="help" style="margin-top:12px">These are patterns, not proof. With this many ways to split your results, one can look bad by chance, so act on strong patterns first.${rated < LEAK_MIN_GROUP * 2 ? ' Rate your focus when you log sessions to check for tilt too.' : ''}</p></section>`;
+    <p class="help" style="margin-top:12px">These are patterns, not proof. With this many ways to split your results, one can look bad by chance, so act on strong patterns first.${rated < LEAK_MIN_GROUP * 2 ? ' Rate your focus when you log sessions to check for tilt too.' : ''}</p>`;
+}
+function leaksHTML(list) {
+  return `<section class="sec"><div class="sec-h"><h2>Leak finder</h2></div>${sessionLeaksBodyHTML(list)}</section>`;
 }
 
 /* ---------- variance simulator
@@ -7197,7 +7205,7 @@ function handsViewHTML() {
 function handsPageHTML(page, list, map) {
   const rt = handRater(map);
   if (page === 'showdowns') return `${whereHTML(list)}${showdownHTML(list)}${allinHTML(list, list.filter((h) => h.ai), rt)}`;
-  if (page === 'play') return `${handStatsHTML(list)}${stealsHTML(list)}${sizesHTML(list)}`;
+  if (page === 'play') return `${handStatsHTML(list)}${stealsHTML(list)}${riverPlayHTML(list)}${sizesHTML(list)}`;
   if (page === 'preflop') {
     const seat = UI.gridSeat || 'all';
     const cls = classStats(list, rt, seat);
@@ -7702,11 +7710,17 @@ function heroFacts(rec) {
     cbPot: null, cbWon: false, // your c-bet as a share of the pot, and whether everyone folded
     end: 0, // how far you went: 0 before the flop, 1 flop, 2 turn, 3 river, 4 showdown
     stackBB: null, allin: false, // your stack at the start in big blinds; were you all in
+    // street by street, for the leak finder (No-Limit Hold'em with your cards known):
+    ftBets: [], // your opening bets on the flop and turn: size, what you had (made, draw or air), did everyone fold
+    rvBet: null, // your opening bet on the river: size, what you had (strong, medium or weak), did everyone fold, result from there
+    rvFace: null, // a river bet you faced: the price, the pot, what you did, whether a call won, result from there
+    rvStrongChance: false, rvStrongBet: false, // top pair or better on the river with no bet in front of you: did you bet
   };
   const pos = positionsOf(rec), myPos = pos[me];
   const STEAL_FROM = ['CO', 'BTN', 'SB'];
   let pot = 0, lastSt = 0, opener = null, callers = 0;
   const take = {}; // the bets that could win straight away: open, 3-bet, c-bet
+  const first = {}, money = {}, aggr = {}, stTake = {}; // per street: your first action, your money in, whether you bet or raised
   const street = {}, folded = new Set();
   let st = 0, top = 0, heroFoldSt = null;
   let raises = 0, limpers = 0, lastAgg = null, heroFirst = true, heroOpened = false, reRaised = false;
@@ -7722,6 +7736,15 @@ function heroFacts(rec) {
     const raise = !forced && (k === 'r' || k === 'b' || k === 'A') && after > top + 1e-9;
     // a bet that everyone else has to fold to: any other action, or a later street, spoils it
     Object.values(take).forEach((t) => { if (s0 > t.st || (seat !== me && !forced && k !== 'f')) t.ok = false; });
+    Object.values(stTake).forEach((t) => { if (s0 > t.st || (seat !== me && !forced && k !== 'f')) t.ok = false; });
+    if (seat === me && s0 >= 1) {
+      money[s0] = (money[s0] || 0) + (k === 'd' ? 0 : after - cur);
+      if (raise) aggr[s0] = true;
+      if (!forced && !first[s0]) {
+        first[s0] = { owe: top - cur, pot, add: after - cur, raise, k };
+        if (raise && top - cur < 1e-9) stTake[s0] = { st: s0, ok: true };
+      }
+    }
     if (!forced && seat === me) {
       if (st === 0) {
         if (heroFirst && raises === 0 && limpers === 0) {
@@ -7786,6 +7809,26 @@ function heroFacts(rec) {
   const seat0 = rec.seats.find(([x]) => x === me);
   f.stackBB = seat0 && rec.bb > 0 ? seat0[1] / rec.bb : null;
   f.allin = rec.acts.some((a) => a[1] === me && (a[2] === 'A' || !!a[4]));
+  const hole = cardsOf(rec.cards[me] || ''), board = cardsOf(rec.b1 || '');
+  if (rec.game === "No-Limit Hold'em" && !rec.bomb && !rec.b2 && hole.length === 2 && !hole.includes(-1) && !board.includes(-1) && rec.bb > 0) {
+    const folds = (st) => !!stTake[st] && stTake[st].ok && lastSt === st && !f.sd;
+    [1, 2].forEach((st) => {
+      const a = first[st];
+      if (!a || board.length < st + 2 || !(a.owe < 1e-9 && a.raise && (a.k === 'b' || a.k === 'A') && a.pot > 0)) return;
+      f.ftBets.push({ st, s: a.add / a.pot, str: earlyStrength(hole, board.slice(0, st + 2)), folds: folds(st) });
+    });
+    const a = first[3];
+    if (a && board.length === 5) {
+      const strength = riverStrength(hole, board), got = (rec.won && rec.won[me]) || 0;
+      const res = (got - (money[3] || 0)) / rec.bb;
+      if (a.owe < 1e-9) {
+        if (strength === 'strong') { f.rvStrongChance = true; f.rvStrongBet = !!aggr[3]; }
+        if (a.raise && a.pot > 0) f.rvBet = { s: a.add / a.pot, str: strength, folds: folds(3), res };
+      } else {
+        f.rvFace = { call: a.owe / rec.bb, pot: a.pot / rec.bb, act: a.k === 'f' ? 'f' : a.raise ? 'r' : 'c', won: got > 0, res, str: strength };
+      }
+    }
+  }
   rec._hf = f;
   return f;
 }
@@ -7802,6 +7845,36 @@ const STAT_DEFS = [
   { k: 'wsd', name: 'Won at showdown', what: 'How often you won money when you reached a showdown', lo: 50, hi: 56 },
   { k: 'af', name: 'Aggression', what: 'Bets and raises for each call after the flop', lo: 2, hi: 4, ratio: true },
 ];
+/** On the river, from your cards: strong is top pair or better (or a straight or flush you make), medium a lower pair,
+ *  weak nothing from your cards (high card, or only the board's pair). A bet with weak is what this calls a bluff. */
+function riverStrength(hole, board) {
+  const hs = evalHand([...hole, ...board], 7), bs = evalHand(board, 5);
+  const a = hole[0] >> 2, b = hole[1] >> 2, br = board.map((c) => c >> 2), top = Math.max(...br);
+  const cnt = (r) => br.filter((x) => x === r).length, pocket = a === b;
+  if ((hs >> 20) >= 4 && hs > bs) return 'strong';
+  if (pocket && cnt(a) >= 1) return 'strong';
+  if (!pocket && (cnt(a) >= 2 || cnt(b) >= 2)) return 'strong';
+  if (!pocket && cnt(a) >= 1 && cnt(b) >= 1) return 'strong';
+  if (pocket && a > top) return 'strong';
+  if (!pocket && ((cnt(a) >= 1 && a === top) || (cnt(b) >= 1 && b === top))) return 'strong';
+  if (pocket || cnt(a) >= 1 || cnt(b) >= 1) return 'medium';
+  return 'weak';
+}
+/** On the flop or turn: made is a pair or better from your cards, draw a flush draw or open-ended straight draw, air neither. */
+function earlyStrength(hole, board) {
+  const a = hole[0] >> 2, b = hole[1] >> 2, br = board.map((c) => c >> 2);
+  if (a === b || br.includes(a) || br.includes(b)) return 'made';
+  const cards = [...hole, ...board];
+  if ((evalHand(cards, cards.length) >> 20) >= 4) return 'made';
+  for (let su = 0; su < 4; su++) if (cards.filter((c) => (c & 3) === su).length >= 4 && hole.some((c) => (c & 3) === su)) return 'draw';
+  const rs = new Set(cards.map((c) => c >> 2));
+  for (let lo = 0; lo <= 8; lo++) {
+    let all = true, mine = false;
+    for (let r = lo; r < lo + 4; r++) { if (!rs.has(r)) all = false; if (r === a || r === b) mine = true; }
+    if (all && mine) return 'draw';
+  }
+  return 'air';
+}
 /** Steals and the blinds: shown in their own section, counted with the rest. */
 const STEAL_DEFS = [
   { k: 'steal', name: 'Steal', what: 'How often you raised when it was folded to you in the cutoff, on the button or in the small blind', lo: 35, hi: 45 },
@@ -7809,7 +7882,14 @@ const STEAL_DEFS = [
   { k: 'fsBB', name: 'Fold to a steal, big blind', what: 'How often you folded in the big blind when the cutoff, button or small blind raised first', lo: 40, hi: 55 },
   { k: 'tbs', name: '3-bet against a steal', what: 'How often you re-raised from the blinds against those raises', lo: 9, hi: 15 },
 ];
-const ALL_STAT_DEFS = [...STAT_DEFS, ...STEAL_DEFS];
+/** River play: what you bet, call and fold on the river, from your own cards. */
+const RIVER_DEFS = [
+  { k: 'rbluff', name: 'River bluffs', what: 'How many of your river bets had no pair from your cards', lo: 20, hi: 35, of: ['river bet', 'river bets'] },
+  { k: 'rvalue', name: 'Value bets on the river', what: 'How often you bet top pair or better on the river when you could', lo: 55, hi: 80 },
+  { k: 'rcall', name: 'Won river calls', what: 'How often you won when you called a river bet', lo: 35, hi: 55, of: ['call', 'calls'] },
+  { k: 'rfold', name: 'Fold to river bets', what: 'How often you folded when someone bet the river', lo: 40, hi: 55, of: ['river bet you faced', 'river bets you faced'] },
+];
+const ALL_STAT_DEFS = [...STAT_DEFS, ...STEAL_DEFS, ...RIVER_DEFS];
 function handStats(list) {
   const t = { n: list.length };
   ALL_STAT_DEFS.forEach((d) => { t[d.k] = [0, 0]; });
@@ -7824,6 +7904,8 @@ function handStats(list) {
     add('steal', f.stealChance, f.steal);
     add('fsSB', f.vsStealSeat === 'SB', f.vsSteal === 'f'); add('fsBB', f.vsStealSeat === 'BB', f.vsSteal === 'f');
     add('tbs', !!f.vsSteal, f.vsSteal === 'r');
+    add('rbluff', !!f.rvBet, f.rvBet && f.rvBet.str === 'weak'); add('rvalue', f.rvStrongChance, f.rvStrongBet);
+    add('rcall', f.rvFace && f.rvFace.act === 'c', f.rvFace && f.rvFace.won); add('rfold', !!f.rvFace, f.rvFace && f.rvFace.act === 'f');
   });
   return t;
 }
@@ -7836,12 +7918,14 @@ function statValue(d, pair) {
 const statText = (d, v) => (v == null ? '—' : d.ratio ? (isFinite(v) ? v.toFixed(1) : 'No calls') : `${Math.round(v)}%`);
 const statRange = (d) => (d.ratio ? `${d.lo} to ${d.hi}` : `${d.lo} to ${d.hi}%`);
 const statFew = (d, pair) => (d.ratio ? pair[0] + pair[1] < 30 : pair[1] < 20);
+/** What a stat counts: chances by default, or its own word (river bets, calls). */
+const statCount = (d, n) => (d.of ? plural(n, d.of[0], d.of[1]) : plural(n, 'chance'));
 function statRowHTML(d, pair) {
   const v = statValue(d, pair), few = statFew(d, pair);
   const max = d.ratio ? 8 : Math.min(100, Math.max(d.hi * 2, 20, v != null && isFinite(v) ? v * 1.2 : 0));
   const pos = (val) => clamp((val / max) * 100, 0, 100);
   const where = v == null ? '' : v < d.lo ? 'Below the usual' : v > d.hi ? 'Above the usual' : 'In the usual';
-  const count = d.ratio ? `${plural(pair[0], 'bet or raise', 'bets and raises')} and ${plural(pair[1], 'call')}` : plural(pair[1], 'chance');
+  const count = d.ratio ? `${plural(pair[0], 'bet or raise', 'bets and raises')} and ${plural(pair[1], 'call')}` : statCount(d, pair[1]);
   const sub = v == null ? 'Nothing to count yet' : few ? `Only ${count} so far, so this can still move a lot` : `${where} ${statRange(d)}, from ${count}`;
   return `<div class="st-row${few ? ' few' : ''}">
     <div class="st-top"><span class="st-name">${esc(d.name)}</span><span class="st-val">${esc(statText(d, v))}</span></div>
@@ -8264,6 +8348,8 @@ const LEAK_TITLES = {
   wsd: ['Win more at showdown', 'Reach showdown with more hands'], af: ['Be more aggressive after the flop', 'Be less aggressive after the flop'],
   steal: ['Steal more', 'Steal less'], fsSB: ['Fold more to steals in the small blind', 'Fold less to steals in the small blind'],
   fsBB: ['Fold more to steals in the big blind', 'Defend the big blind more'], tbs: ['3-bet more against steals', '3-bet less against steals'],
+  rbluff: ['Bluff the river more', 'Bluff the river less'], rvalue: ['Bet strong hands on the river', 'Check some strong hands on the river'],
+  rcall: ['Call fewer river bets', 'Call more river bets'], rfold: ['Fold more to river bets', 'Fold less to river bets'],
 };
 const leakStatName = (k) => (k === 'wr' ? 'Win rate' : (ALL_STAT_DEFS.find((d) => d.k === k) || {}).name || '');
 /** A leak's stat before it was added, and since. */
@@ -8278,7 +8364,7 @@ function leakProgress(leak, list) {
   if (!d) return null;
   const a = handStats(before)[d.k], b = handStats(since)[d.k];
   const va = statValue(d, a), vb = statValue(d, b);
-  return { before: va == null ? null : statText(d, va), since: vb == null ? null : statText(d, vb), n: d.ratio ? plural(b[0] + b[1], 'bet, raise or call', 'bets, raises and calls') : plural(b[1], 'chance'), few: statFew(d, b), range: statRange(d) };
+  return { before: va == null ? null : statText(d, va), since: vb == null ? null : statText(d, vb), n: d.ratio ? plural(b[0] + b[1], 'bet, raise or call', 'bets, raises and calls') : statCount(d, b[1]), few: statFew(d, b), range: statRange(d) };
 }
 function leakCardHTML(leak, list) {
   const p = leakProgress(leak, list);
@@ -8302,7 +8388,7 @@ function trackBtnHTML(d, v) {
   return `<button class="link-btn st-track-btn" data-act="leak-add" data-stat="${d.k}" data-dir="${v < d.lo ? 'up' : 'down'}">Track</button>`;
 }
 function openLeakForm(leak, preset = {}) {
-  const l = leak || { title: preset.stat && LEAK_TITLES[preset.stat] ? LEAK_TITLES[preset.stat][preset.dir === 'down' ? 1 : 0] : '', stat: preset.stat || 'none', note: '' };
+  const l = leak || { title: preset.title || (preset.stat && LEAK_TITLES[preset.stat] ? LEAK_TITLES[preset.stat][preset.dir === 'down' ? 1 : 0] : ''), stat: preset.stat || 'none', note: '' };
   const opts = [['none', 'No stat'], ['wr', 'Win rate'], ...ALL_STAT_DEFS.map((d) => [d.k, d.name])];
   openSheet({
     title: leak ? 'Edit leak' : 'Add a leak',
@@ -8316,7 +8402,7 @@ function openLeakForm(leak, preset = {}) {
   });
 }
 Object.assign(ACTIONS, {
-  'leak-add': (el) => openLeakForm(null, { stat: el.dataset.stat, dir: el.dataset.dir }),
+  'leak-add': (el) => openLeakForm(null, { stat: el.dataset.stat, dir: el.dataset.dir, title: el.dataset.title }),
   'leak-edit': (el) => { const l = DB.leaks.find((x) => x.id === el.dataset.id); if (l) openLeakForm(l); },
   'leak-save': (el) => {
     const form = el.closest('form');
@@ -8350,6 +8436,15 @@ function stealsHTML(list) {
   return `<section class="sec"><div class="sec-h"><h2>Steals and blinds</h2></div>
     <p class="sec-note">Raising from the late seats to win the blinds, and what you do in the blinds when someone else tries it. The gold band is a usual range: a rough guide, not a rule.</p>
     <div class="st-list">${STEAL_DEFS.map((d) => statRowHTML(d, t[d.k])).join('')}</div></section>`;
+}
+
+/** River play: bluffs, value bets, calls and folds on the river. */
+function riverPlayHTML(list) {
+  const t = handStats(list);
+  if (!RIVER_DEFS.some((d) => t[d.k][1])) return '';
+  return `<section class="sec"><div class="sec-h"><h2>River play</h2></div>
+    <p class="sec-note">Your river decisions, from your own cards. A bluff is a bet with no pair from your cards; strong is top pair or better. The gold band is a usual range: a rough guide, not a rule. The leak finder in Improve says whether these cost you.</p>
+    <div class="st-list">${RIVER_DEFS.map((d) => statRowHTML(d, t[d.k])).join('')}</div></section>`;
 }
 
 /* ---------- your bet sizes: opens in big blinds, 3-bets as a multiple of the raise, c-bets as a share of the pot */
@@ -9061,7 +9156,7 @@ const PLACES = (() => {
   put(['stats', 'results', 'records'], ['Records', 'Milestones']);
   put(['stats', 'hands', 'winrate'], ['Win rate over time', 'Win rate by stake', 'By seat', 'Stack depth', 'Rake you pay']);
   put(['stats', 'hands', 'showdowns'], ['Where you win and lose', 'Showdown lines', 'All-in luck']);
-  put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'Your bet sizes']);
+  put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'River play', 'Your bet sizes']);
   put(['stats', 'hands', 'preflop'], ['Starting hands', 'Your opens', 'Facing a raise']);
   put(['stats', 'hands', 'hands'], ['Biggest hands']);
   put(['improve', 'leaks'], ['Leaks to fix', 'Leak finder', 'After a big loss']);
@@ -9124,9 +9219,8 @@ function leaksPageHTML() {
   const sc = handScope();
   const hands = sc ? sc.list : [];
   const sessions = DB.sessions.length ? filtered() : [];
-  const finder = sessions.length ? leaksHTML(sessions) : '';
   return `${leakTrackerHTML(hands)}
-    ${finder || `<section class="sec"><div class="sec-h"><h2>Leak finder</h2></div><p class="sec-note">Once you’ve logged more sessions, Stacked looks for where you lose most: by stakes, day, time, length, focus and more.</p></section>`}
+    ${leakFinderHTML(sessions, hands)}
     ${hands.length ? afterLossHTML(hands) : ''}`;
 }
 function reviewPageHTML() {
@@ -9143,6 +9237,155 @@ Object.assign(ACTIONS, {
   'go-place': (el) => goTo(el.dataset.to),
   'add-hand-note': () => { closeAllSheets(); openHandForm(newHandFor(null)); },
 });
+
+/* ---------- the leak finder, from your hands: bluffing, calling and value betting on the river, bets with nothing on
+   the flop and turn, open limps, opens against the chart, and calling raises. Everything here is your own play: what
+   you held when you bet, called or folded. A finding needs enough hands and a clear gap from break-even before it shows. */
+const avg = (xs) => (xs.length ? sum(xs) / xs.length : 0);
+/** How far a rate is from what it should be, in standard errors. */
+const zOf = (rate, want, n) => (n > 0 && want > 0.005 && want < 0.995 ? (rate - want) / Math.sqrt((want * (1 - want)) / n) : 0);
+const pctW = (x) => `${Math.round(x * 100)}%`;
+const bbW = (v) => `${v > 0.05 ? '+' : v < -0.05 ? '\u2212' : ''}${Math.abs(v).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} bb`;
+const wonLost = (v) => (v < -0.05 ? `lost ${bbW(-v).replace('+', '')}` : v > 0.05 ? `won ${bbW(v).replace('+', '')}` : 'broke even');
+const seatLow = (s) => (s === 'Early' ? 'early position' : 'the ' + s.toLowerCase());
+
+function handLeaks(list) {
+  const out = [];
+  const facts = list.map((h) => [h, heroFacts(h)]);
+  // ---- river bluffs: bets with nothing from your cards
+  const bets = facts.filter(([, f]) => f.rvBet), bluffs = bets.filter(([, f]) => f.rvBet.str === 'weak');
+  if (bets.length >= 20 || bluffs.length >= 12) {
+    const n = bluffs.length, ok = bluffs.filter(([, f]) => f.rvBet.folds).length;
+    const need = avg(bluffs.map(([, f]) => f.rvBet.s / (1 + f.rvBet.s)));
+    const zs = zOf(n ? ok / n : 0, need, n);
+    const share = n / bets.length, bal = avg(bets.map(([, f]) => f.rvBet.s / (1 + 2 * f.rvBet.s)));
+    const zf = zOf(share, bal, bets.length);
+    const res = sum(bluffs.map(([, f]) => f.rvBet.res));
+    const failing = n >= 12 && zs <= -1.65, often = bets.length >= 20 && share - bal >= 0.12 && zf >= 1.65;
+    const ids = bluffs.map(([h]) => h.id);
+    if (failing || often) {
+      const lines = [];
+      if (failing) lines.push(`You bet the river ${plural(n, 'time')} with no pair from your cards. Opponents folded ${ok} of those times (${pctW(ok / n)}); at your bet sizes a bluff needs ${pctW(need)} folds to break even. Together they ${wonLost(res)}.`);
+      if (often) lines.push(`Bluffs were ${pctW(share)} of your ${plural(bets.length, 'river bet')}. At those sizes a balanced mix is about ${pctW(bal)} bluffs, so opponents can call you more.`);
+      out.push({ key: 'rbluff', good: false, strong: zs <= -2.33 || zf >= 2.33, title: often ? 'You bluff the river too much' : 'Your river bluffs don’t get enough folds', text: lines.join(' '),
+        tip: failing ? 'Bluff the river less: your opponents call too often for these to pay. Bet more of your good hands instead.' : 'Bluff the river less and bet more of your good hands, so your bets are harder to call.',
+        ids, see: ['bluff', 'bluffs'], idsTitle: 'Your river bluffs', track: { stat: 'rbluff', dir: 'down' }, cost: -res });
+    } else if (bets.length >= 25 && bal - share >= 0.12 && zf <= -1.65) {
+      out.push({ key: 'rbluff', good: false, strong: zf <= -2.33, title: 'You rarely bluff the river', text: `Only ${pctW(share)} of your ${plural(bets.length, 'river bet')} had no pair. At your sizes a balanced mix is about ${pctW(bal)} bluffs, so opponents can fold to your river bets and lose little.`,
+        tip: 'Add some bluffs with hands that can’t win at showdown, when your bets tell a believable story.', ids: bets.map(([h]) => h.id), see: ['river bet', 'river bets'], idsTitle: 'Your river bets', track: { stat: 'rbluff', dir: 'up' }, cost: 0 });
+    } else if (n >= 12 && zs >= 1.65) {
+      out.push({ key: 'rbluff', good: true, strong: zs >= 2.33, title: 'Your river bluffs work', text: `Opponents folded to ${pctW(ok / n)} of your ${plural(n, 'river bluff')}; at your sizes you needed ${pctW(need)}. They ${wonLost(res)}.`,
+        tip: 'Keep picking these spots.', ids, see: ['bluff', 'bluffs'], idsTitle: 'Your river bluffs', track: null, cost: 0 });
+    }
+  }
+  // ---- river calls: winning often enough for the price?
+  const faced = facts.filter(([, f]) => f.rvFace), calls = faced.filter(([, f]) => f.rvFace.act === 'c');
+  if (calls.length >= 12) {
+    const n = calls.length, won = calls.filter(([, f]) => f.rvFace.won).length;
+    const need = avg(calls.map(([, f]) => f.rvFace.call / (f.rvFace.pot + f.rvFace.call)));
+    const z = zOf(won / n, need, n), res = sum(calls.map(([, f]) => f.rvFace.res));
+    const folds = faced.filter(([, f]) => f.rvFace.act === 'f').length;
+    const maxFold = avg(faced.map(([, f]) => f.rvFace.call / f.rvFace.pot));
+    if (z <= -1.65) {
+      out.push({ key: 'rcall', good: false, strong: z <= -2.33, title: 'You call too much on the river', text: `You called ${plural(n, 'river bet')} and won ${pctW(won / n)} of them; at those prices you need to win ${pctW(need)}. Those calls ${wonLost(res)}.`,
+        tip: 'Fold more of your weak pairs and high cards when someone bets the river.', ids: calls.filter(([, f]) => !f.rvFace.won).map(([h]) => h.id), see: ['call you lost', 'calls you lost'], idsTitle: 'River calls you lost', track: { stat: 'rcall', dir: 'up' }, cost: -res });
+    } else if (z >= 1.65 && faced.length >= 20 && folds / faced.length >= maxFold + 0.1) {
+      out.push({ key: 'rcall', good: false, strong: z >= 2.33, title: 'You could call more on the river', text: `You fold ${pctW(folds / faced.length)} of the time when someone bets the river, yet you win ${pctW(won / n)} of the calls you make, where ${pctW(need)} would do.`,
+        tip: 'Call more with your better pairs: some of those bets are bluffs.', ids: faced.filter(([, f]) => f.rvFace.act === 'f').map(([h]) => h.id), see: ['fold', 'folds'], idsTitle: 'River bets you folded to', track: { stat: 'rfold', dir: 'down' }, cost: 0 });
+    }
+  }
+  // ---- value: betting strong hands on the river
+  const chances = facts.filter(([, f]) => f.rvStrongChance);
+  if (chances.length >= 12) {
+    const n = chances.length, bet = chances.filter(([, f]) => f.rvStrongBet).length;
+    if (bet / n < 0.5) {
+      out.push({ key: 'rvalue', good: false, strong: bet / n < 0.35 && n >= 20, title: 'You check strong hands on the river', text: `With top pair or better on the river and no bet in front of you, you bet ${pctW(bet / n)} of the time (${bet} of ${n}).`,
+        tip: 'Bet more of these: worse hands pay you off, and checking lets them see a showdown for free.', ids: chances.filter(([, f]) => !f.rvStrongBet).map(([h]) => h.id), see: ['hand you checked', 'you checked'], idsTitle: 'Strong hands you checked on the river', track: { stat: 'rvalue', dir: 'up' }, cost: 0 });
+    }
+  }
+  // ---- bets with nothing on the flop and turn
+  const air = [];
+  facts.forEach(([h, f]) => f.ftBets.forEach((b) => { if (b.str === 'air') air.push([h, b]); }));
+  const parts = [], idsAir = [];
+  let worst = 0;
+  [1, 2].forEach((st) => {
+    const xs = air.filter(([, b]) => b.st === st);
+    if (xs.length < 20) return;
+    const ok = xs.filter(([, b]) => b.folds).length, need = avg(xs.map(([, b]) => b.s / (1 + b.s))), z = zOf(ok / xs.length, need, xs.length);
+    if (z <= -1.65) {
+      parts.push(`On the ${st === 1 ? 'flop' : 'turn'} you bet ${plural(xs.length, 'time')} with no pair and no draw; opponents folded ${pctW(ok / xs.length)}, where your sizes need ${pctW(need)}.`);
+      xs.forEach(([h]) => idsAir.push(h.id));
+      worst = Math.min(worst, z);
+    }
+  });
+  if (parts.length) {
+    out.push({ key: 'air', good: false, strong: worst <= -2.33, title: 'Your bets with nothing don’t get enough folds', text: parts.join(' '),
+      tip: 'Bet less with hands that have no pair and no draw, above all into more than one player. Bet your draws instead: they can still win when called.', ids: [...new Set(idsAir)], see: ['hand', 'hands'], idsTitle: 'Your bets with nothing', track: { title: 'Bluff less on the flop and turn' }, cost: 0 });
+  }
+  // ---- open limps
+  const rfi = facts.filter(([, f]) => f.rfiChance), limps = rfi.filter(([, f]) => f.limp);
+  if (limps.length >= 8 && limps.length / rfi.length >= 0.05) {
+    out.push({ key: 'limp', good: false, strong: limps.length / rfi.length >= 0.1, title: 'You limp when everyone folds to you', text: `You just called the big blind ${plural(limps.length, 'time')} when you could have raised first (${pctW(limps.length / rfi.length)} of those chances).`,
+      tip: 'Raise the hands you want to play and fold the rest: limping lets the blinds in cheaply and gives up the lead.', ids: limps.map(([h]) => h.id), see: ['limp', 'limps'], idsTitle: 'Your open limps', track: { title: 'Stop open limping' }, cost: 0 });
+  }
+  // ---- opens against the chart, seat by seat
+  OPEN_SEATS.forEach((seat) => {
+    const m = opensBy(list, seat), s = opensSummary(m, seat);
+    if (s.k < 40) return;
+    const loose = sum(s.loose.map((e) => e.o)), tight = sum(s.tight.map((e) => e.k - e.o - e.l));
+    if (loose >= 5 && loose / s.k >= 0.06) {
+      const ids = new Set(s.loose.flatMap((e) => e.ids));
+      out.push({ key: 'loose|' + seat, good: false, strong: loose / s.k >= 0.1, title: `You open too many hands from ${seatLow(seat)}`, text: `From ${seatLow(seat)} you opened ${plural(loose, 'hand')} the chart folds (${pctW(loose / s.k)} of your chances), like ${s.loose.slice(0, 3).map((e) => e.c).join(', ')}.`,
+        tip: 'Fold those: they lose more often than they win from there.', ids: list.filter((h) => ids.has(h.id) && heroFacts(h).rfi).map((h) => h.id), see: ['hand', 'hands'], idsTitle: `Loose opens from ${seatLow(seat)}`, track: { title: `Open fewer hands from ${seatLow(seat)}` }, cost: 0 });
+    }
+    if (tight >= 6 && tight / s.k >= 0.15) {
+      const ids = new Set(s.tight.flatMap((e) => e.ids));
+      out.push({ key: 'tight|' + seat, good: false, strong: tight / s.k >= 0.25, title: `You fold hands you could open from ${seatLow(seat)}`, text: `From ${seatLow(seat)} you folded ${plural(tight, 'hand')} the chart opens (${pctW(tight / s.k)} of your chances), like ${s.tight.slice(0, 3).map((e) => e.c).join(', ')}.`,
+        tip: 'Raise these when it’s folded to you: they win the blinds often and play well after the flop.', ids: list.filter((h) => ids.has(h.id) && !heroFacts(h).rfi && !heroFacts(h).limp).map((h) => h.id), see: ['hand', 'hands'], idsTitle: `Opens you folded from ${seatLow(seat)}`, track: { title: `Open more hands from ${seatLow(seat)}` }, cost: 0 });
+    }
+  });
+  // ---- calling raises with hands the chart folds
+  const vs = facts.filter(([h, f]) => f.vsOpen && vsChart(POS_GROUP[heroPos(h)], POS_GROUP[f.vsOpenFrom]) && handClass(h));
+  const loose = vs.filter(([h, f]) => f.vsOpen === 'c' && vsAnswer(POS_GROUP[heroPos(h)], POS_GROUP[f.vsOpenFrom], handClass(h)) === 'f');
+  if (vs.length >= 30 && loose.length >= 8 && loose.length / vs.length >= 0.15) {
+    const eg = [...new Set(loose.map(([h]) => handClass(h)))].slice(0, 3);
+    out.push({ key: 'callwide', good: false, strong: loose.length / vs.length >= 0.25, title: 'You call raises with weak hands', text: `Facing a raise, you called ${plural(loose.length, 'time')} with hands the chart folds (${pctW(loose.length / vs.length)} of those spots), like ${eg.join(', ')}.`,
+      tip: 'Fold these, or 3-bet a few of the better ones: calling with them leaves you guessing after the flop.', ids: loose.map(([h]) => h.id), see: ['call', 'calls'], idsTitle: 'Raises you called with weak hands', track: { title: 'Call fewer raises with weak hands' }, cost: 0 });
+  }
+  return out.sort((a, b) => Number(a.good) - Number(b.good) || Number(b.strong) - Number(a.strong) || b.cost - a.cost);
+}
+
+/** The link to a finding's hands, named for what it lists: "See the 66 bluffs", "See the 150 you checked". */
+const seeText = (c) => (c.ids.length === 1 ? `See the ${c.see[0]}` : `See the ${c.ids.length.toLocaleString(LOCALE)} ${c.see[1]}`);
+function handLeakHTML(c) {
+  const badge = c.good ? (c.strong ? 'Strong pattern' : 'Looks good so far') : c.strong ? 'Strong pattern' : 'Worth watching';
+  const tr = c.track ? `<button class="link-btn" data-act="leak-add"${c.track.stat ? ` data-stat="${c.track.stat}" data-dir="${c.track.dir}"` : ''}${c.track.title ? ` data-title="${esc(c.track.title)}"` : ''}>Track</button>` : '';
+  return `<div class="leak${c.good ? ' good' : ''}" data-key="${esc(c.key)}"><div class="leak-top"><h3>${esc(c.title)}</h3><span class="lk-badge${c.strong ? ' strong' : ''}">${esc(badge)}</span></div>
+    <p>${esc(c.text)}</p>${c.tip ? `<p class="leak-tip">${esc(c.tip)}</p>` : ''}
+    <div class="leak-acts">${c.ids.length ? `<button class="link-btn" data-act="hl-hands" data-k="${esc(c.key)}">${esc(seeText(c))}</button>` : ''}${tr}</div></div>`;
+}
+/** The leak finder: your hands first, then your sessions. */
+function leakFinderHTML(sessions, hands) {
+  const hl = hands.length ? handLeaks(hands) : [];
+  const handPart = !hands.length
+    ? '<p class="help hl-empty">Import your hand histories and this checks your own play: whether you bluff the river too much, call too much, check strong hands, or open too many hands.</p>'
+    : hl.length ? hl.map(handLeakHTML).join('')
+      : `<p class="leak-none">No clear leaks in your ${esc(plural(hands.length, 'hand'))}. Bluffs, calls and value bets all look reasonable for the spots you were in.</p>`;
+  return `<section class="sec"><div class="sec-h"><h2>Leak finder</h2></div>
+    <p class="sec-note">Patterns in your own play that cost you. A bluff here is a bet with no pair from your cards; strong means top pair or better.</p>
+    <p class="set-sub hl-sub">In your hands</p>${handPart}
+    <p class="set-sub hl-sub">In your sessions</p>${sessionLeaksBodyHTML(sessions)}</section>`;
+}
+function openHandLeak(key) {
+  const sc = handScope();
+  if (!sc) return;
+  const c = handLeaks(sc.list).find((x) => x.key === key);
+  if (!c) return;
+  const ids = new Set(c.ids);
+  const hands = sc.list.filter((h) => ids.has(h.id)).reverse();
+  openHandList(c.idsTitle, hands, `${esc(plural(hands.length, 'hand'))}, newest first. Tap one to replay it, or add it to your review list.`);
+}
+Object.assign(ACTIONS, { 'hl-hands': (el) => openHandLeak(el.dataset.k) });
 
 /* ---------- start (last, so every module above has loaded) */
 init();
