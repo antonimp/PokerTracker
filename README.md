@@ -25,6 +25,8 @@ and your sessions are stored only on your phone.
 - A leak tracker: note a leak you're working on, link it to a hand stat (a Track button appears next to any stat outside its usual range), and see that stat before you added it and since
 - More hand stats: steals and what you do in the blinds against them, your usual open, 3-bet and c-bet sizes and how each size does, where you win and lose (by how far each hand went), your win rate by stack depth, and your win rate at each stake with the range it's probably in
 - Search your hands by your cards (AK, QQ+, T9s), seat, result, showdown or all in, and pot size; tap one to replay it
+- Facing a raise: what you did when one player raised first and nobody called (3-bet, call or fold), next to a common 6-max chart, seat by seat
+- Practise, under Sessions → Study: a preflop trainer and a facing-a-raise trainer against the charts, an odds calculator for up to four hands (exact once the flop is out), and pot odds drills. Hands you miss come back more often, and a finished round can go in your study log
 - Copied hands: the Unibet phone app only copies one hand at a time, so one tap adds each copied hand to a pile that's kept until you import it in one go
 - Imported hands are kept for your own analysis: results by seat with VPIP and PFR, a starting-hand grid, an all-in luck graph that compares what you won with what your all-ins were worth, your biggest hands, and a hand replayer. Other players appear only as seats, never by name
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image

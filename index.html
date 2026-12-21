@@ -1170,6 +1170,62 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .sz-tbl th:nth-child(2) { width: 18%; }
 .sz-tbl th:nth-child(3) { width: 26%; }
 .nw { white-space: nowrap; }
+/* ---------- 2.2: facing a raise grid, practise, trainers, odds calculator */
+.fg-lbl { margin: 10px 0 6px; }
+.og-c.fg-r { background: var(--up); color: #000000; }
+.og-c.fg-c { background: color-mix(in srgb, var(--up) 30%, transparent); }
+.og-c.fg-odd { position: relative; box-shadow: inset 0 0 0 2px var(--s2); }
+.og-key i.fg-r { background: var(--up); }
+.og-key i.fg-c { background: color-mix(in srgb, var(--up) 30%, transparent); }
+.og-key i.fg-f { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.og-key i.fg-odd-key { box-shadow: inset 0 0 0 2px var(--s2); }
+.pr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 116px; padding: 14px; text-align: left;
+  border-radius: 14px; background: var(--seg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.pr-card b { font-size: 16px; font-weight: 650; }
+.pr-card span { font-size: 13.5px; line-height: 1.35; color: var(--ink-2); }
+.pr-card small { margin-top: auto; padding-top: 6px; font-size: 12.5px; color: var(--up); font-variant-numeric: tabular-nums; }
+.pr-card:active { background: var(--line); }
+.pc.lg { width: 56px; height: 76px; font-size: 27px; border-radius: 8px; }
+.pc.lg .suit { width: 22px; height: 22px; margin-top: 5px; }
+.tr-progress { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin: 12px 0 8px; }
+.tr-progress span { display: block; height: 100%; background: var(--up); transition: width 0.2s ease; }
+.tr-count { display: flex; justify-content: space-between; margin: 0 0 14px; font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tr-cards { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 8px 0 14px; }
+.tr-gap { width: 14px; }
+.tr-cards:has(.tr-gap) .pc.lg { width: 44px; height: 60px; font-size: 21px; border-radius: 6px; }
+.tr-cards:has(.tr-gap) .pc.lg .suit { width: 17px; height: 17px; margin-top: 4px; }
+.tr-prompt { font-size: 18px; line-height: 1.4; margin: 0 0 16px; text-align: center; }
+.tr-choices { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); }
+.tr-choices.n3 { grid-template-columns: repeat(3, 1fr); }
+.tr-choice { min-height: 54px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.tr-choice.right { background: var(--up); color: #000000; box-shadow: none; }
+.tr-choice.wrong { box-shadow: inset 0 0 0 2px var(--loss); color: var(--loss); }
+.tr-choice.dim { opacity: 0.45; }
+.tr-feedback { margin: 16px 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--seg); font-size: 15px; line-height: 1.45; }
+.tr-feedback.ok strong { color: var(--up); }
+.tr-feedback.no strong { color: var(--loss); }
+.tr-done { text-align: center; padding-top: 6px; }
+.tr-score { font-family: var(--sans); font-weight: 600; font-size: 64px; line-height: 1; margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
+.tr-score small { font-size: 22px; color: var(--ink-2); }
+.tr-done .chips { justify-content: center; }
+.tr-actions { display: grid; gap: 10px; margin-top: 18px; }
+.chip.static { pointer-events: none; }
+.odds-p { padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.odds-p:first-child { padding-top: 0; }
+.odds-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.odds-head .lbl { margin: 0; flex: 1; }
+.odds-head .chip { margin: 0; }
+.odds-row { display: flex; align-items: center; gap: 12px; min-height: 54px; }
+.odds-any { color: var(--ink-2); font-size: 15px; }
+.odds-eq { margin-left: auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.odds-eq strong { font-size: 24px; font-weight: 650; }
+.odds-eq small { font-size: 12.5px; color: var(--ink-2); }
+.odds-note { min-height: 20px; margin: 0 0 10px; }
+.odds .field { margin-top: 14px; }
+.tr-choices .btn, .tr-actions .btn, .tr .btn.primary { margin: 0; }
+.tr .btn.primary { width: 100%; margin-top: 4px; }
+
 
 </style>
 </head>
@@ -1186,7 +1242,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1215,7 +1271,7 @@ const RANGES = [
 ];
 const WHERE_FILTERS = [['all', 'IRL & online'], ['live', 'IRL only'], ['online', 'Online only']];
 const FORMAT_FILTERS = [['all', 'All formats'], ['cash', 'Cash games'], ['mtt', 'Tournaments'], ['sng', 'Sit & Gos']];
-const STUDY_KINDS = ['Videos', 'Reading', 'Solver', 'Hand review', 'Coaching', 'Other'];
+const STUDY_KINDS = ['Videos', 'Reading', 'Solver', 'Hand review', 'Drills', 'Coaching', 'Other'];
 const TXN_TYPES = ['deposit', 'withdrawal', 'transfer', 'bonus', 'expense'];
 const EXPENSE_CATS = ['Training', 'Coaching', 'Travel', 'Food and drink', 'Software', 'Other'];
 const NO_FILTERS = () => ({ range: 'all', where: 'all', format: 'all', game: 'all', site: 'all' });
@@ -1332,6 +1388,7 @@ function defaultDB() {
     study: [],
     review: [],
     leaks: [],
+    drills: { rounds: [], miss: {} },
     live: null,
     settings: {
       currency: 'GBP',
@@ -1445,6 +1502,16 @@ function cleanReviewItem(x) {
   return { id: String(x.id).slice(0, 80), note: String(x.note || '').slice(0, 300), added: Number(x.added), done: isFinite(Number(x.done)) && x.done ? Number(x.done) : null, mins: mins > 0 ? Math.min(mins, 1440) : null };
 }
 /** A leak you're working on. */
+/** Practice rounds, and the hands you've missed (so they come up again). */
+function cleanDrills(x) {
+  const o = x && typeof x === 'object' ? x : {};
+  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
+    .map((r) => ({ id: String(r.id || uid('d')).slice(0, 40), kind: r.kind, ms: Number(r.ms), n: Math.round(Number(r.n)), right: clamp(Math.round(Number(r.right) || 0), 0, Math.round(Number(r.n))), secs: Math.max(0, Math.round(Number(r.secs) || 0)) }))
+    .sort((a, b) => a.ms - b.ms).slice(-300);
+  const miss = {};
+  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs)\|/.test(k) && k.length < 60 && n > 0) miss[k] = Math.min(9, n); });
+  return { rounds, miss };
+}
 function cleanLeak(x) {
   if (!x || typeof x !== 'object') return null;
   const title = String(x.title || '').trim().slice(0, 80);
@@ -1542,6 +1609,7 @@ function normalize(d) {
     study: Array.isArray(d.study) ? d.study.map(cleanStudy).filter(Boolean).sort((a, b) => a.ms - b.ms) : [],
     review: Array.isArray(d.review) ? d.review.map(cleanReviewItem).filter(Boolean) : [],
     leaks: Array.isArray(d.leaks) ? d.leaks.map(cleanLeak).filter(Boolean) : [],
+    drills: cleanDrills(d.drills),
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
@@ -3614,6 +3682,9 @@ async function restoreFile(file) {
     const haveR = new Set(DB.review.map((x) => x.id)), haveK = new Set(DB.leaks.map((x) => x.id));
     DB.review.push(...incoming.review.filter((x) => !haveR.has(x.id)));
     DB.leaks.push(...incoming.leaks.filter((x) => !haveK.has(x.id)));
+    const haveD = new Set(DB.drills.rounds.map((x) => x.id));
+    DB.drills.rounds = [...DB.drills.rounds, ...incoming.drills.rounds.filter((x) => !haveD.has(x.id))].sort((a, b) => a.ms - b.ms).slice(-300);
+    Object.entries(incoming.drills.miss).forEach(([k, v]) => { DB.drills.miss[k] = Math.max(DB.drills.miss[k] || 0, v); });
     DB.settings.msSeen = null;
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
@@ -3742,6 +3813,7 @@ function makeSample() {
   });
   return out.map((s) => cleanSession({ ...s, id: uid(), demo: true }, cur));
 }
+const DEMO_KINDS = ['Videos', 'Reading', 'Solver', 'Hand review', 'Coaching', 'Other']; // the demo predates Drills; keep it as it was
 function sampleStudy() {
   const rnd = mulberry32(99);
   const out = [];
@@ -3750,7 +3822,7 @@ function sampleStudy() {
   const notes = { Videos: ['3-bet pots in position', 'Playing the turn as the caller', 'Bomb pot strategy'], Reading: ['Modern Poker Theory, chapter on ranges', 'Notes on river bluffs'], Solver: ['Single-raised pots, button vs big blind', 'Flop c-bet sizes'], 'Hand review': ['Went over last week’s big pots', 'Reviewed hands marked for review'], Coaching: ['Session review with a friend'], Other: ['Pot odds and outs drills'] };
   for (let back = 170; back >= 1; back -= 1) {
     if (rnd() > (back < 80 ? 0.2 : 0.09)) continue;
-    const kind = STUDY_KINDS[Math.floor(rnd() * rnd() * STUDY_KINDS.length)];
+    const kind = DEMO_KINDS[Math.floor(rnd() * rnd() * DEMO_KINDS.length)];
     const ms = today.getTime() - back * DAY + 18 * HOUR;
     out.push(cleanStudy({ id: uid('y'), ms, minutes: [20, 30, 45, 60, 75, 90][Math.floor(rnd() * 6)], kind, note: notes[kind][Math.floor(rnd() * notes[kind].length)], demo: true }));
   }
@@ -4014,7 +4086,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -4162,7 +4234,8 @@ function setActiveSlot(form, slot) {
   if (slot) { slot.classList.add('active'); form.dataset.active = slot.dataset.slot; }
   else delete form.dataset.active;
   const help = form.querySelector('[data-pick-help]');
-  if (help) help.textContent = slot ? `Picking ${slot.dataset.slot.startsWith('hero') ? 'your card' : slot.dataset.slot.startsWith('board2') ? 'a second-board card' : 'a board card'} ${Number(slot.dataset.slot.split('-')[1]) + 1}. Tap a rank and a suit.` : 'Tap a card slot above, then a rank and a suit.';
+  if (help && slot && slot.dataset.pickLabel) help.textContent = `Picking: ${slot.dataset.pickLabel.toLowerCase()}. Tap a rank and a suit.`;
+  else if (help) help.textContent = slot ? `Picking ${slot.dataset.slot.startsWith('hero') ? 'your card' : slot.dataset.slot.startsWith('board2') ? 'a second-board card' : 'a board card'} ${Number(slot.dataset.slot.split('-')[1]) + 1}. Tap a rank and a suit.` : 'Tap a card slot above, then a rank and a suit.';
 }
 function slotOrder(form) { return $$('.slot', form).filter((x) => !x.closest('[hidden]')); }
 function placeCard(form) {
@@ -4181,6 +4254,7 @@ function placeCard(form) {
   const order = slotOrder(form);
   const next = order.slice(order.indexOf(slot) + 1).find((x) => !x.dataset.card) || order.find((x) => !x.dataset.card) || null;
   setActiveSlot(form, next);
+  form.dispatchEvent(new CustomEvent('cardschange'));
 }
 function readSlots(form, name) {
   const wrap = form.querySelector(`[data-slots="${name}"]`);
@@ -4281,6 +4355,7 @@ Object.assign(ACTIONS, {
     slot.dataset.card = '';
     slot.innerHTML = cardHTML('', 'md');
     setActiveSlot(f, slot);
+    f.dispatchEvent(new CustomEvent('cardschange'));
   },
   'hole-n': (el) => {
     const f = el.closest('form');
@@ -5226,7 +5301,7 @@ function studyRow(x) {
 function studyHTML() {
   const add = `<button class="btn secondary" style="margin:16px 0 4px" data-act="study-add">${ICON.plus}Log study time</button>`;
   if (!DB.study.length) {
-    return `${add}<section class="empty" style="padding-top:18px"><h2>No study logged yet</h2>
+    return `${practiseHTML()}${add}<section class="empty" style="padding-top:18px"><h2>No study logged yet</h2>
       <p>Log the time you spend getting better, like training videos, books, solver work or going over hands. You’ll see it next to your results month by month.</p></section>`;
   }
   const month = studyMinutesThisMonth();
@@ -5242,7 +5317,7 @@ function studyHTML() {
     log += arr.map(studyRow).join('');
   }
   const tableRows = months.slice().reverse().map((m) => [DF.monY.format(monthStart(m.key)), m.minutes ? fmtStudy(m.minutes) : '—', m.hours ? fmtHours(m.hours) : m.n ? plural(m.n, 'session') : '—', m.n ? { t: money(m.profit, { sign: true }), cls: pol(m.profit) } : '—']);
-  return `<section class="hero" aria-label="Study">
+  return `${practiseHTML()}<section class="hero" aria-label="Study">
       <p class="hero-label">Study this month</p>
       <p class="hero-value">${esc(fmtStudy(month))}</p>
       <p class="hero-sub">${esc(fmtStudy(total))} in total, over ${plural(DB.study.length, 'entry', 'entries')}.</p></section>
@@ -7097,6 +7172,7 @@ function handsViewHTML() {
     ${cls.size ? gridHTML(cls) + `<div class="hg-key" aria-hidden="true"><span>Lost most</span><i></i><span>Won most</span></div>` : '<p class="help">No Hold’em hands from this seat yet.</p>'}
     ${top.length || bottom.length ? `<p class="help" style="margin-top:12px">${top.length ? `Most won: ${top.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}${top.length && bottom.length ? ' ' : ''}${bottom.length ? `Most lost: ${bottom.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}</p>` : ''}</section>
   ${opensHTML(list)}
+  ${facingHTML(list)}
   ${sizesHTML(list)}
   ${whereHTML(list)}
   ${showdownHTML(list)}
@@ -7576,6 +7652,7 @@ function heroFacts(rec) {
     rake: 0, // your share of the rake, from pots you won
     stealChance: false, steal: false, // folded round to you in the cutoff, on the button or in the small blind: did you raise
     vsSteal: null, vsStealSeat: null, // in a blind, facing one open from the cutoff, button or small blind: 'f', 'c' or 'r'
+    vsOpen: null, vsOpenFrom: null, // facing one raise and no callers: 'f', 'c' or 'r', and the raiser's seat
     openBB: null, openWon: false, // your open raise in big blinds, and whether everyone folded to it
     tbX: null, tbWon: false, // your 3-bet as a multiple of the raise before it, and whether everyone folded
     cbPot: null, cbWon: false, // your c-bet as a share of the pot, and whether everyone folded
@@ -7608,6 +7685,7 @@ function heroFacts(rec) {
           if (STEAL_FROM.includes(myPos)) { f.stealChance = true; f.steal = raise; }
           if (raise) { take.openWon = { st: 0, ok: true }; if (k === 'r' && rec.bb > 0) f.openBB = after / rec.bb; }
         }
+        if (heroFirst && raises === 1 && limpers === 0 && callers === 0 && opener !== me) { f.vsOpen = k === 'f' ? 'f' : raise ? 'r' : 'c'; f.vsOpenFrom = pos[opener] || null; }
         if (heroFirst && (myPos === 'SB' || myPos === 'BB') && raises === 1 && limpers === 0 && callers === 0 && opener !== me && STEAL_FROM.includes(pos[opener])) {
           f.vsSteal = k === 'f' ? 'f' : raise ? 'r' : 'c'; f.vsStealSeat = myPos;
         }
@@ -7933,6 +8011,17 @@ const OPEN_CHART = {
 function expandRange(str) {
   const out = new Set(), R = EQ_RANKS;
   String(str).split(/[,\s]+/).map((x) => x.trim().toUpperCase().replace(/10/g, 'T')).filter(Boolean).forEach((tok) => {
+    // a run: JJ-66 for the pairs between, KTs-K8s for one high card and the kickers between
+    const d = tok.match(/^([2-9TJQKA])([2-9TJQKA])([SO]?)-([2-9TJQKA])([2-9TJQKA])([SO]?)$/);
+    if (d) {
+      const [a1, b1, a2, b2] = [d[1], d[2], d[4], d[5]].map((x) => R.indexOf(x));
+      if (a1 === b1 && a2 === b2) { for (let r = Math.min(a1, a2); r <= Math.max(a1, a2); r++) out.add(R[r] + R[r]); return; }
+      if (a1 === a2 && d[3] === d[6] && b1 < a1 && b2 < a1) {
+        const suits = d[3] ? [d[3].toLowerCase()] : ['s', 'o'];
+        for (let r = Math.min(b1, b2); r <= Math.max(b1, b2); r++) suits.forEach((x) => out.add(R[a1] + R[r] + x));
+      }
+      return;
+    }
     const m = tok.match(/^([2-9TJQKA])([2-9TJQKA])([SO]?)(\+?)$/);
     if (!m) return;
     let hi = R.indexOf(m[1]), lo = R.indexOf(m[2]);
@@ -8009,7 +8098,7 @@ function opensHTML(list) {
     s.tight.length ? `<p class="set-sub">Folded, but the chart opens</p><div class="chips wrap">${chips(s.tight, (e) => e.k - e.o - e.l)}</div>` : '',
     s.limps.length ? `<p class="set-sub">Limped</p><p class="help" style="margin:0 0 8px">The chart only raises or folds when everyone before you has folded.</p><div class="chips wrap">${chips(s.limps, (e) => e.l)}</div>` : '',
   ].join('');
-  return `<section class="sec"><div class="sec-h"><h2>Your opens</h2></div>
+  return `<section class="sec"><div class="sec-h"><h2>Your opens</h2><button class="link-btn" data-act="drill-open" data-kind="open" data-seat="${esc(seat)}">Practise</button></div>
     <p class="sec-note">The hands you raised when everyone before you had folded, next to a common 6-max opening chart for 100 big blinds. It’s a guide to compare against, not the only way to play.</p>
     <div class="chips" role="group" aria-label="Seat">${OPEN_SEATS.map((k) => `<button class="chip" data-act="open-seat" data-v="${k}" aria-pressed="${seat === k}">${esc(k)}</button>`).join('')}</div>
     ${s.k ? `<p class="help" style="margin:4px 0 12px">From ${esc(where)} you opened ${esc(pct(s.o / s.k))} of the ${esc(plural(s.k, 'hand'))} you could; the chart opens ${esc(pct(chartPct(seat)))}. You played ${esc(pct(s.agree / s.k))} of them the way the chart does.</p>`
@@ -8391,7 +8480,7 @@ const searchBtnHTML = () => `<button class="hs-open" data-act="search-open">${IC
 
 /** A row of links at the top of Hand stats that jump to each section, as the view is long. */
 const JUMPS = [['Win rate', 'Win rate over time'], ['Stakes', 'Win rate by stake'], ['Seats', 'By seat'], ['Stats', 'Your hand stats'], ['Steals', 'Steals and blinds'],
-  ['Leaks', 'Leaks to fix'], ['Starting hands', 'Starting hands'], ['Opens', 'Your opens'], ['Sizes', 'Your bet sizes'], ['Streets', 'Where you win and lose'],
+  ['Leaks', 'Leaks to fix'], ['Starting hands', 'Starting hands'], ['Opens', 'Your opens'], ['Facing a raise', 'Facing a raise'], ['Sizes', 'Your bet sizes'], ['Streets', 'Where you win and lose'],
   ['Showdown', 'Showdown lines'], ['Stacks', 'Stack depth'], ['All-in luck', 'All-in luck'], ['After a loss', 'After a big loss'], ['Rake', 'Rake you pay'], ['Biggest', 'Biggest hands']];
 function jumpsHTML(body) {
   const there = JUMPS.filter(([, h]) => body.includes(`<h2>${h}</h2>`) || body.includes(`<h2>${esc(h)}</h2>`));
@@ -8411,6 +8500,520 @@ Object.assign(ACTIONS, {
   'search-set': (el) => { const k = el.dataset.k; UI.handSearch[k] = k === 'pot' ? Number(el.dataset.v) : el.dataset.v; UI.handSearch.shown = 50; refreshSearch(true); },
   'search-more': () => { UI.handSearch.shown += 50; refreshSearch(false); },
   jump: (el) => jumpTo(el.dataset.to),
+});
+
+/* ---------- facing a raise: when one player raised first and nobody called, what you did (fold, call or 3-bet),
+   next to a common 6-max chart for 100 big blinds. A guide to compare against, not the only way to play. */
+const VS_CHART = {
+  Hijack: { Early: { tb: 'TT+, AJs+, KQs, AKo, A5s, A4s', call: '' } },
+  Cutoff: {
+    Early: { tb: 'TT+, AJs+, KQs, AKo, A5s, A4s', call: '' },
+    Hijack: { tb: '99+, ATs+, KJs+, QJs, AQo+, A5s-A3s', call: '' },
+  },
+  Button: {
+    Early: { tb: 'QQ+, AKs, AKo, A5s, A4s', call: 'JJ-77, AQs-ATs, KQs, KJs, QJs, JTs, T9s, AQo' },
+    Hijack: { tb: 'JJ+, AQs+, AKo, KQs, A5s, A4s', call: 'TT-66, AJs, ATs, KJs, KTs, QJs, QTs, JTs, T9s, 98s, AQo, AJo, KQo' },
+    Cutoff: { tb: 'TT+, AJs+, KQs, AQo+, A5s-A3s, K9s, 76s', call: '99-22, ATs-A6s, KJs, KTs, QJs, QTs, Q9s, JTs, J9s, T9s, 98s, 87s, 65s, AJo, ATo, KQo, KJo' },
+  },
+  'Small blind': {
+    Early: { tb: 'QQ+, AQs+, AKo, A5s', call: '' },
+    Hijack: { tb: 'JJ+, AQs+, AKo, KQs, A5s, A4s', call: '' },
+    Cutoff: { tb: 'TT+, AJs+, KJs+, QJs, AQo+, A5s-A3s', call: '' },
+    Button: { tb: '77+, A8s+, A5s-A2s, KTs+, QTs+, JTs, T9s, AJo+, KQo, KJo', call: '' },
+  },
+  'Big blind': {
+    Early: { tb: 'QQ+, AKs, AKo, A5s', call: 'JJ-22, AQs-A6s, A4s-A2s, KQs-K9s, QJs-Q9s, JTs, J9s, T9s, 98s, 87s, 76s, 65s, 54s, AQo, AJo, KQo' },
+    Hijack: { tb: 'JJ+, AQs+, AKo, KQs, A5s, A4s', call: 'TT-22, AJs-A6s, A3s, A2s, KJs-K8s, QJs-Q9s, JTs, J9s, T9s, T8s, 98s, 97s, 87s, 76s, 65s, 54s, AQo-ATo, KQo, KJo, QJo' },
+    Cutoff: { tb: 'TT+, AJs+, KQs, AQo+, A5s-A3s', call: '99-22, ATs-A6s, A2s, KJs-K6s, QJs-Q8s, JTs-J8s, T9s-T7s, 98s-96s, 87s, 86s, 76s, 75s, 65s, 64s, 54s, AJo-A8o, KQo-KTo, QJo, QTo, JTo' },
+    Button: { tb: '99+, ATs+, KJs+, QJs, AJo+, KQo, A5s-A2s', call: '88-22, A9s-A6s, KTs-K2s, QTs-Q5s, JTs-J7s, T9s-T6s, 98s-96s, 87s-85s, 76s-74s, 65s, 64s, 54s, 53s, 43s, ATo-A2o, KJo-K8o, QJo-Q9o, JTo, J9o, T9o, 98o' },
+    'Small blind': { tb: '88+, A9s+, A5s-A2s, KTs+, QJs, AJo+, KQo', call: '77-22, A8s-A6s, K9s-K2s, QTs-Q2s, JTs-J5s, T9s-T6s, 98s-95s, 87s-85s, 76s-74s, 65s-63s, 54s, 53s, 43s, ATo-A2o, KJo-K5o, QJo-Q8o, JTo-J8o, T9o, T8o, 98o, 97o, 87o, 76o' },
+  },
+};
+const VS_SEATS = Object.keys(VS_CHART);
+const VS_SETS = {};
+/** The chart's answer for a hand in a spot: 'r' 3-bet, 'c' call, 'f' fold; null when there's no chart for the spot. */
+function vsChart(seat, from) {
+  const spot = VS_CHART[seat] && VS_CHART[seat][from];
+  if (!spot) return null;
+  const k = seat + '|' + from;
+  if (!VS_SETS[k]) VS_SETS[k] = { tb: expandRange(spot.tb), call: expandRange(spot.call) };
+  return VS_SETS[k];
+}
+function vsAnswer(seat, from, c) { const s = vsChart(seat, from); return !s ? null : s.tb.has(c) ? 'r' : s.call.has(c) ? 'c' : 'f'; }
+const VS_WORD = { r: '3-bet', c: 'call', f: 'fold' };
+const VS_PAST = { r: '3-bet', c: 'called', f: 'folded' };
+const seatWords = (s) => (s === 'Early' ? 'early position' : 'the ' + s.toLowerCase());
+/** 'on the button', 'in the small blind', 'in early position'. */
+function seatIn(s) { return s === 'Early' ? 'in early position' : s === 'Small blind' || s === 'Big blind' ? 'in the ' + s.toLowerCase() : 'on the ' + s.toLowerCase(); }
+const capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Your hands in one spot: each starting hand with what you did. */
+function facingBy(list, seat, from) {
+  const m = new Map();
+  list.forEach((h) => {
+    const f = heroFacts(h);
+    if (!f.vsOpen || POS_GROUP[heroPos(h)] !== seat || POS_GROUP[f.vsOpenFrom] !== from) return;
+    const c = handClass(h);
+    if (!c) return;
+    const e = m.get(c) || { c, k: 0, r: 0, c_: 0, f: 0, ids: [] };
+    e.k++; e[f.vsOpen === 'c' ? 'c_' : f.vsOpen]++; e.ids.push(h.id);
+    m.set(c, e);
+  });
+  return m;
+}
+const mostly = (e) => (e.r >= e.c_ && e.r >= e.f ? 'r' : e.c_ >= e.f ? 'c' : 'f');
+function facingSummary(m, seat, from) {
+  let k = 0, agree = 0;
+  const did = { r: 0, c: 0, f: 0 }, off = { r: [], c: [], f: [] };
+  m.forEach((e) => {
+    const want = vsAnswer(seat, from, e.c);
+    k += e.k; did.r += e.r; did.c += e.c_; did.f += e.f;
+    agree += want === 'r' ? e.r : want === 'c' ? e.c_ : e.f;
+    ['r', 'c', 'f'].forEach((x) => { const n = x === 'c' ? e.c_ : e[x]; if (n && x !== want) off[x].push({ c: e.c, n, k: e.k, want }); });
+  });
+  Object.values(off).forEach((a) => a.sort((x, y) => y.n - x.n || x.c.localeCompare(y.c)));
+  return { k, agree, did, off };
+}
+/** Openers that come before a seat, latest first. */
+const VS_FROM = (seat) => Object.keys(VS_CHART[seat] || {}).reverse();
+/** The spot on show: your seat, and the raiser's (the button by default, the most common). */
+function vsSpot() {
+  const seat = VS_SEATS.includes(UI.vsSeat) ? UI.vsSeat : 'Big blind';
+  const froms = VS_FROM(seat);
+  return { seat, froms, from: froms.includes(UI.vsFrom) ? UI.vsFrom : froms.includes('Button') ? 'Button' : froms[0] };
+}
+function facingGridHTML(m, seat, from) {
+  let cells = '';
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const a = EQ_RANKS[12 - i], b = EQ_RANKS[12 - j];
+      const c = i === j ? a + b : i < j ? a + b + 's' : b + a + 'o';
+      const want = vsAnswer(seat, from, c), e = m.get(c);
+      const you = e ? mostly(e) : null, odd = e && you !== want;
+      const label = `${c}: the chart says ${VS_WORD[want]}${e ? `; you ${VS_PAST[you]} most of the ${plural(e.k, 'time')}` : ''}`;
+      const cls = `og-c fg-${want}${odd ? ' fg-odd' : ''}`;
+      cells += e ? `<button class="${cls}" data-act="facing-cell" data-c="${c}" aria-label="${esc(label)}">${c}</button>` : `<span class="${cls}" role="img" aria-label="${esc(label)}">${c}</span>`;
+    }
+  }
+  return `<div class="hg og" role="group" aria-label="The chart against a raise, 13 by 13">${cells}</div>
+    <div class="og-key"><span><i class="fg-r"></i>Chart 3-bets</span><span><i class="fg-c"></i>Chart calls</span><span><i class="fg-f"></i>Chart folds</span><span><i class="fg-odd-key"></i>You did something else</span></div>`;
+}
+function facingHTML(list) {
+  const { seat, froms, from } = vsSpot();
+  const m = facingBy(list, seat, from);
+  const s = facingSummary(m, seat, from);
+  const anyAtAll = list.some((h) => heroFacts(h).vsOpen);
+  if (!anyAtAll) return '';
+  const chip = (o) => `<button class="chip" data-act="facing-cell" data-c="${o.c}">${o.c}: ${o.n} of ${o.k}</button>`;
+  const lists = [['r', '3-bet, but the chart doesn’t'], ['c', 'Called, but the chart doesn’t'], ['f', 'Folded, but the chart plays it']]
+    .filter(([x]) => s.off[x].length).map(([x, t]) => `<p class="set-sub">${t}</p><div class="chips wrap">${s.off[x].slice(0, 12).map(chip).join('')}</div>`).join('');
+  return `<section class="sec"><div class="sec-h"><h2>Facing a raise</h2><button class="link-btn" data-act="drill-open" data-kind="vs" data-seat="${esc(seat)}" data-from="${esc(from)}">Practise</button></div>
+    <p class="sec-note">When one player raised first and nobody called, what you did, next to a common 6-max chart for 100 big blinds: 3-bet, call or fold. A guide to compare against, not the only way to play.</p>
+    <p class="lbl fg-lbl">Your seat</p>
+    <div class="chips" role="group" aria-label="Your seat">${VS_SEATS.map((k) => `<button class="chip" data-act="facing-seat" data-v="${esc(k)}" aria-pressed="${seat === k}">${esc(k)}</button>`).join('')}</div>
+    <p class="lbl fg-lbl">Who raised first</p>
+    <div class="chips" role="group" aria-label="Who raised first">${froms.map((k) => `<button class="chip" data-act="facing-from" data-v="${esc(k)}" aria-pressed="${from === k}">${esc(k)}</button>`).join('')}</div>
+    <p class="help" style="margin:4px 0 12px">${s.k ? `${esc(capFirst(seatIn(seat)))} against a raise from ${esc(seatWords(from))}, you had ${esc(plural(s.k, 'hand'))}: you 3-bet ${s.did.r}, called ${s.did.c} and folded ${s.did.f}. You played ${esc(pct(s.agree / s.k))} of them the way the chart does.`
+      : `No hands yet ${esc(seatIn(seat))} against a raise from ${esc(seatWords(from))}. The squares show what the chart does.`}</p>
+    ${facingGridHTML(m, seat, from)}
+    ${lists}</section>`;
+}
+function openFacingCell(c) {
+  const sc = handScope();
+  if (!sc) return;
+  const { seat, from } = vsSpot();
+  const e = facingBy(sc.list, seat, from).get(c);
+  if (!e) return;
+  const ids = new Set(e.ids);
+  const hands = sc.list.filter((h) => ids.has(h.id)).reverse();
+  openHandList(`${c} against a raise`, hands, `${esc(capFirst(seatIn(seat)))} against a raise from ${esc(seatWords(from))}: you 3-bet ${e.r}, called ${e.c_} and folded ${e.f}. The chart would ${VS_WORD[vsAnswer(seat, from, c)]}.`);
+}
+Object.assign(ACTIONS, {
+  'facing-seat': (el) => { UI.vsSeat = el.dataset.v; UI.vsFrom = null; render(); },
+  'facing-from': (el) => { UI.vsFrom = el.dataset.v; render(); },
+  'facing-cell': (el) => openFacingCell(el.dataset.c),
+});
+
+/* ---------- practise: a preflop trainer (raise or fold against the opening chart), facing a raise (fold, call or 3-bet
+   against the chart), and pot odds drills. Rounds and the hands you miss are kept, so missed hands come up again. */
+const DRILL_N = { open: 20, vs: 20, pot: 10 };
+const DRILL_NAME = { open: 'Preflop trainer', vs: 'Facing a raise', pot: 'Pot odds drills' };
+let drillRng = null; // tests can fix the questions with a seed
+const drnd = () => (drillRng ? drillRng() : Math.random());
+const dpick = (arr) => arr[Math.floor(drnd() * arr.length)];
+const SUITS4 = ['s', 'h', 'd', 'c'];
+/** Two cards for a starting hand like K9s, with suits picked at random. */
+function dealClass(c) {
+  const a = c[0], b = c[1];
+  const s1 = dpick(SUITS4);
+  if (c.length === 2 || c[2] === 'o') { const s2 = dpick(SUITS4.filter((x) => x !== s1)); return [a + s1, b + s2]; }
+  return [a + s1, b + s1];
+}
+/** A starting hand dealt at random, each of the 1,326 card pairs equally likely. */
+function randomClass() {
+  const x = Math.floor(drnd() * 52); let y = Math.floor(drnd() * 51); if (y >= x) y++;
+  const r1 = x >> 2, r2 = y >> 2, hi = Math.max(r1, r2), lo = Math.min(r1, r2);
+  return hi === lo ? EQ_RANKS[hi] + EQ_RANKS[lo] : EQ_RANKS[hi] + EQ_RANKS[lo] + ((x & 3) === (y & 3) ? 's' : 'o');
+}
+/** Hands whose answer depends on the seat: the ones worth practising most. */
+let OPEN_EDGE = null;
+function openEdge() {
+  if (!OPEN_EDGE) { const all = new Set(OPEN_SEATS.flatMap((s) => [...chartSet(s)])); OPEN_EDGE = [...all].filter((c) => !OPEN_SEATS.every((s) => chartSet(s).has(c))); }
+  return OPEN_EDGE;
+}
+function vsEdge(seat) {
+  const out = new Set();
+  VS_FROM(seat).forEach((from) => { const s = vsChart(seat, from); [...s.tb, ...s.call].forEach((c) => out.add(c)); });
+  return [...out];
+}
+const VS_SPOTS = () => VS_SEATS.flatMap((seat) => VS_FROM(seat).map((from) => [seat, from]));
+/** A missed hand to come back to, for this kind and the seats chosen. */
+function missedKey(kind, fits) {
+  const keys = Object.entries(DB.drills.miss).filter(([k, n]) => n > 0 && k.startsWith(kind + '|') && fits(k.split('|')));
+  if (!keys.length) return null;
+  let t = drnd() * sum(keys.map(([, n]) => n));
+  for (const [k, n] of keys) { t -= n; if (t <= 0) return k.split('|'); }
+  return keys[keys.length - 1][0].split('|');
+}
+const seatSay = (s) => seatIn(s);
+function openQuestion(o) {
+  let seat = o.seat !== 'all' ? o.seat : dpick(OPEN_SEATS), c = null;
+  const r = drnd();
+  const miss = r < 0.25 ? missedKey('open', (p) => o.seat === 'all' || p[1] === o.seat) : null;
+  if (miss) { seat = miss[1]; c = miss[2]; } else c = r < 0.65 ? dpick(openEdge()) : randomClass();
+  const yes = chartSet(seat).has(c);
+  const where = OPEN_SEATS.filter((s) => chartSet(s).has(c));
+  const also = where.length === OPEN_SEATS.length ? 'It raises it from every seat.' : !where.length ? 'It folds it from every seat.' : `It raises it from: ${where.join(', ').replace('Early', 'early position')}.`;
+  return {
+    kind: 'open', key: `open|${seat}|${c}`, c, seat, cards: dealClass(c),
+    prompt: `You’re ${seatSay(seat)}. Everyone before you has folded.`,
+    choices: [['f', 'Fold'], ['r', 'Raise']], answer: yes ? 'r' : 'f',
+    explain: `The chart ${yes ? 'raises' : 'folds'} ${c} ${seatSay(seat)}. ${also}`,
+  };
+}
+function vsQuestion(o) {
+  let seat, from, c = null;
+  const spots = VS_SPOTS().filter(([s, f]) => (o.seat === 'all' || s === o.seat) && (o.from === 'all' || f === o.from));
+  [seat, from] = dpick(spots.length ? spots : VS_SPOTS());
+  const r = drnd();
+  const miss = r < 0.25 ? missedKey('vs', (p) => spots.some(([s, f]) => s === p[1] && f === p[2])) : null;
+  if (miss) { [, seat, from, c] = miss; } else c = r < 0.65 ? dpick(vsEdge(seat)) : randomClass();
+  const a = vsAnswer(seat, from, c);
+  const opener = from === 'Early' ? 'a player in early position' : from === 'Small blind' ? 'the small blind' : 'the ' + from.toLowerCase();
+  return {
+    kind: 'vs', key: `vs|${seat}|${from}|${c}`, c, seat, from, cards: dealClass(c),
+    prompt: `You’re ${seatSay(seat)}. ${opener[0].toUpperCase() + opener.slice(1)} raises, and everyone else folds to you.`,
+    choices: [['f', 'Fold'], ['c', 'Call'], ['r', '3-bet']], answer: a,
+    explain: `Against a raise from ${seatWords(from)}, the chart ${a === 'r' ? '3-bets' : a === 'c' ? 'calls with' : 'folds'} ${c} ${seatSay(seat)}.`,
+  };
+}
+
+/* ---------- pot odds drills: what you need to call, how often outs hit, call or fold, and counting outs */
+const OUTS_DRAWS = [
+  { hole: 'Ah7h', board: 'Kh9h2c', ask: 'How many cards give you a flush?', outs: 9, why: 'Nine cards of your suit are left.' },
+  { hole: 'Ac5c', board: 'Kc8c3d', ask: 'How many cards give you a flush?', outs: 9, why: 'Nine cards of your suit are left.' },
+  { hole: '9c8d', board: '7h6s2c', ask: 'How many cards give you a straight?', outs: 8, why: 'Any 5 or 10 makes a straight: four of each.' },
+  { hole: 'JcTd', board: '9h8s3c', ask: 'How many cards give you a straight?', outs: 8, why: 'Any queen or 7 makes a straight: four of each.' },
+  { hole: '9c8d', board: 'Jh7s2c', ask: 'How many cards give you a straight?', outs: 4, why: 'Only a 10 fills the gap: four of them.' },
+  { hole: '9h8h', board: '7h6h2c', ask: 'How many cards give you a flush or a straight?', outs: 15, why: 'Nine of your suit, plus the three 5s and three 10s of other suits.' },
+  { hole: 'QhJh', board: '9h8h2c', ask: 'How many cards give you a flush or a straight?', outs: 12, why: 'Nine of your suit, plus the three 10s of other suits.' },
+  { hole: 'AcKd', board: '9h6s2c', ask: 'How many cards pair one of your cards?', outs: 6, why: 'Three aces and three kings are left.' },
+  { hole: '7c7d', board: 'Ah9s2c', ask: 'How many cards give you three of a kind?', outs: 2, why: 'Two 7s are left.' },
+];
+function hitOdds(outs, cards) { return cards === 1 ? outs / 46 : 1 - ((47 - outs) * (46 - outs)) / (47 * 46); }
+const pctInt = (x) => Math.round(x * 100);
+/** Four choices around the answer, at least 4 points apart, in order. */
+function pctChoices(ans, near) {
+  const out = [ans];
+  [...near, ans - 9, ans + 9, ans - 16, ans + 16, ans + 24].forEach((v) => { v = Math.round(v); if (out.length < 4 && v >= 1 && v <= 99 && out.every((x) => Math.abs(x - v) >= 4)) out.push(v); });
+  return out.sort((a, b) => a - b).map((v) => [String(v), v + '%']);
+}
+function potQuestion() {
+  const type = dpick(['need', 'need', 'hit', 'hit', 'call', 'call', 'outs', 'outs']);
+  if (type === 'need' || type === 'call') {
+    let pot, bet, need, outs, have;
+    for (let tries = 0; tries < 50; tries++) {
+      pot = 4 + Math.floor(drnd() * 57);
+      bet = Math.max(1, Math.round(pot * dpick([0.25, 0.33, 0.5, 0.66, 0.75, 1, 1.5, 2])));
+      need = bet / (pot + 2 * bet);
+      if (type === 'need') break;
+      outs = dpick([4, 6, 8, 9, 12, 15]); have = outs / 46;
+      if (Math.abs(have - need) >= 0.03) break;
+    }
+    if (type === 'need') {
+      const ans = pctInt(need);
+      return { kind: 'pot', type, pot, bet, prompt: `The pot is ${pot} bb. Your opponent bets ${bet} bb. How often do you need to win to call?`,
+        choices: pctChoices(ans, [pctInt(bet / (pot + bet)), pctInt(bet / pot)]), answer: String(ans),
+        explain: `You put in ${bet} bb to win a pot of ${pot + 2 * bet} bb with your call in it: ${bet} ÷ ${pot + 2 * bet} is ${ans}%.` };
+    }
+    const call = have >= need;
+    return { kind: 'pot', type, pot, bet, outs, prompt: `The pot is ${pot} bb on the turn. Your opponent bets ${bet} bb, and you have ${outs} outs with the river to come. Call or fold?`,
+      choices: [['fold', 'Fold'], ['call', 'Call']], answer: call ? 'call' : 'fold',
+      explain: `You need to win ${pctInt(need)}% (${bet} ÷ ${pot + 2 * bet}). ${outs} outs hit ${pctInt(have)}% of the time on the river (${outs} of 46 cards), so ${call ? 'call' : 'fold'}. This leaves out anything more you might win on the river.` };
+  }
+  if (type === 'hit') {
+    const outs = dpick([4, 6, 8, 9, 12, 15]), cards = dpick([1, 2]);
+    const ans = pctInt(hitOdds(outs, cards));
+    return { kind: 'pot', type, outs, toCome: cards, prompt: cards === 2 ? `You have ${outs} outs on the flop and you’ll see both the turn and river. How often do you hit?` : `You have ${outs} outs on the turn. How often does the river hit?`,
+      choices: pctChoices(ans, [outs * (cards === 2 ? 4 : 2)]), answer: String(ans),
+      explain: `Exactly ${ans}%. A quick rule: outs × ${cards === 2 ? 4 : 2} with ${cards === 2 ? 'two cards' : 'one card'} to come, which gives ${outs * (cards === 2 ? 4 : 2)}% here.` };
+  }
+  const d = dpick(OUTS_DRAWS);
+  const perm = SUITS4.slice().sort(() => drnd() - 0.5), map = Object.fromEntries(SUITS4.map((s, i) => [s, perm[i]]));
+  const cards = (str) => (str.match(/../g) || []).map((x) => x[0] + map[x[1]]);
+  const opts = [d.outs, ...[2, 4, 6, 8, 9, 12, 15].filter((v) => v !== d.outs).sort((a, b) => Math.abs(a - d.outs) - Math.abs(b - d.outs)).slice(0, 3)].sort((a, b) => a - b);
+  return { kind: 'pot', type, outs: d.outs, cards: cards(d.hole), board: cards(d.board), prompt: d.ask, choices: opts.map((v) => [String(v), String(v)]), answer: String(d.outs), explain: `${d.outs}. ${d.why}` };
+}
+
+/* ---------- a round */
+function drillQ(d) {
+  const make = () => (d.kind === 'open' ? openQuestion(d) : d.kind === 'vs' ? vsQuestion(d) : potQuestion());
+  let q = make();
+  // not the same hand twice in a row
+  for (let t = 0; t < 4 && d.q && (q.key ? q.key === d.q.key : q.prompt === d.q.prompt); t++) q = make();
+  return q;
+}
+function drillStart(kind, seat = 'all', from = 'all') {
+  const d = { kind, seat, from, i: 0, right: 0, streak: 0, best: 0, start: Date.now(), picked: null, missed: [], logged: false };
+  d.q = drillQ(d);
+  UI.drill = d;
+  return d;
+}
+function drillAnswer(v) {
+  const d = UI.drill;
+  if (!d || d.picked != null || d.i >= DRILL_N[d.kind]) return;
+  d.picked = v;
+  const ok = v === d.q.answer;
+  if (ok) { d.right++; d.streak++; d.best = Math.max(d.best, d.streak); } else { d.streak = 0; d.missed.push(d.q); }
+  if (d.q.key) {
+    const m = DB.drills.miss, k = d.q.key;
+    if (ok) { if (m[k]) { m[k]--; if (!m[k]) delete m[k]; } } else m[k] = Math.min(9, (m[k] || 0) + 1);
+  }
+  if (d.i + 1 >= DRILL_N[d.kind]) {
+    DB.drills.rounds.push({ id: uid('d'), kind: d.kind, ms: Date.now(), n: DRILL_N[d.kind], right: d.right, secs: Math.round((Date.now() - d.start) / 1000) });
+    DB.drills.rounds = DB.drills.rounds.slice(-300);
+  }
+  save();
+}
+function drillNext() {
+  const d = UI.drill;
+  if (!d || d.picked == null) return;
+  d.i++; d.picked = null;
+  if (d.i < DRILL_N[d.kind]) d.q = drillQ(d);
+}
+const lastRound = (kind) => DB.drills.rounds.filter((r) => r.kind === kind).slice(-1)[0] || null;
+const bestRound = (kind) => DB.drills.rounds.filter((r) => r.kind === kind).reduce((b, r) => (!b || r.right / r.n > b.right / b.n ? r : b), null);
+function drillMinutes(d) { return Math.max(1, Math.round((Date.now() - d.start) / 60000)); }
+
+function drillChipsHTML(d) {
+  if (d.kind === 'open') {
+    return `<div class="chips" role="group" aria-label="Seat">${['all', ...OPEN_SEATS].map((k) => `<button type="button" class="chip" data-act="drill-seat" data-v="${esc(k)}" aria-pressed="${d.seat === k}">${k === 'all' ? 'Every seat' : esc(k)}</button>`).join('')}</div>`;
+  }
+  if (d.kind === 'vs') {
+    const froms = d.seat === 'all' ? [] : VS_FROM(d.seat);
+    return `<div class="chips" role="group" aria-label="Your seat">${['all', ...VS_SEATS].map((k) => `<button type="button" class="chip" data-act="drill-seat" data-v="${esc(k)}" aria-pressed="${d.seat === k}">${k === 'all' ? 'Every seat' : esc(k)}</button>`).join('')}</div>
+      ${froms.length > 1 ? `<div class="chips" role="group" aria-label="Who raised first">${['all', ...froms].map((k) => `<button type="button" class="chip" data-act="drill-from" data-v="${esc(k)}" aria-pressed="${d.from === k}">${k === 'all' ? 'Any raiser' : 'Raise from ' + esc(k === 'Early' ? 'early' : k.toLowerCase())}</button>`).join('')}</div>` : ''}`;
+  }
+  return '';
+}
+function drillBodyHTML() {
+  const d = UI.drill;
+  if (!d) return '';
+  const N = DRILL_N[d.kind];
+  if (d.i >= N) return '';
+  const done = d.picked != null && d.i + 1 >= N;
+  const q = d.q, ok = d.picked === q.answer;
+  const cardsRow = q.cards ? `<div class="tr-cards">${q.cards.map((c) => cardHTML(c, 'lg')).join('')}${q.board ? `<span class="tr-gap"></span>${q.board.map((c) => cardHTML(c, 'lg')).join('')}` : ''}</div>` : '';
+  const btns = q.choices.map(([v, t]) => {
+    const cls = d.picked == null ? '' : v === q.answer ? ' right' : v === d.picked ? ' wrong' : ' dim';
+    return `<button type="button" class="btn secondary tr-choice${cls}" data-act="drill-answer" data-v="${esc(v)}"${d.picked != null ? ' aria-disabled="true"' : ''}>${esc(t)}</button>`;
+  }).join('');
+  const feedback = d.picked == null ? '' : `<div class="tr-feedback ${ok ? 'ok' : 'no'}" role="status"><strong>${ok ? 'Right.' : 'Not this time.'}</strong> ${esc(q.explain)}</div>`;
+  const next = d.picked == null ? '' : done ? `<button type="button" class="btn primary" data-act="drill-finish">See how you did</button>` : `<button type="button" class="btn primary" data-act="drill-next">Next</button>`;
+  return `${drillChipsHTML(d)}
+    <div class="tr-progress" aria-label="Question ${d.i + 1} of ${N}"><span style="width:${((d.i + (d.picked != null ? 1 : 0)) / N) * 100}%"></span></div>
+    <p class="tr-count">Question ${d.i + 1} of ${N}<span>${d.right} right${d.streak >= 3 ? `, ${d.streak} in a row` : ''}</span></p>
+    ${cardsRow}
+    <p class="tr-prompt">${esc(q.prompt)}</p>
+    <div class="tr-choices n${q.choices.length}">${btns}</div>
+    ${feedback}${next}`;
+}
+function drillSummaryHTML() {
+  const d = UI.drill;
+  const N = DRILL_N[d.kind];
+  const best = bestRound(d.kind);
+  const counts = new Map();
+  d.missed.forEach((q) => { const t = q.kind === 'open' ? `${q.c} ${q.seat === 'Early' ? 'early' : q.seat.toLowerCase()}` : q.kind === 'vs' ? `${q.c}, ${q.seat.toLowerCase()} v ${q.from === 'Early' ? 'early' : q.from.toLowerCase()}` : null; if (t) counts.set(t, (counts.get(t) || 0) + 1); });
+  const misses = [...counts].map(([t, n]) => (n > 1 ? `${t} ×${n}` : t));
+  return `<div class="tr-done">
+      <p class="tr-score">${d.right} <small>of ${N}</small></p>
+      <p class="help">${d.right === N ? 'Every one right.' : `${pct(d.right / N)} right.`}${d.best >= 3 ? ` Longest run: ${d.best} in a row.` : ''}${best && best.n === N ? ` Your best round: ${best.right} of ${best.n}.` : ''}</p>
+      ${misses.length ? `<p class="set-sub">Missed</p><div class="chips wrap">${misses.map((m) => `<span class="chip static">${esc(m)}</span>`).join('')}</div><p class="help">Hands you miss come up more often until you get them right.</p>` : ''}
+      <div class="tr-actions"><button type="button" class="btn primary" data-act="drill-again">Practise again</button>
+        ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="drill-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+}
+function refreshDrill() {
+  const host = document.getElementById('drill');
+  if (!host || !UI.drill) return;
+  host.innerHTML = UI.drill.finished ? drillSummaryHTML() : drillBodyHTML();
+}
+function openDrill(kind, seat = 'all', from = 'all') {
+  drillStart(kind, seat, from);
+  const intro = kind === 'open' ? 'Raise or fold, against a common 6-max opening chart for 100 big blinds.'
+    : kind === 'vs' ? 'Fold, call or 3-bet when one player has raised before you, against a common 6-max chart for 100 big blinds.'
+      : 'Pot odds, outs, and whether a call pays. Sizes are in big blinds.';
+  openSheet({ title: DRILL_NAME[kind], tall: true, body: `<p class="help" style="margin:0 0 10px">${esc(intro)}</p><div id="drill" class="tr">${drillBodyHTML()}</div>` });
+}
+/** In Study: the practice tools, with your last round. */
+function practiseHTML() {
+  const card = (act, kind, title, what) => {
+    const r = kind ? lastRound(kind) : null;
+    return `<button class="pr-card" data-act="${act}"${kind ? ` data-kind="${kind}"` : ''}><b>${esc(title)}</b><span>${esc(what)}</span>${r ? `<small>Last round: ${r.right} of ${r.n}</small>` : ''}</button>`;
+  };
+  return `<section class="sec pr"><div class="sec-h"><h2>Practise</h2></div>
+    <div class="pr-grid">${card('drill-open', 'open', 'Preflop trainer', 'Raise or fold from each seat, against the opening chart')}
+      ${card('drill-open', 'vs', 'Facing a raise', 'Fold, call or 3-bet when someone raises before you')}
+      ${card('odds-open', '', 'Odds calculator', 'Each hand’s chance to win, before or after the flop')}
+      ${card('drill-open', 'pot', 'Pot odds drills', 'What a call needs, how often outs hit, and when to call')}</div></section>`;
+}
+Object.assign(ACTIONS, {
+  'drill-open': (el) => openDrill(el.dataset.kind, el.dataset.seat || 'all', el.dataset.from || 'all'),
+  'drill-answer': (el) => { drillAnswer(el.dataset.v); refreshDrill(); },
+  'drill-next': () => { drillNext(); refreshDrill(); },
+  'drill-finish': () => { UI.drill.finished = true; refreshDrill(); render(); },
+  'drill-again': () => { const d = UI.drill; drillStart(d.kind, d.seat, d.from); refreshDrill(); },
+  'drill-seat': (el) => { const d = UI.drill; drillStart(d.kind, el.dataset.v, 'all'); refreshDrill(); },
+  'drill-from': (el) => { const d = UI.drill; drillStart(d.kind, d.seat, el.dataset.v); refreshDrill(); },
+  'drill-log': () => {
+    const d = UI.drill;
+    if (!d || d.logged) return;
+    const mins = drillMinutes(d);
+    DB.study.push(cleanStudy({ id: uid('y'), ms: Date.now(), minutes: mins, kind: 'Drills', note: `${DRILL_NAME[d.kind]}: ${d.right} of ${DRILL_N[d.kind]} right.` }));
+    DB.study.sort((a, b) => a.ms - b.ms);
+    d.logged = true; save(); refreshDrill(); render();
+    toast(`${plural(mins, 'minute')} added to your study log`);
+  },
+});
+
+/* ---------- odds calculator: each hand's chance to win, for two to four hands, with or without a board.
+   Exact once the flop is out and every hand is known; otherwise 40,000 random deals with a fixed seed. */
+const ODDS_ITERS = 40000;
+/** hands: [[card, card] | null for any two cards]; board: card numbers. Each hand's share of the pot, and how often it wins outright or ties. */
+function equityMulti(hands, board, iters = ODDS_ITERS, seedStr = '') {
+  const k = hands.length;
+  const used = new Set(board);
+  hands.forEach((h) => h && h.forEach((c) => used.add(c)));
+  const deck = [];
+  for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
+  const need = 5 - board.length;
+  const H = hands.map((h) => { const a = new Int32Array(7); if (h) { a[0] = h[0]; a[1] = h[1]; } board.forEach((c, i) => { a[2 + i] = c; }); return a; });
+  const share = new Float64Array(k), win = new Float64Array(k), tie = new Float64Array(k), sc = new Int32Array(k);
+  let n = 0;
+  const score = () => {
+    let best = -1, cnt = 0;
+    for (let i = 0; i < k; i++) { sc[i] = evalHand(H[i], 7); if (sc[i] > best) { best = sc[i]; cnt = 1; } else if (sc[i] === best) cnt++; }
+    for (let i = 0; i < k; i++) if (sc[i] === best) { share[i] += 1 / cnt; if (cnt === 1) win[i]++; else tie[i]++; }
+    n++;
+  };
+  const known = hands.every(Boolean), k0 = 2 + board.length;
+  const exact = known && need <= 2;
+  if (exact) {
+    if (need === 0) score();
+    else if (need === 1) { for (const c of deck) { H.forEach((a) => { a[k0] = c; }); score(); } }
+    else for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) { H.forEach((a) => { a[k0] = deck[i]; a[k0 + 1] = deck[j]; }); score(); }
+  } else {
+    const rnd = mulberry32(strHash(seedStr || JSON.stringify([hands, board])) || 1);
+    const d = deck.slice(), open = hands.map((h, i) => (h ? -1 : i)).filter((i) => i >= 0);
+    const deal = open.length * 2 + need;
+    for (let it = 0; it < iters; it++) {
+      for (let m = 0; m < deal; m++) { const j = m + Math.floor(rnd() * (d.length - m)); const t = d[m]; d[m] = d[j]; d[j] = t; }
+      let p = 0;
+      open.forEach((i) => { H[i][0] = d[p++]; H[i][1] = d[p++]; });
+      for (let m = 0; m < need; m++) { const c = d[p++]; for (let i = 0; i < k; i++) H[i][k0 + m] = c; }
+      score();
+    }
+  }
+  return { exact, n, hands: hands.map((_, i) => ({ eq: n ? share[i] / n : 0, win: n ? win[i] / n : 0, tie: n ? tie[i] / n : 0 })) };
+}
+
+function oddsState() {
+  if (!UI.odds) UI.odds = { hands: [['', ''], ['', '']], any: [false, false], board: ['', '', '', '', ''] };
+  return UI.odds;
+}
+function oddsSlot(name, i, c, label) {
+  return `<button type="button" class="slot" data-act="slot" data-slot="${name}-${i}" data-card="${esc(c)}" data-pick-label="${esc(label)}" aria-label="${esc(label)}${validCard(c) ? ': ' + cardName(c) : ', empty'}">${cardHTML(c, 'md')}</button>`;
+}
+function oddsFormHTML() {
+  const o = oddsState();
+  const rows = o.hands.map((h, i) => {
+    const who = i === 0 ? 'You' : `Player ${i + 1}`;
+    return `<div class="odds-p" data-p="${i}"><div class="odds-head"><span class="lbl">${who}</span>
+        ${i > 0 ? `<button type="button" class="chip${o.any[i] ? '' : ''}" data-act="odds-any" data-p="${i}" aria-pressed="${o.any[i]}">Any hand</button>` : ''}
+        ${i > 1 ? `<button type="button" class="link-btn" data-act="odds-remove" data-p="${i}">Remove</button>` : ''}</div>
+      <div class="odds-row"><div class="slots" data-slots="p${i}"${o.any[i] ? ' hidden' : ''}>${oddsSlot('p' + i, 0, h[0], `${who}, card 1`)}${oddsSlot('p' + i, 1, h[1], `${who}, card 2`)}</div>
+        ${o.any[i] ? '<span class="odds-any">Any two cards</span>' : ''}
+        <span class="odds-eq" data-eq="${i}" aria-live="polite"></span></div></div>`;
+  }).join('');
+  return `${rows}
+    ${o.hands.length < 4 ? `<button type="button" class="chip" data-act="odds-add" style="margin:2px 0 14px">${ICON.plus}Add a player</button>` : ''}
+    <div class="field"><span class="lbl">Board</span><div class="slots" data-slots="b">${o.board.map((c, i) => (i === 3 || i === 4 ? '<span class="gap"></span>' : '') + oddsSlot('b', i, c, `Board card ${i + 1}`)).join('')}</div></div>
+    <p class="help odds-note" data-odds-note aria-live="polite"></p>
+    <div class="picker" aria-label="Card picker">
+      <p class="help" data-pick-help>Tap a card slot above, then a rank and a suit.</p>
+      <div class="ranks" role="group" aria-label="Rank">${RANKS.split('').map((r) => `<button type="button" data-act="pick-rank" data-v="${r}" aria-pressed="false">${rankLabel(r)}</button>`).join('')}</div>
+      <div class="suits" role="group" aria-label="Suit">${'shdc'.split('').map((x) => `<button type="button" class="s-${x}" data-act="pick-suit" data-v="${x}" aria-pressed="false" aria-label="${SUIT_NAME[x]}">${suitSVG(x)}</button>`).join('')}</div>
+      <div class="row2"><button type="button" class="chip" data-act="clear-card">Clear the selected card</button><button type="button" class="chip" data-act="odds-clear">Start again</button></div>
+    </div>`;
+}
+/** Read the slots back into the state. */
+function oddsRead(form) {
+  const o = oddsState();
+  const get = (name, n) => Array.from({ length: n }, (_, i) => { const el = form.querySelector(`.slot[data-slot="${name}-${i}"]`); return el ? el.dataset.card || '' : ''; });
+  o.hands = o.hands.map((h, i) => get('p' + i, 2));
+  o.board = get('b', 5);
+  return o;
+}
+function oddsCompute(form) {
+  const o = oddsRead(form);
+  const note = form.querySelector('[data-odds-note]');
+  form.querySelectorAll('[data-eq]').forEach((x) => { x.innerHTML = ''; });
+  const ready = o.hands.map((h, i) => o.any[i] || h.every(validCard));
+  const board = o.board.filter(validCard);
+  if (!o.hands[0].every(validCard) || ready.filter(Boolean).length < 2 || !ready.every(Boolean)) {
+    note.textContent = !o.hands[0].every(validCard) ? 'Pick your two cards, then another player’s, or set them to any hand.' : 'Pick two cards for each player, or set them to any hand.';
+    return null;
+  }
+  if (board.length === 1 || board.length === 2) { note.textContent = 'The flop is three cards: add one more, or clear the board.'; return null; }
+  const hands = o.hands.map((h, i) => (o.any[i] ? null : h.map(cardInt)));
+  const r = equityMulti(hands, board.map(cardInt));
+  r.hands.forEach((x, i) => {
+    const el = form.querySelector(`[data-eq="${i}"]`);
+    if (el) el.innerHTML = `<strong>${(x.eq * 100).toFixed(1)}%</strong><small>Wins ${(x.win * 100).toFixed(1)}%${x.tie >= 0.0005 ? `, ties ${(x.tie * 100).toFixed(1)}%` : ''}</small>`;
+  });
+  note.textContent = r.exact ? (board.length === 5 ? 'The board is complete, so this is the result.' : `Exact, from every possible ${board.length === 3 ? 'turn and river' : 'river'}.`)
+    : `From ${ODDS_ITERS.toLocaleString(LOCALE)} random deals, so within about half a percent.${hands.some((h) => !h) ? ' Any hand means two cards at random.' : ''}`;
+  return r;
+}
+const firstEmptySlot = (form) => $$('.slot', form).find((x) => !x.dataset.card && !x.closest('[hidden]')) || null;
+function oddsRedraw(form, read = true) {
+  if (read) oddsRead(form);
+  form.innerHTML = oddsFormHTML();
+  setActiveSlot(form, firstEmptySlot(form));
+  oddsCompute(form);
+}
+function openOdds() {
+  const sh = openSheet({ title: 'Odds calculator', tall: true, body: `<form class="form odds" data-form="odds" novalidate>${oddsFormHTML()}</form>` });
+  const form = sh.querySelector('form');
+  form.addEventListener('cardschange', () => oddsCompute(form));
+  setActiveSlot(form, firstEmptySlot(form));
+  oddsCompute(form);
+}
+Object.assign(ACTIONS, {
+  'odds-open': () => openOdds(),
+  'odds-any': (el) => { const f = el.closest('form'); oddsRead(f); const i = Number(el.dataset.p), o = oddsState(); o.any[i] = !o.any[i]; if (o.any[i]) o.hands[i] = ['', '']; oddsRedraw(f); },
+  'odds-add': (el) => { const f = el.closest('form'); oddsRead(f); const o = oddsState(); if (o.hands.length < 4) { o.hands.push(['', '']); o.any.push(false); } oddsRedraw(f); },
+  'odds-remove': (el) => { const f = el.closest('form'); oddsRead(f); const i = Number(el.dataset.p), o = oddsState(); o.hands.splice(i, 1); o.any.splice(i, 1); oddsRedraw(f); },
+  'odds-clear': (el) => { const f = el.closest('form'); UI.odds = null; oddsRedraw(f, false); },
 });
 
 /* ---------- start (last, so every module above has loaded) */
