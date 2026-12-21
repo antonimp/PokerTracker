@@ -1118,6 +1118,43 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .st-sub { margin: 0; color: var(--ink-2); font-size: 13.5px; }
 .legend i.band { height: 10px; background: var(--band); border-radius: 2px; }
 
+/* your opens next to the chart */
+.og-c { aspect-ratio: 1; min-width: 0; display: grid; place-items: center; border-radius: 3px; font-size: 9.5px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; padding: 0; overflow: hidden; color: var(--ink); }
+@media (max-width: 360px) { .og-c { font-size: 8.5px; } }
+.og-c.og-both { background: var(--up); color: #000000; }
+.og-c.og-tight { box-shadow: inset 0 0 0 2px var(--up); }
+.og-c.og-loose { background: var(--s2); color: #000000; }
+.og-c.og-inchart { background: color-mix(in srgb, var(--up) 22%, transparent); }
+.og-c.og-none { color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+.og-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.og-key span { display: inline-flex; align-items: center; gap: 6px; }
+.og-key i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.og-key i.og-both { background: var(--up); }
+.og-key i.og-tight { box-shadow: inset 0 0 0 2px var(--up); }
+.og-key i.og-loose { background: var(--s2); }
+.og-key i.og-inchart { background: color-mix(in srgb, var(--up) 22%, transparent); }
+
+/* the review list */
+.rv-box { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); }
+.rv-box .btn.quiet { margin-top: 6px; }
+.rv-item { border-bottom: 1px solid var(--line); }
+.rv-item .hh-row { border-bottom: 0; }
+.rv-item .rv-note { margin: -8px 0 12px 63px; color: var(--ink-2); font-size: 13.5px; }
+
+/* the leak tracker */
+.lk-list { display: grid; gap: 12px; margin-top: 8px; }
+.lk { padding: 12px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); }
+.lk.fixed { opacity: 0.75; }
+.lk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lk-title { font-weight: 600; font-size: 16px; }
+.lk-stat, .lk-note { margin: 6px 0 0; font-size: 14px; }
+.lk-note { color: var(--ink-2); }
+.lk .btn.quiet { margin-top: 4px; min-height: 40px; }
+.st-sub .st-track-btn { display: inline; padding: 0; font-size: 13.5px; }
+.st-tracked { font-size: 12.5px; color: var(--ink-3); }
+.og-note { margin: 6px 0 4px; }
+.sec-h .link-btn { white-space: nowrap; flex: none; }
+
 </style>
 </head>
 <body>
@@ -1133,7 +1170,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.9.0';
+const VERSION = '2.0.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1277,6 +1314,8 @@ function defaultDB() {
     txns: [],
     hands: [],
     study: [],
+    review: [],
+    leaks: [],
     live: null,
     settings: {
       currency: 'GBP',
@@ -1383,6 +1422,20 @@ function cleanFx(x) {
 function seedRate(cur, baseCur) {
   return FX_SEED[cur] && FX_SEED[baseCur] ? Math.round((FX_SEED[cur] / FX_SEED[baseCur]) * 1e6) / 1e6 : null;
 }
+/** A hand on the review list. */
+function cleanReviewItem(x) {
+  if (!x || typeof x !== 'object' || !x.id || !isFinite(Number(x.added))) return null;
+  const mins = Math.round(Number(x.mins));
+  return { id: String(x.id).slice(0, 80), note: String(x.note || '').slice(0, 300), added: Number(x.added), done: isFinite(Number(x.done)) && x.done ? Number(x.done) : null, mins: mins > 0 ? Math.min(mins, 1440) : null };
+}
+/** A leak you're working on. */
+function cleanLeak(x) {
+  if (!x || typeof x !== 'object') return null;
+  const title = String(x.title || '').trim().slice(0, 80);
+  if (!title || !isFinite(Number(x.added))) return null;
+  const stats = ['none', 'wr', ...STAT_DEFS.map((d) => d.k)];
+  return { id: String(x.id || uid('k')).slice(0, 40), title, stat: stats.includes(x.stat) ? x.stat : 'none', note: String(x.note || '').slice(0, 500), added: Number(x.added), fixed: isFinite(Number(x.fixed)) && x.fixed ? Number(x.fixed) : null };
+}
 function cleanStudy(x) {
   if (!x || typeof x !== 'object' || !isFinite(Number(x.ms))) return null;
   const minutes = Math.round(Number(x.minutes));
@@ -1471,6 +1524,8 @@ function normalize(d) {
     txns: Array.isArray(d.txns) ? d.txns.map((t) => cleanTxn(t, settings.currency)).filter(Boolean) : [],
     hands: Array.isArray(d.hands) ? d.hands.map(cleanHand).filter(Boolean) : [],
     study: Array.isArray(d.study) ? d.study.map(cleanStudy).filter(Boolean).sort((a, b) => a.ms - b.ms) : [],
+    review: Array.isArray(d.review) ? d.review.map(cleanReviewItem).filter(Boolean) : [],
+    leaks: Array.isArray(d.leaks) ? d.leaks.map(cleanLeak).filter(Boolean) : [],
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
@@ -2702,6 +2757,9 @@ function closeSheet() {
   e.bd.classList.remove('show');
   setTimeout(() => { e.bd.remove(); e.sh.remove(); }, 320);
   if (!SHEETS.length) document.body.classList.remove('locked');
+  // a review note typed in the replayer: keep the last few letters and show it in the list underneath
+  const ta = e.sh.querySelector('[data-review-note]');
+  if (ta) { const r = reviewOf(ta.dataset.reviewNote); if (r) { r.note = ta.value.slice(0, 300); save(); } render(); }
   if (e.onClose) e.onClose();
   if (e.focus && e.focus.focus && document.contains(e.focus)) { try { e.focus.focus({ preventScroll: true }); } catch (err) { /* ignore */ } }
 }
@@ -3537,6 +3595,9 @@ async function restoreFile(file) {
     const haveY = new Set(DB.study.map((x) => x.id));
     DB.study.push(...incoming.study.filter((x) => !haveY.has(x.id)));
     DB.study.sort((a, b) => a.ms - b.ms);
+    const haveR = new Set(DB.review.map((x) => x.id)), haveK = new Set(DB.leaks.map((x) => x.id));
+    DB.review.push(...incoming.review.filter((x) => !haveR.has(x.id)));
+    DB.leaks.push(...incoming.leaks.filter((x) => !haveK.has(x.id)));
     DB.settings.msSeen = null;
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
@@ -3937,7 +3998,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -7004,23 +7065,26 @@ function handsViewHTML() {
   const allins = list.filter((h) => h.ai);
   const big = list.slice().sort((a, b) => Math.abs(b.net * rt(b)) - Math.abs(a.net * rt(a))).slice(0, 5);
   return `
+  ${reviewListHTML()}
   ${winrateHTML(list)}
   <section class="sec"><div class="sec-h"><h2>By seat</h2></div>
     <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories, ${esc(scopePhrase())}: ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
     ${hbarsHTML(seats.map((e) => ({ name: e.k, value: (e.bb / e.n) * 100, sub: `${plural(e.n, 'hand')}, VPIP ${pct(e.ch ? e.vp / e.ch : null)}, PFR ${pct(e.ch ? e.pf / e.ch : null)}` })), (v) => bbFmt(v) + ' bb/100')}
     <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
   ${handStatsHTML(list)}
+  ${leakTrackerHTML(list)}
   <section class="sec"><div class="sec-h"><h2>Starting hands</h2></div>
     <p class="sec-note">What each Hold’em starting hand has won or lost you, in big blinds. Pairs run down the middle, suited hands above them. Tap a square to see its hands.</p>
     <div class="chips" role="group" aria-label="Seat">${['all', ...POS_GROUPS].map((k) => `<button class="chip" data-act="grid-seat" data-v="${k}" aria-pressed="${seat === k}">${k === 'all' ? 'Every seat' : esc(k)}</button>`).join('')}</div>
     ${cls.size ? gridHTML(cls) + `<div class="hg-key" aria-hidden="true"><span>Lost most</span><i></i><span>Won most</span></div>` : '<p class="help">No Hold’em hands from this seat yet.</p>'}
     ${top.length || bottom.length ? `<p class="help" style="margin-top:12px">${top.length ? `Most won: ${top.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}${top.length && bottom.length ? ' ' : ''}${bottom.length ? `Most lost: ${bottom.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}</p>` : ''}</section>
+  ${opensHTML(list)}
   ${showdownHTML(list)}
   ${allinHTML(list, allins, rt)}
   ${afterLossHTML(list)}
   ${rakeHTML(list, rt, map)}
   <section class="sec"><div class="sec-h"><h2>Biggest hands</h2></div>
-    <p class="sec-note">Your largest wins and losses. Tap one to replay it.</p>
+    <p class="sec-note">Your largest wins and losses. Tap one to replay it, or to add it to your review list.</p>
     <div class="hh-list">${big.map((h) => handRowHTML(h, rt, big.map((x) => x.id))).join('')}</div></section>`;
 }
 
@@ -7080,7 +7144,7 @@ function handRowHTML(h, rt, ids) {
   const posName = heroPos(h);
   return `<button class="hh-row" data-act="replay" data-id="${esc(h.id)}"${ids ? ` data-list="${esc(ids.join(','))}"` : ''}>
     <span class="hh-cards">${cards.map((c) => cardHTML(c, 'sm')).join('')}</span>
-    <span class="hh-main"><span class="hh-t">${esc(posName)}${h.ai ? '<span class="badge">All in</span>' : ''}</span><span class="hh-s">${esc(DF.dm.format(h.ms))}, ${esc(hhmm(h.ms))}, ${esc(h.site)} ${esc(blind(h.sb, h.cur))}/${esc(blind(h.bb, h.cur))}</span></span>
+    <span class="hh-main"><span class="hh-t">${esc(posName)}${h.ai ? '<span class="badge">All in</span>' : ''}${reviewBadge(h.id)}</span><span class="hh-s">${esc(DF.dm.format(h.ms))}, ${esc(hhmm(h.ms))}, ${esc(h.site)} ${esc(blind(h.sb, h.cur))}/${esc(blind(h.bb, h.cur))}</span></span>
     <span class="samt ${pol(v)}">${esc(money(v, { sign: true }))}${h.bb > 0 ? `<small>${bbFmt(h.net / h.bb)} bb</small>` : ''}</span></button>`;
 }
 function openHandList(title, hands, note = '') {
@@ -7281,6 +7345,7 @@ function replayBodyHTML() {
     </div>
     <div class="seg full" role="group" aria-label="Amounts" style="margin-top:14px"><button data-act="replay-bb" data-v="0" aria-pressed="${!UI.replayBB}">${esc(curWord(rec.cur).replace(/^./, (ch) => ch.toUpperCase()))}</button><button data-act="replay-bb" data-v="1" aria-pressed="${!!UI.replayBB}">Big blinds</button></div>
     ${R.list && R.list.length > 1 ? `<div class="row2" style="margin-top:12px"><button class="btn secondary" data-act="replay-hand" data-v="-1"${li > 0 ? '' : ' disabled'}>Previous hand</button><button class="btn secondary" data-act="replay-hand" data-v="1"${li >= 0 && li < R.list.length - 1 ? '' : ' disabled'}>Next hand</button></div>` : ''}
+    ${reviewBlockHTML(rec)}
     <ol class="rp-log">${log}</ol>`;
 }
 function openReplay(id, list) {
@@ -7591,7 +7656,7 @@ function statRowHTML(d, pair) {
   return `<div class="st-row${few ? ' few' : ''}">
     <div class="st-top"><span class="st-name">${esc(d.name)}</span><span class="st-val">${esc(statText(d, v))}</span></div>
     <div class="st-track" aria-hidden="true"><span class="st-band" style="left:${pos(d.lo).toFixed(1)}%;width:${(pos(d.hi) - pos(d.lo)).toFixed(1)}%"></span>${v != null && isFinite(v) ? `<span class="st-dot" style="left:${clamp(pos(v), 2, 98).toFixed(1)}%"></span>` : ''}</div>
-    <p class="st-sub">${esc(d.what)}. ${esc(sub)}.</p></div>`;
+    <p class="st-sub">${esc(d.what)}. ${esc(sub)}.${few ? '' : ' ' + trackBtnHTML(d, v)}</p></div>`;
 }
 function handStatsHTML(list) {
   const t = handStats(list);
@@ -7784,6 +7849,290 @@ function rakeHTML(list, rt, map) {
       ['Win rate before rake', `${bbFmt(r.before)} bb/100`, `After rake it’s ${bbFmt(r.wr)} bb/100`, pol(r.before)],
     ])}</section>`;
 }
+
+/* ---------- your opens next to a chart: the hands you raised when everyone before you had folded, from each seat,
+   next to a common 6-max opening chart for 100 big blinds (raise or fold). A guide to compare against, not the only way to play. */
+const OPEN_SEATS = ['Early', 'Hijack', 'Cutoff', 'Button', 'Small blind'];
+const OPEN_CHART = {
+  Early: '22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, ATo+, KJo+',
+  Hijack: '22+, A2s+, K8s+, Q9s+, J9s+, T8s+, 97s+, 87s, 76s, 65s, A9o+, KTo+, QJo',
+  Cutoff: '22+, A2s+, K6s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 75s+, 64s+, 54s, A7o+, A5o, KTo+, QTo+, JTo',
+  Button: '22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 74s+, 64s+, 53s+, 43s, A2o+, K8o+, Q9o+, J9o+, T9o, 98o',
+  'Small blind': '22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 75s+, 64s+, 54s, A2o+, K8o+, Q9o+, J9o+, T9o',
+};
+/** '22+, A2s+, T9s, KJo+' into the set of hands it covers. */
+function expandRange(str) {
+  const out = new Set(), R = EQ_RANKS;
+  String(str).split(',').map((x) => x.trim()).filter(Boolean).forEach((tok) => {
+    const m = tok.match(/^([2-9TJQKA])([2-9TJQKA])([so]?)(\+?)$/);
+    if (!m) return;
+    const hi = R.indexOf(m[1]), lo = R.indexOf(m[2]), plus = m[4] === '+';
+    if (hi === lo) { for (let r = lo; r <= (plus ? 12 : lo); r++) out.add(R[r] + R[r]); return; }
+    for (let r = lo; r <= (plus ? hi - 1 : lo); r++) out.add(R[hi] + R[r] + m[3]);
+  });
+  return out;
+}
+const CHART_SETS = {};
+function chartSet(seat) { return CHART_SETS[seat] || (CHART_SETS[seat] = expandRange(OPEN_CHART[seat])); }
+const combosOf = (c) => (c.length === 2 ? 6 : c[2] === 's' ? 4 : 12);
+function chartPct(seat) { return [...chartSet(seat)].reduce((a, c) => a + combosOf(c), 0) / 1326; }
+
+/** For one seat: each starting hand's chances to open, opens and limps. */
+function opensBy(list, seat) {
+  const m = new Map();
+  list.forEach((h) => {
+    if (POS_GROUP[heroPos(h)] !== seat) return;
+    const f = heroFacts(h);
+    if (!f.rfiChance) return;
+    const c = handClass(h);
+    if (!c) return;
+    const e = m.get(c) || { c, k: 0, o: 0, l: 0, ids: [] };
+    e.k++; if (f.rfi) e.o++; else if (f.limp) e.l++;
+    e.ids.push(h.id);
+    m.set(c, e);
+  });
+  return m;
+}
+function opensSummary(m, seat) {
+  const chart = chartSet(seat);
+  let k = 0, o = 0, agree = 0;
+  m.forEach((e) => {
+    k += e.k; o += e.o;
+    agree += chart.has(e.c) ? e.o : e.k - e.o - e.l; // opened a chart hand, or folded a hand the chart folds
+  });
+  const loose = [...m.values()].filter((e) => !chart.has(e.c) && e.o > 0).sort((a, b) => b.o - a.o || a.c.localeCompare(b.c));
+  const tight = [...m.values()].filter((e) => chart.has(e.c) && e.k - e.o - e.l > 0).sort((a, b) => (b.k - b.o - b.l) - (a.k - a.o - a.l) || a.c.localeCompare(b.c));
+  const limps = [...m.values()].filter((e) => e.l > 0).sort((a, b) => b.l - a.l || a.c.localeCompare(b.c));
+  return { k, o, agree, loose, tight, limps };
+}
+/** Each square: both open (gold), the chart opens but you fold (gold outline), you open but the chart folds (orange),
+ *  the chart opens and you haven't had the hand yet (faint gold), or neither. */
+function opensGridHTML(m, seat) {
+  const chart = chartSet(seat);
+  let cells = '';
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const a = EQ_RANKS[12 - i], b = EQ_RANKS[12 - j];
+      const c = i === j ? a + b : i < j ? a + b + 's' : b + a + 'o';
+      const e = m.get(c), inChart = chart.has(c);
+      const you = e ? e.o / e.k >= 0.5 : null;
+      const st = !e ? (inChart ? 'inchart' : 'none') : inChart ? (you ? 'both' : 'tight') : you ? 'loose' : 'none';
+      const words = { inchart: 'the chart opens it, no hands yet', none: e ? 'you both fold it' : 'the chart folds it', both: 'you both open it', tight: 'the chart opens it, you mostly fold', loose: 'you mostly open it, the chart folds' }[st];
+      cells += e
+        ? `<button class="og-c og-${st}" data-act="open-cell" data-c="${c}" aria-label="${c}: ${words}, ${plural(e.o, 'open')} from ${plural(e.k, 'chance')}">${c}</button>`
+        : `<span class="og-c og-${st}" role="img" aria-label="${c}: ${words}">${c}</span>`;
+    }
+  }
+  return `<div class="hg og" role="group" aria-label="Your opens next to the chart, 13 by 13">${cells}</div>
+    <div class="og-key"><span><i class="og-both"></i>You both open</span><span><i class="og-tight"></i>Chart opens, you fold</span><span><i class="og-loose"></i>You open, chart folds</span><span><i class="og-inchart"></i>Chart opens, not dealt yet</span></div>
+    <p class="help og-note">Each square shows what you did most of the time. The lists below count every time.</p>`;
+}
+function opensHTML(list) {
+  const seat = OPEN_SEATS.includes(UI.openSeat) ? UI.openSeat : 'Button';
+  const m = opensBy(list, seat);
+  const s = opensSummary(m, seat);
+  const where = seat === 'Early' ? 'early position' : seat === 'Small blind' ? 'the small blind' : 'the ' + seat.toLowerCase();
+  const chips = (arr, n) => arr.slice(0, 12).map((e) => `<button class="chip" data-act="open-cell" data-c="${e.c}">${e.c}: ${n(e)} of ${e.k}</button>`).join('');
+  const lists = [
+    s.loose.length ? `<p class="set-sub">Opened, but the chart folds</p><div class="chips wrap">${chips(s.loose, (e) => e.o)}</div>` : '',
+    s.tight.length ? `<p class="set-sub">Folded, but the chart opens</p><div class="chips wrap">${chips(s.tight, (e) => e.k - e.o - e.l)}</div>` : '',
+    s.limps.length ? `<p class="set-sub">Limped</p><p class="help" style="margin:0 0 8px">The chart only raises or folds when everyone before you has folded.</p><div class="chips wrap">${chips(s.limps, (e) => e.l)}</div>` : '',
+  ].join('');
+  return `<section class="sec"><div class="sec-h"><h2>Your opens</h2></div>
+    <p class="sec-note">The hands you raised when everyone before you had folded, next to a common 6-max opening chart for 100 big blinds. It’s a guide to compare against, not the only way to play.</p>
+    <div class="chips" role="group" aria-label="Seat">${OPEN_SEATS.map((k) => `<button class="chip" data-act="open-seat" data-v="${k}" aria-pressed="${seat === k}">${esc(k)}</button>`).join('')}</div>
+    ${s.k ? `<p class="help" style="margin:4px 0 12px">From ${esc(where)} you opened ${esc(pct(s.o / s.k))} of the ${esc(plural(s.k, 'hand'))} you could; the chart opens ${esc(pct(chartPct(seat)))}. You played ${esc(pct(s.agree / s.k))} of them the way the chart does.</p>`
+      : `<p class="help" style="margin:4px 0 12px">Everyone hasn’t folded to you in ${esc(where)} yet. The squares show what the chart opens there.</p>`}
+    ${opensGridHTML(m, seat)}
+    ${lists}</section>`;
+}
+function openOpensCell(c) {
+  const sc = handScope();
+  if (!sc) return;
+  const seat = OPEN_SEATS.includes(UI.openSeat) ? UI.openSeat : 'Button';
+  const e = opensBy(sc.list, seat).get(c);
+  if (!e) return;
+  const ids = new Set(e.ids);
+  const hands = sc.list.filter((h) => ids.has(h.id)).reverse();
+  const folds = e.k - e.o - e.l;
+  const where = seat === 'Early' ? 'early position' : seat === 'Small blind' ? 'the small blind' : 'the ' + seat.toLowerCase();
+  openHandList(`${c} from ${where}`, hands, `Everyone folded to you ${esc(plural(e.k, 'time'))} with ${esc(c)} here. You raised ${e.o}, ${e.l ? `limped ${e.l}, ` : ''}folded ${folds}. The chart ${chartSet(seat).has(c) ? 'opens' : 'folds'} it.`);
+}
+Object.assign(ACTIONS, {
+  'open-seat': (el) => { UI.openSeat = el.dataset.v; render(); },
+  'open-cell': (el) => openOpensCell(el.dataset.c),
+});
+
+/* ---------- the review list: hands you flag in the replayer to look at later, with a note. Ticking one off can log
+   the time as Hand review study. Kept in your data, so backups include it. */
+const reviewOf = (id) => DB.review.find((r) => r.id === id) || null;
+const pendingReview = () => { const have = storedIds(); return DB.review.filter((r) => !r.done && have.has(r.id)); };
+
+/** Under the replayer: add the hand to the list, write a note, tick it off. */
+function reviewBlockHTML(rec) {
+  const r = reviewOf(rec.id);
+  if (!r) return `<button class="btn secondary" style="margin-top:12px" data-act="review-flag" data-id="${esc(rec.id)}">Add to review list</button>`;
+  if (r.done) {
+    return `<div class="rv-box"><p class="help" style="margin:0">Reviewed ${esc(DF.dm.format(r.done))}${r.mins ? `, ${esc(plural(r.mins, 'minute'))}` : ''}.${r.note ? ` ${esc(r.note)}` : ''}</p>
+      <button class="btn quiet" data-act="review-again" data-id="${esc(rec.id)}">Review it again</button></div>`;
+  }
+  return `<div class="rv-box"><label class="lbl" for="rv-note">On your review list</label>
+    <textarea class="in" id="rv-note" rows="2" maxlength="300" data-review-note="${esc(rec.id)}" placeholder="What to look at in this hand">${esc(r.note)}</textarea>
+    <div class="row2" style="margin-top:10px"><button class="btn secondary" data-act="review-done" data-id="${esc(rec.id)}">Mark reviewed</button><button class="btn quiet" data-act="review-flag" data-id="${esc(rec.id)}">Take off the list</button></div></div>`;
+}
+/** A small badge on hand rows that are waiting on the list. */
+const reviewBadge = (id) => { const r = reviewOf(id); return r && !r.done ? '<span class="badge">To review</span>' : ''; };
+
+/** In Hand stats: the hands waiting, newest flag first. */
+function reviewListHTML() {
+  const sc = handScope();
+  const rt = handRater(sc ? sc.map : linkedHands());
+  const waiting = pendingReview().slice().sort((a, b) => b.added - a.added);
+  const byId = new Map((HANDS || []).map((h) => [h.id, h]));
+  const doneN = DB.review.filter((r) => r.done && byId.has(r.id)).length;
+  if (!waiting.length && !doneN) return '';
+  const ids = waiting.map((r) => r.id);
+  const rows = waiting.map((r) => {
+    const h = byId.get(r.id);
+    return `<div class="rv-item">${handRowHTML(h, rt, ids)}${r.note ? `<p class="rv-note">${esc(r.note)}</p>` : ''}</div>`;
+  }).join('');
+  return `<section class="sec"><div class="sec-h"><h2>Hands to review</h2>${doneN ? `<button class="link-btn" data-act="review-done-list">${esc(plural(doneN, 'reviewed hand'))}</button>` : ''}</div>
+    ${waiting.length ? `<p class="sec-note">Hands you flagged in the replayer. Open one, look at what happened, then mark it reviewed.</p><div class="hh-list">${rows}</div>`
+      : `<p class="sec-note">Nothing waiting. Flag a hand in the replayer to add it here.</p>`}</section>`;
+}
+function openReviewedList() {
+  const done = DB.review.filter((r) => r.done).sort((a, b) => b.done - a.done);
+  const byId = new Map((HANDS || []).map((h) => [h.id, h]));
+  const hands = done.map((r) => byId.get(r.id)).filter(Boolean);
+  openHandList('Reviewed hands', hands, `${esc(plural(hands.length, 'hand'))} you’ve reviewed, newest first. Open one to read your note.`);
+}
+/** Ticked off: how long it took, which goes in the study log as Hand review. */
+function openReviewDone(id) {
+  openSheet({
+    title: 'Hand reviewed',
+    body: `<p class="help" style="margin:0 0 12px">How long did you spend on it? The time goes in your study log as hand review.</p>
+      <div class="chips wrap" role="group" aria-label="Time spent">${[5, 10, 15, 20, 30, 45].map((m) => `<button class="chip" data-act="review-save" data-id="${esc(id)}" data-v="${m}">${m} min</button>`).join('')}</div>
+      <button class="btn quiet" style="margin-top:6px" data-act="review-save" data-id="${esc(id)}" data-v="0">Don’t log any time</button>`,
+  });
+}
+const saveNote = debounce((id, text) => { const r = reviewOf(id); if (r) { r.note = text.slice(0, 300); save(); } }, 400);
+document.addEventListener('input', (e) => {
+  const ta = e.target.closest && e.target.closest('[data-review-note]');
+  if (ta) saveNote(ta.dataset.reviewNote, ta.value);
+});
+Object.assign(ACTIONS, {
+  'review-flag': (el) => {
+    const id = el.dataset.id, r = reviewOf(id);
+    if (r && !r.done) { DB.review = DB.review.filter((x) => x.id !== id); toast('Taken off your review list'); }
+    else { DB.review.push({ id, note: '', added: Date.now(), done: null, mins: null }); toast('Added to your review list'); }
+    save(); refreshReplay(); render();
+  },
+  'review-again': (el) => { const r = reviewOf(el.dataset.id); if (r) { r.done = null; r.mins = null; r.added = Date.now(); save(); refreshReplay(); render(); } },
+  'review-done': (el) => {
+    const ta = document.querySelector(`[data-review-note="${CSS.escape(el.dataset.id)}"]`);
+    const r = reviewOf(el.dataset.id);
+    if (ta && r) { r.note = ta.value.slice(0, 300); save(); }
+    openReviewDone(el.dataset.id);
+  },
+  'review-save': (el) => {
+    const r = reviewOf(el.dataset.id);
+    if (!r) return;
+    const mins = Number(el.dataset.v) || 0;
+    r.done = Date.now(); r.mins = mins || null;
+    if (mins) {
+      const h = (HANDS || []).find((x) => x.id === r.id);
+      const what = h ? `${pairsOf(h.cards[h.me]).map((c) => (c[0] === 'T' ? '10' : c[0]) + c[1]).join(' ')} ${POS_WORD[heroPos(h)] ? 'in ' + POS_WORD[heroPos(h)] : ''}, ${DF.dm.format(h.ms)}` : 'a hand';
+      DB.study.push(cleanStudy({ id: uid('y'), ms: Date.now(), minutes: mins, kind: 'Hand review', note: `Reviewed ${what}.${r.note ? ' ' + r.note : ''}`.slice(0, 300) }));
+      DB.study.sort((a, b) => a.ms - b.ms);
+    }
+    save(); closeSheet(); refreshReplay(); render();
+    toast(mins ? `Marked reviewed, and ${plural(mins, 'minute')} added to your study log` : 'Marked reviewed');
+  },
+  'review-done-list': () => openReviewedList(),
+});
+
+/* ---------- the leak tracker: leaks you're working on, each with a note and, if you like, the hand stat that shows it.
+   The stat is shown before you added the leak and since, so you can see it move. */
+const LEAK_TITLES = {
+  vpip: ['Play more hands', 'Play fewer hands'], pfr: ['Raise more before the flop', 'Raise less before the flop'],
+  tb: ['3-bet more', '3-bet less'], f3: ['Fold more to 3-bets', 'Fold less to 3-bets'], cb: ['C-bet more', 'C-bet less'],
+  fc: ['Fold more to c-bets', 'Fold less to c-bets'], wtsd: ['Go to showdown more', 'Go to showdown less'],
+  wsd: ['Win more at showdown', 'Reach showdown with more hands'], af: ['Be more aggressive after the flop', 'Be less aggressive after the flop'],
+};
+const leakStatName = (k) => (k === 'wr' ? 'Win rate' : (STAT_DEFS.find((d) => d.k === k) || {}).name || '');
+/** A leak's stat before it was added, and since. */
+function leakProgress(leak, list) {
+  if (!leak.stat || leak.stat === 'none') return null;
+  const before = list.filter((h) => h.ms < leak.added), since = list.filter((h) => h.ms >= leak.added);
+  if (leak.stat === 'wr') {
+    const a = rateOf(before), b = rateOf(since);
+    return { before: a.n ? `${bbFmt(a.wr)} bb/100` : null, since: b.n ? `${bbFmt(b.wr)} bb/100` : null, n: `${plural(b.n, 'hand')}`, few: b.n < 500 };
+  }
+  const d = STAT_DEFS.find((x) => x.k === leak.stat);
+  if (!d) return null;
+  const a = handStats(before)[d.k], b = handStats(since)[d.k];
+  const va = statValue(d, a), vb = statValue(d, b);
+  return { before: va == null ? null : statText(d, va), since: vb == null ? null : statText(d, vb), n: d.ratio ? plural(b[0] + b[1], 'bet, raise or call', 'bets, raises and calls') : plural(b[1], 'chance'), few: statFew(d, b), range: statRange(d) };
+}
+function leakCardHTML(leak, list) {
+  const p = leakProgress(leak, list);
+  const when = DF.dm.format(leak.added);
+  const stat = p ? `<p class="lk-stat"><strong>${esc(leakStatName(leak.stat))}</strong>: ${p.before ? `${esc(p.before)} before ${esc(when)}` : `nothing to count before ${esc(when)}`}, ${p.since ? `${esc(p.since)} since, from ${esc(p.n)}${p.few ? ' (still early)' : ''}` : 'no hands since yet'}.${p.range ? ` Usual ${esc(p.range)}.` : ''}</p>` : '';
+  return `<div class="lk${leak.fixed ? ' fixed' : ''}"><div class="lk-top"><span class="lk-title">${esc(leak.title)}</span><button class="link-btn" data-act="leak-edit" data-id="${esc(leak.id)}">Edit</button></div>
+    ${stat}${leak.note ? `<p class="lk-note">${esc(leak.note)}</p>` : ''}
+    ${leak.fixed ? `<p class="help" style="margin:6px 0 0">Fixed ${esc(DF.dm.format(leak.fixed))}.</p>` : `<button class="btn quiet" data-act="leak-fixed" data-id="${esc(leak.id)}">Mark fixed</button>`}</div>`;
+}
+function leakTrackerHTML(list) {
+  const open = DB.leaks.filter((l) => !l.fixed), fixed = DB.leaks.filter((l) => l.fixed);
+  return `<section class="sec"><div class="sec-h"><h2>Leaks to fix</h2><button class="link-btn" data-act="leak-add">Add one</button></div>
+    ${open.length ? `<div class="lk-list">${open.map((l) => leakCardHTML(l, list)).join('')}</div>`
+      : `<p class="sec-note">Note a leak you want to fix, like 3-betting too little, and pick the stat that shows it. Stacked shows the stat before you added it and since, so you can see if it’s moving. Tap Track next to a stat above to start one.</p>`}
+    ${fixed.length ? `<details class="more"><summary>${esc(plural(fixed.length, 'fixed leak'))}${ICON.chev}</summary><div class="lk-list">${fixed.map((l) => leakCardHTML(l, list)).join('')}</div></details>` : ''}</section>`;
+}
+/** A "Track" button for a stat outside its usual range, unless a leak already follows that stat. */
+function trackBtnHTML(d, v) {
+  if (v == null || !isFinite(v) || (v >= d.lo && v <= d.hi)) return '';
+  if (DB.leaks.some((l) => !l.fixed && l.stat === d.k)) return '<span class="st-tracked">Tracked</span>';
+  return `<button class="link-btn st-track-btn" data-act="leak-add" data-stat="${d.k}" data-dir="${v < d.lo ? 'up' : 'down'}">Track</button>`;
+}
+function openLeakForm(leak, preset = {}) {
+  const l = leak || { title: preset.stat && LEAK_TITLES[preset.stat] ? LEAK_TITLES[preset.stat][preset.dir === 'down' ? 1 : 0] : '', stat: preset.stat || 'none', note: '' };
+  const opts = [['none', 'No stat'], ['wr', 'Win rate'], ...STAT_DEFS.map((d) => [d.k, d.name])];
+  openSheet({
+    title: leak ? 'Edit leak' : 'Add a leak',
+    body: `<form class="form" data-form="leak" data-id="${leak ? esc(leak.id) : ''}" novalidate>
+      <div class="field"><label class="lbl" for="lk-title">What you want to fix</label><input class="in" id="lk-title" data-f="title" maxlength="80" value="${esc(l.title)}" placeholder="For example, 3-bet more from the button"></div>
+      <div class="field"><label class="lbl" for="lk-stat">Stat that shows it</label><select class="in" id="lk-stat" data-f="stat">${opts.map(([v, t]) => `<option value="${v}"${l.stat === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+      <div class="field"><label class="lbl" for="lk-note">Notes</label><textarea class="in" id="lk-note" data-f="note" rows="3" maxlength="500" placeholder="What you’ll do about it, a video to watch, hands that show it">${esc(l.note)}</textarea></div>
+      <button type="button" class="btn primary" data-act="leak-save">Save leak</button>
+      ${leak ? `${leak.fixed ? `<button type="button" class="btn secondary" data-act="leak-reopen" data-id="${esc(leak.id)}">Still working on it</button>` : ''}<button type="button" class="btn danger" data-act="leak-delete" data-id="${esc(leak.id)}">Delete leak</button>` : ''}
+    </form>`,
+  });
+}
+Object.assign(ACTIONS, {
+  'leak-add': (el) => openLeakForm(null, { stat: el.dataset.stat, dir: el.dataset.dir }),
+  'leak-edit': (el) => { const l = DB.leaks.find((x) => x.id === el.dataset.id); if (l) openLeakForm(l); },
+  'leak-save': (el) => {
+    const form = el.closest('form');
+    const q = (f) => form.querySelector(`[data-f="${f}"]`);
+    const title = q('title').value.trim();
+    showErrors(form, title ? [] : [[q('title'), 'Say what you want to fix, like 3-bet more.']]);
+    if (!title) return;
+    const id = form.dataset.id;
+    const x = cleanLeak({ ...(id ? DB.leaks.find((l) => l.id === id) : { id: uid('k'), added: Date.now() }), title, stat: q('stat').value, note: q('note').value.trim() });
+    if (id) DB.leaks = DB.leaks.map((l) => (l.id === id ? x : l)); else DB.leaks.push(x);
+    save(); closeSheet(); render();
+    toast(id ? 'Leak saved' : 'Leak added');
+  },
+  'leak-fixed': (el) => { const l = DB.leaks.find((x) => x.id === el.dataset.id); if (l) { l.fixed = Date.now(); save(); render(); toast('Marked fixed'); } },
+  'leak-reopen': (el) => { const l = DB.leaks.find((x) => x.id === el.dataset.id); if (l) { l.fixed = null; save(); closeSheet(); render(); } },
+  'leak-delete': async (el) => {
+    const k = await dialog({ title: 'Delete this leak?', text: 'Its notes go too.', buttons: [['cancel', 'Keep it'], ['ok', 'Delete', 'danger']] });
+    if (k !== 'ok') return;
+    DB.leaks = DB.leaks.filter((x) => x.id !== el.dataset.id);
+    save(); closeSheet(); render(); toast('Leak deleted');
+  },
+});
 
 /* ---------- start (last, so every module above has loaded) */
 init();
