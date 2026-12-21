@@ -959,6 +959,17 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .fx-rate { font-variant-numeric: tabular-nums; font-weight: 680; }
 @media (max-width: 389px) { .cur-seg button { font-size: 13.5px; padding: 0 4px; } }
 
+/* ---------- importing hand histories */
+.imp-list { margin-top: 8px; border-top: 1px solid var(--line); }
+.imp-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.imp-row input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); }
+.imp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.imp-t { font-size: 16px; font-weight: 640; }
+.imp-s { font-size: 13.5px; color: var(--ink-2); }
+.imp-flag { margin-top: 3px; font-size: 13px; font-weight: 560; color: var(--ink); }
+.imp-row .samt { font-size: 16px; }
+[data-import-btn]:disabled { opacity: 0.45; }
+
 </style>
 </head>
 <body>
@@ -974,7 +985,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1175,6 +1186,7 @@ function cleanSession(s, baseCur) {
     hands: numOrNull(s.hands),
     focus: [1, 2, 3, 4, 5].includes(Number(s.focus)) ? Number(s.focus) : null,
     ...cleanFx(s),
+    ...(s.imp && typeof s.imp === 'object' && Array.isArray(s.imp.ids) ? { imp: { site: String(s.imp.site || '').slice(0, 40), ids: s.imp.ids.map(String).slice(0, 100000) } } : {}),
     currency: typeof s.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : baseCur,
     tags: Array.isArray(s.tags) ? s.tags.map((t) => String(t).trim().slice(0, 30)).filter(Boolean).slice(0, 12) : [],
     notes: String(s.notes || '').slice(0, 4000),
@@ -2553,7 +2565,8 @@ function openAddMenu() {
       <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Track it as you play, with a timer and rebuys</span></button>
       <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played</span></button>
       ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}
-      <button class="btn secondary tall" data-act="study-add">Log study time<span class="sub">Videos, reading, solver work or hand reviews</span></button>`,
+      <button class="btn secondary tall" data-act="study-add">Log study time<span class="sub">Videos, reading, solver work or hand reviews</span></button>
+      <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your results from CoinPoker or Unibet files</span></button>`,
   });
 }
 
@@ -2856,7 +2869,7 @@ function saveSessionForm(form) {
   const id = form.dataset.id;
   if (!id) rememberSite(s.venue, s.where);
   const old = id ? DB.sessions.find((x) => x.id === id) : null;
-  const clean = lockFx(cleanSession({ ...s, id: id || uid(), demo: !!id && form.dataset.demo === '1' }, base()), old);
+  const clean = lockFx(cleanSession({ ...s, id: id || uid(), demo: !!id && form.dataset.demo === '1', imp: old && old.imp }, base()), old);
   if (id) {
     const i = DB.sessions.findIndex((x) => x.id === id);
     if (i >= 0) DB.sessions[i] = clean; else DB.sessions.push(clean);
@@ -3149,6 +3162,7 @@ function settingsBodyHTML() {
     <button type="button" class="btn primary" data-act="backup">Back up now</button>
     <p class="help" style="text-align:center;margin:6px 0 4px">${st.lastBackupMs ? 'Last backup ' + relDays(st.lastBackupMs) : 'No backups yet'}. Save the file to Files or iCloud Drive.</p>
     <label class="btn secondary file-btn" style="margin-top:10px">Restore from a backup<input type="file" accept=".json,application/json,text/plain" data-restore></label>
+    <button type="button" class="btn secondary" data-act="import-open">Import hand histories from CoinPoker or Unibet</button>
     <button type="button" class="btn secondary" data-act="export-csv">Export sessions as a spreadsheet (CSV)</button>
     ${DB.sessions.some((s) => s.demo) ? '<button type="button" class="btn secondary" data-act="demo-remove">Remove sample data</button>' : DB.sessions.length ? '' : '<button type="button" class="btn secondary" data-act="demo-add">Add sample data to explore</button>'}
     <button type="button" class="btn danger" data-act="delete-all">Delete everything</button>
@@ -3645,7 +3659,7 @@ function init() {
   setTimeout(() => syncFx(false), 1200);
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts };
 }
 
 /* ---------- hand notes */
@@ -5390,6 +5404,348 @@ Object.assign(ACTIONS, {
   },
 });
 window.addEventListener('online', () => { if (DB) syncFx(false); });
+
+/* ---------- importing your own results from CoinPoker and Unibet hand histories
+   Only your results are kept: one session per sitting, with hands played, buy-ins and times.
+   CoinPoker (2026 text export, amounts in ₮, which is USDT, logged as dollars): your result in a hand is what
+   you collected, plus your share of any Splash drop, minus everything you put in (blinds, antes, bets, calls,
+   raises, all-ins) less any uncalled bet returned. An EV cash-out shows as an ordinary "collected" line.
+   Unibet (2026 Relax Gaming client): each hand's summary gives your net result, and you're the player with
+   the [Unibet_…] account tag. Tournament summaries give your buy-in, finish and prize. */
+const IMP_GAP = 30 * 60000; // a break this long starts a new session
+const TZ_MIN = { UTC: 0, GMT: 0, WET: 0, BST: 60, WEST: 60, CET: 60, CEST: 120, EET: 120, EEST: 180, MSK: 180, EST: -300, EDT: -240, CST: -360, CDT: -300, MST: -420, MDT: -360, PST: -480, PDT: -420, AEST: 600, AEDT: 660 };
+function zoneTime([y, mo, d, h, mi, s], zone) {
+  let off = zone && Object.prototype.hasOwnProperty.call(TZ_MIN, zone.toUpperCase()) ? TZ_MIN[zone.toUpperCase()] : null;
+  const num = zone && zone.match(/^(?:UTC|GMT)?([+-])(\d{1,2})(?::?(\d{2}))?$/i);
+  if (num) off = (num[1] === '-' ? -1 : 1) * (Number(num[2]) * 60 + Number(num[3] || 0));
+  if (off == null) return new Date(y, mo - 1, d, h, mi, s).getTime(); // no zone given: the phone's own time
+  return Date.UTC(y, mo - 1, d, h, mi, s) - off * 60000;
+}
+const IMP_CUR = { '₮': 'USD', '$': 'USD', '€': 'EUR', '£': 'GBP' };
+function curOfText(t) { const m = String(t).match(/[₮$€£]/); return m ? IMP_CUR[m[0]] : null; }
+function amountOf(t) {
+  const s = String(t || '').replace(/[^\d.,-]/g, '');
+  const v = parseAmount(s);
+  return isFinite(v) && v != null ? v : 0;
+}
+async function readHHFile(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let enc = 'utf-8';
+  if (buf[0] === 0xff && buf[1] === 0xfe) enc = 'utf-16le';
+  else if (buf[0] === 0xfe && buf[1] === 0xff) enc = 'utf-16be';
+  else if (buf.length > 3 && buf[1] === 0 && buf[3] === 0 && buf[0] !== 0) enc = 'utf-16le';
+  return new TextDecoder(enc).decode(buf).replace(/^\uFEFF/, '');
+}
+function cpGame(t) {
+  const s = String(t).replace(/bomb ?pot/i, '').trim();
+  if (/PLO|omaha/i.test(s)) return /\b6\b/.test(s) ? 'PLO6' : /\b5\b/.test(s) ? 'PLO5' : 'Pot-Limit Omaha';
+  if (/^NL ?H|no.?limit hold/i.test(s)) return "No-Limit Hold'em";
+  if (/^(FL|L) ?H|limit hold/i.test(s)) return "Limit Hold'em";
+  return s || "No-Limit Hold'em";
+}
+function ubGame(t) {
+  const s = String(t).replace(/banzai/i, '').trim();
+  if (/omaha|PLO/i.test(s)) return /\b6\b/.test(s) ? 'PLO6' : /\b5\b/.test(s) ? 'PLO5' : 'Pot-Limit Omaha';
+  if (/^limit/i.test(s)) return "Limit Hold'em";
+  return "No-Limit Hold'em";
+}
+
+/* CoinPoker */
+function parseCoinPoker(text) {
+  const blocks = text.replace(/\r\n?/g, '\n').split(/\n(?=CoinPoker Hand #)/).map((b) => b.trim()).filter((b) => b.startsWith('CoinPoker Hand #'));
+  // you are the one whose cards are shown when they're dealt
+  const seen = new Map();
+  blocks.forEach((b) => { const m = b.match(/^Dealt to (.+?) \[/m); if (m) seen.set(m[1], (seen.get(m[1]) || 0) + 1); });
+  const top = [...seen.entries()].sort((a, b) => b[1] - a[1])[0];
+  const hero = top ? top[0] : null;
+  const out = { site: 'CoinPoker', hero, hands: [], tourneys: [], tourneyHands: new Map(), skippedTour: 0, bad: 0, total: blocks.length };
+  if (!hero) return out;
+  const H = /^CoinPoker Hand #(\d+):\s*(.*?)\s*\(([^)]*)\)\s+(\d{4})\/(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2}):(\d{2})(?:[ \t]+(\S+))?/;
+  const p = hero + ': ';
+  for (const b of blocks) {
+    const lines = b.split('\n');
+    const m = lines[0].match(H);
+    if (!m) { if (/tournament|#\d+.*tournament/i.test(lines[0])) out.skippedTour++; else out.bad++; continue; }
+    if (/tournament|sit ?& ?go|spin|freeroll/i.test(m[2])) { out.skippedTour++; continue; }
+    let stack = null;
+    for (const ln of lines) { const s = ln.match(/^Seat \d+: (.+) \((.+?) in chips\)/); if (s && s[1] === hero) { stack = amountOf(s[2]); break; } }
+    if (stack == null) continue; // you weren't at this table
+    const [sb, bb] = m[3].split('/').map(amountOf);
+    const ms = zoneTime(m.slice(4, 10).map(Number), m[10]);
+    let street = 0, put = 0, got = 0, allGot = 0, splash = 0, endMs = null, x;
+    for (const ln of lines) {
+      if (ln.startsWith('*** ')) { if (/FLOP|TURN|RIVER/.test(ln)) street = 0; continue; }
+      if ((x = ln.match(/^(?:MEGA )?SPLASH dropped (\S+)/i))) { splash += amountOf(x[1]); continue; }
+      if ((x = ln.match(/^(.+) collected (\S+) from (?:the )?pot/))) { const v = amountOf(x[2]); allGot += v; if (x[1] === hero) got += v; continue; }
+      if ((x = ln.match(/^Game ended: (\d{4})\/(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2}):(\d{2})(?:[ \t]+(\S+))?/))) { endMs = zoneTime(x.slice(1, 7).map(Number), x[7]); continue; }
+      if (!ln.startsWith(p)) continue;
+      const a = ln.slice(p.length);
+      if ((x = a.match(/^posts (.*?)\s*([₮$€£]?[\d.,]+)$/))) { const v = amountOf(x[2]); put += v; if (!/ante/i.test(x[1])) street += v; } // antes are dead money
+      else if ((x = a.match(/^raises \S+ to (\S+)/i))) { const to = amountOf(x[1]); put += to - street; street = to; }
+      else if ((x = a.match(/^AUTOBB\s+(\S+)/i))) { put += amountOf(x[1]); } // a new player's big blind: their "raises … to" amounts leave it out
+      else if ((x = a.match(/^(?:calls|bets|ALLIN|STRADDLE)\s+(\S+)/i))) { const v = amountOf(x[1]); put += v; street += v; }
+      else if ((x = a.match(/^RETURN (\S+)/i))) { put -= amountOf(x[1]); }
+    }
+    const share = splash > 0 && got > 0 && allGot > 0 ? splash * (got / allGot) : 0; // Splash goes to whoever wins the pot
+    out.hands.push({
+      id: 'cp:' + m[1], ms, endMs: Math.max(endMs || 0, ms + 30000), table: (b.match(/^Table '([^']+)'/m) || [])[1] || '?',
+      game: cpGame(m[2]), variant: '', bomb: /bomb/i.test(m[2]), sb, bb, cur: curOfText(m[3]) || 'USD',
+      stack, net: round2(got + share - put), dealt: lines.some((ln) => ln.startsWith(`Dealt to ${hero} [`)),
+    });
+  }
+  return out;
+}
+
+/* Unibet */
+function parseUnibetSummary(b) {
+  const id = (b.match(/^Unibet Tournament #(\d+)/) || [])[1];
+  const bi = b.match(/^Buy-In: (.+?)(?: \+ (.+))?$/m);
+  const st = b.match(/^Tournament started (\d{4})\/(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2}):(\d{2})(?:[ \t]+(\S+))?/m);
+  if (!id || !bi || !st) return null;
+  const pos = b.match(/^You finished in (\d+)/m);
+  const position = pos ? Number(pos[1]) : null;
+  const line = position ? b.match(new RegExp(`^${position}: .+? finished(.*)$`, 'm')) : null;
+  const n = b.match(/^(\d+) players/m);
+  return {
+    id: 'ubt:' + id, tid: id, game: ubGame(b.split('\n')[0].split(',').slice(1).join(',')),
+    buyIn: amountOf(bi[1]), fee: bi[2] ? amountOf(bi[2]) : 0, cur: curOfText(b) || 'EUR',
+    entrants: n ? Number(n[1]) : null, position, prize: line && /\d/.test(line[1]) ? amountOf(line[1]) : 0,
+    startMs: zoneTime(st.slice(1, 7).map(Number), st[7] || 'UTC'),
+  };
+}
+function parseUnibet(text) {
+  const blocks = text.replace(/\r\n?/g, '\n').split(/\n(?=Unibet (?:Hand|Tournament) #)/).map((b) => b.trim());
+  const out = { site: 'Unibet', hero: null, hands: [], tourneys: [], tourneyHands: new Map(), skippedTour: 0, bad: 0, total: 0 };
+  const H = /^Unibet Hand #(\d+)(?:, Tournament #(\d+)[^\n]*?)? - ([\d.,]+)\/([\d.,]+) - (.+?) - (?:Total prize .*? - )?UTC (\d{1,2}):(\d{2}):(\d{2}) (\d{4})\/(\d{1,2})\/(\d{1,2})/;
+  for (const b of blocks) {
+    if (b.startsWith('Unibet Tournament #')) { const t = parseUnibetSummary(b); if (t) out.tourneys.push(t); else out.bad++; continue; }
+    if (!b.startsWith('Unibet Hand #')) continue;
+    out.total++;
+    const m = b.match(H);
+    if (!m) { out.bad++; continue; }
+    const seat = b.match(/^Seat \d+: (.+?\[Unibet_[^\]\s]+\]) \(([^)]*)\)/m);
+    if (!seat) continue; // you weren't at this table
+    const hero = seat[1];
+    if (!out.hero) out.hero = hero;
+    const ms = Date.UTC(+m[9], +m[10] - 1, +m[11], +m[6], +m[7], +m[8]);
+    if (m[2]) { // a tournament hand: only used for when the tournament ended
+      const e = out.tourneyHands.get(m[2]) || { first: ms, last: ms, n: 0 };
+      e.first = Math.min(e.first, ms); e.last = Math.max(e.last, ms); e.n++;
+      out.tourneyHands.set(m[2], e);
+      continue;
+    }
+    const q = hero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const nr = b.match(new RegExp(`^Seat \\d+: ${q}: .*net result: (\\S+)`, 'm'));
+    out.hands.push({
+      id: 'ub:' + m[1], ms, endMs: ms + 60000, table: (b.match(/^Table "([^"]+)"/m) || [])[1] || '?',
+      game: ubGame(m[5]), variant: /banzai/i.test(m[5]) ? 'Banzai' : '', bomb: false, sb: amountOf(m[3]), bb: amountOf(m[4]),
+      cur: curOfText(b) || 'EUR', stack: amountOf(seat[2]), net: nr ? round2(amountOf(nr[1])) : 0,
+      dealt: new RegExp(`^Dealt to ${q} \\[`, 'm').test(b),
+    });
+  }
+  return out;
+}
+function parseHH(text) {
+  if (/CoinPoker Hand #/.test(text)) return parseCoinPoker(text);
+  if (/Unibet (?:Hand|Tournament) #/.test(text)) return parseUnibet(text);
+  return null;
+}
+
+/* turning hands into sessions */
+function cashDraft(site, hs) {
+  const start = Math.min(...hs.map((h) => h.ms)), end = Math.max(...hs.map((h) => h.endMs));
+  const byTable = new Map();
+  hs.forEach((h) => { if (!byTable.has(h.table)) byTable.set(h.table, []); byTable.get(h.table).push(h); });
+  let buyIn = 0;
+  byTable.forEach((th) => {
+    th.sort((a, b) => a.ms - b.ms);
+    buyIn += th[0].stack;
+    for (let i = 1; i < th.length; i++) {
+      const add = th[i].stack - (th[i - 1].stack + th[i - 1].net); // more chips than the last hand left you with: a top-up
+      if (add > 0.009) buyIn += add;
+    }
+  });
+  buyIn = round2(buyIn);
+  const net = round2(sum(hs.map((h) => h.net)));
+  const dealt = hs.filter((h) => h.dealt).length;
+  const tags = [];
+  if (hs.some((h) => h.bomb)) tags.push('bomb pots');
+  if (hs[0].variant) tags.push(hs[0].variant);
+  return {
+    site, start, end, net, cur: hs[0].cur, ids: hs.map((h) => h.id), tables: byTable.size,
+    s: {
+      where: 'online', format: 'cash', game: hs[0].game, venue: site, sb: hs[0].sb || null, bb: hs[0].bb || null,
+      buyIns: [buyIn], cashOut: round2(buyIn + net), hands: dealt || null, currency: hs[0].cur,
+      startMs: start, endMs: Math.max(end, start + 60000), tags,
+      notes: `Imported from ${site} hand histories: ${plural(dealt, 'hand')}${byTable.size > 1 ? ` on ${byTable.size} tables` : ''}.`,
+    },
+  };
+}
+function tourDraft(r, t) {
+  const hands = r.tourneyHands.get(t.tid);
+  const end = hands ? hands.last + 60000 : null;
+  return {
+    site: r.site, start: t.startMs, end: end || t.startMs, net: round2(t.prize - t.buyIn - t.fee), cur: t.cur, ids: [t.id], tables: 1,
+    s: {
+      where: 'online', format: t.entrants && t.entrants <= 10 ? 'sng' : 'mtt', game: t.game, venue: r.site,
+      buyIns: [t.buyIn], fee: t.fee || null, cashOut: t.prize, position: t.position, entrants: t.entrants,
+      currency: t.cur, startMs: t.startMs, endMs: end && end > t.startMs ? end : null, tags: [],
+      notes: `Imported from a ${r.site} tournament summary${hands ? `, ${plural(hands.n, 'hand')}` : ''}.`,
+    },
+  };
+}
+function buildImport(results) {
+  const have = new Set(DB.sessions.flatMap((s) => (s.imp ? s.imp.ids : [])));
+  const drafts = [];
+  const info = { dup: 0, tour: 0, bad: 0, hands: 0, sites: new Map() };
+  results.forEach((r) => {
+    info.tour += r.skippedTour; info.bad += r.bad;
+    const done = new Set();
+    const hands = r.hands.filter((h) => { if (have.has(h.id)) { info.dup++; return false; } if (done.has(h.id)) return false; done.add(h.id); return true; });
+    info.hands += hands.length;
+    const site = info.sites.get(r.site) || { hands: 0, tourneys: 0, hero: r.hero };
+    site.hands += hands.length;
+    info.sites.set(r.site, site);
+    const groups = new Map();
+    hands.sort((a, b) => a.ms - b.ms).forEach((h) => { const k = [h.game, h.variant, h.sb, h.bb, h.cur].join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); });
+    groups.forEach((list) => {
+      let cur = null, last = 0;
+      list.forEach((h) => {
+        if (!cur || h.ms - last > IMP_GAP) { cur = []; drafts.push({ site: r.site, list: cur }); }
+        cur.push(h); last = Math.max(last, h.endMs);
+      });
+    });
+    const tdone = new Set();
+    r.tourneys.forEach((t) => {
+      if (have.has(t.id)) { info.dup++; return; }
+      if (tdone.has(t.id)) return;
+      tdone.add(t.id);
+      site.tourneys++;
+      drafts.push({ tour: tourDraft(r, t) });
+    });
+  });
+  const out = drafts.map((d) => (d.tour ? d.tour : cashDraft(d.site, d.list)));
+  // flag sessions that overlap one you already have at the same site
+  out.forEach((d) => {
+    const k = siteKey(d.site), a0 = d.start - 15 * 60000, a1 = (d.end || d.start) + 15 * 60000;
+    const hit = DB.sessions.find((s) => siteKey(s.venue) === k && s.startMs < a1 && (s.endMs || s.startMs + 2 * HOUR) > a0);
+    d.overlap = hit ? (hit.imp ? 'imported' : 'manual') : null;
+    d.pick = d.overlap !== 'manual';
+  });
+  out.sort((a, b) => b.start - a.start);
+  return { drafts: out, info };
+}
+
+/* screens */
+function openImport() {
+  closeAllSheets();
+  openSheet({
+    title: 'Import hand histories', tall: true,
+    body: `<p class="help" style="margin:0 0 16px">Bring in your results from CoinPoker and Unibet hand history files. Only your own results are kept: one session for each time you played, with hands played, buy-ins and times.</p>
+      <label class="btn primary file-btn">Choose files<input type="file" multiple accept=".txt,text/plain" data-import-files></label>
+      <details class="more" style="margin-top:12px"><summary>Or paste hand histories${ICON.chev}</summary>
+        <textarea class="in" data-import-text rows="6" placeholder="Paste the text of one or more hands"></textarea>
+        <button type="button" class="btn secondary" style="margin-top:10px" data-act="import-paste">Read pasted hands</button></details>
+      <p class="set-sub">Getting the files</p>
+      <p class="help"><strong>CoinPoker:</strong> in the CoinPoker app, tap your profile picture, then Hand History. Hands are grouped by session, and each session can be exported as text.</p>
+      <p class="help"><strong>Unibet:</strong> on a computer, the Unibet client saves files to Documents › Unibet Poker › History › Exports. Hands you export from its History tab go in the Manual folder. Add the tournament summary files too to bring in Power Spins and tournaments.</p>
+      <p class="help">Save the files to iCloud Drive, or AirDrop them to your phone, then choose them here. You can pick several at once, and hands you’ve already imported are skipped.</p>`,
+  });
+}
+const heroLabel = (h) => String(h || '').replace(/\[Unibet_[^\]]*\]$/, '');
+function importSummary(info) {
+  const parts = [...info.sites.entries()].filter(([, v]) => v.hands || v.tourneys).map(([site, v]) => {
+    const what = [v.hands ? plural(v.hands, 'new hand') : '', v.tourneys ? plural(v.tourneys, 'tournament') : ''].filter(Boolean).join(' and ');
+    return `${what} from ${site}${v.hero ? `, where you’re ${heroLabel(v.hero)}` : ''}`;
+  });
+  return parts.length ? `Found ${parts.join('; ')}.` : '';
+}
+function importRowHTML(d, i) {
+  const s = d.s, cur = d.cur;
+  const when = `${hhmm(d.start)}${s.endMs ? `–${hhmm(s.endMs)}` : ''}`;
+  const what = [when, s.format === 'cash' ? describe(s) : describe({ ...s }), s.format === 'cash' && s.hands ? plural(s.hands, 'hand') : null, d.tables > 1 ? `${d.tables} tables` : null].filter(Boolean).join(', ');
+  const flag = d.overlap === 'manual' ? 'You may have logged this one yourself, so it’s unticked.' : d.overlap === 'imported' ? 'Carries on from a session you imported before.' : '';
+  return `<label class="imp-row"><input type="checkbox" data-imp="${i}"${d.pick ? ' checked' : ''}>
+    <span class="imp-main"><span class="imp-t">${esc(d.site)}, ${esc(DF.wdm.format(d.start))}</span><span class="imp-s">${esc(what)}</span>${flag ? `<span class="imp-flag">${esc(flag)}</span>` : ''}</span>
+    <span class="samt ${pol(d.net)}">${esc(money(d.net, { sign: true, cur, mask: false }))}${cur !== base() ? `<small>${esc(money(d.net * rate(cur), { sign: true, mask: false }))}</small>` : ''}</span></label>`;
+}
+function showImportPreview(results, unknown = 0) {
+  const { drafts, info } = buildImport(results);
+  UI.importDrafts = drafts;
+  const notes = [];
+  if (info.dup) notes.push(`Skipped ${plural(info.dup, 'hand or tournament', 'hands and tournaments')} you’d already imported.`);
+  if (info.tour) notes.push(`Skipped ${plural(info.tour, 'CoinPoker tournament hand')}: for now only CoinPoker cash games can be imported.`);
+  if (info.bad) notes.push(`${plural(info.bad, 'hand')} couldn’t be read.`);
+  if (unknown && drafts.length) notes.push(`${unknown === 1 ? 'One file wasn’t' : `${unknown} files weren’t`} a CoinPoker or Unibet hand history, so ${unknown === 1 ? 'it was' : 'they were'} skipped.`);
+  const none = !drafts.length;
+  openSheet({
+    title: none ? 'Nothing new to import' : 'Check before importing', tall: true,
+    body: `<form class="form" data-form="import" novalidate>
+      ${none ? `<p class="help" style="margin:0 0 14px">${esc(info.dup ? 'Everything in these files is already in Stacked.' : 'No CoinPoker or Unibet hands were found. Check that these are hand history text files from either site.')}</p>`
+    : `<p class="help" style="margin:0 0 6px">${esc(importSummary(info))} Untick anything you don’t want.</p>
+      <div class="imp-list">${drafts.map(importRowHTML).join('')}</div>`}
+      ${notes.map((n) => `<p class="help">${esc(n)}</p>`).join('')}
+      ${none ? '<button type="button" class="btn secondary" data-act="close-sheet">Close</button>' : '<button type="button" class="btn primary" style="margin-top:14px" data-act="import-go" data-import-btn></button>'}
+    </form>`,
+    onMount: (sh) => { const f = sh.querySelector('form'); if (f) importFormUpdate(f); },
+  });
+}
+function importFormUpdate(form) {
+  const n = form.querySelectorAll('[data-imp]:checked').length;
+  const btn = form.querySelector('[data-import-btn]');
+  if (btn) { btn.textContent = n ? `Import ${plural(n, 'session')}` : 'Tick a session to import'; btn.disabled = !n; }
+}
+function applyImport(form) {
+  const picked = [...form.querySelectorAll('[data-imp]:checked')].map((el) => UI.importDrafts[Number(el.dataset.imp)]).filter(Boolean);
+  if (!picked.length) return;
+  picked.forEach((d) => {
+    rememberSite(d.site, 'online');
+    DB.sessions.push(lockFx(cleanSession({ ...d.s, id: uid(), imp: { site: siteKey(d.site), ids: d.ids } }, base())));
+  });
+  UI.importDrafts = null;
+  save();
+  closeAllSheets();
+  UI.tab = 'sessions'; UI.sessView = 'list';
+  render();
+  window.scrollTo(0, 0);
+  const total = sum(picked.map((d) => d.net * rate(d.cur)));
+  toast(`Imported ${plural(picked.length, 'session')}: ${money(total, { sign: true })}`);
+  if (picked.some((d) => d.cur !== base())) syncFx(true);
+}
+async function importTexts(texts) {
+  const parsed = texts.map(parseHH);
+  const results = parsed.filter(Boolean);
+  // one result per site, so hands from several files group together
+  const merged = new Map();
+  results.forEach((r) => {
+    const m = merged.get(r.site);
+    if (!m) { merged.set(r.site, r); return; }
+    m.hands.push(...r.hands); m.tourneys.push(...r.tourneys); m.skippedTour += r.skippedTour; m.bad += r.bad;
+    r.tourneyHands.forEach((v, k) => { const e = m.tourneyHands.get(k); m.tourneyHands.set(k, e ? { first: Math.min(e.first, v.first), last: Math.max(e.last, v.last), n: e.n + v.n } : v); });
+    if (!m.hero) m.hero = r.hero;
+  });
+  showImportPreview([...merged.values()], parsed.length - results.length);
+}
+document.addEventListener('change', async (e) => {
+  const t = e.target;
+  if (!t.matches || !t.matches('[data-import-files]')) return;
+  const files = [...(t.files || [])];
+  t.value = '';
+  if (!files.length) return;
+  try { importTexts(await Promise.all(files.map(readHHFile))); }
+  catch (err) { toast('Those files couldn’t be read. Try exporting them again.'); }
+});
+document.addEventListener('input', (e) => { const f = e.target.closest && e.target.closest('form[data-form="import"]'); if (f) importFormUpdate(f); });
+
+Object.assign(ACTIONS, {
+  'import-open': () => openImport(),
+  'import-paste': (el) => {
+    const ta = el.closest('.sheet').querySelector('[data-import-text]');
+    if (!ta.value.trim()) { toast('Paste some hands first.'); ta.focus(); return; }
+    importTexts([ta.value]);
+  },
+  'import-go': (el) => applyImport(el.closest('form')),
+});
 
 /* ---------- start (last, so every module above has loaded) */
 init();
