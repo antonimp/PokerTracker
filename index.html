@@ -1154,6 +1154,22 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .st-tracked { font-size: 12.5px; color: var(--ink-3); }
 .og-note { margin: 6px 0 4px; }
 .sec-h .link-btn { white-space: nowrap; flex: none; }
+/* ---------- 2.1: search, jump links, bet sizes */
+.hs-open { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 14px; margin: 4px 0 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--seg); color: var(--ink-2); font-size: 16px; text-align: left; }
+.hs-open svg { width: 19px; height: 19px; flex: none; }
+.hs-open:active { background: var(--line); }
+.jumps { flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px 8px; padding: 0 20px 4px; scrollbar-width: none; }
+.jumps::-webkit-scrollbar { display: none; }
+.jumps .chip { flex: none; }
+.hs-chips { flex-wrap: wrap; margin: 0 0 14px; }
+.hs-count { margin: 14px 0 4px; }
+.sz-help { margin: 0 0 8px; }
+.sz-tbl .tbl { table-layout: fixed; width: 100%; }
+.sz-tbl th:nth-child(1) { width: 34%; }
+.sz-tbl th:nth-child(2) { width: 18%; }
+.sz-tbl th:nth-child(3) { width: 26%; }
+.nw { white-space: nowrap; }
 
 </style>
 </head>
@@ -1170,7 +1186,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1433,7 +1449,7 @@ function cleanLeak(x) {
   if (!x || typeof x !== 'object') return null;
   const title = String(x.title || '').trim().slice(0, 80);
   if (!title || !isFinite(Number(x.added))) return null;
-  const stats = ['none', 'wr', ...STAT_DEFS.map((d) => d.k)];
+  const stats = ['none', 'wr', ...ALL_STAT_DEFS.map((d) => d.k)];
   return { id: String(x.id || uid('k')).slice(0, 40), title, stat: stats.includes(x.stat) ? x.stat : 'none', note: String(x.note || '').slice(0, 500), added: Number(x.added), fixed: isFinite(Number(x.fixed)) && x.fixed ? Number(x.fixed) : null };
 }
 function cleanStudy(x) {
@@ -3998,7 +4014,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -7064,14 +7080,16 @@ function handsViewHTML() {
   const top = ranked.slice(0, 3).filter((e) => e.bb > 0), bottom = ranked.slice(-3).reverse().filter((e) => e.bb < 0);
   const allins = list.filter((h) => h.ai);
   const big = list.slice().sort((a, b) => Math.abs(b.net * rt(b)) - Math.abs(a.net * rt(a))).slice(0, 5);
-  return `
+  const body = `
   ${reviewListHTML()}
   ${winrateHTML(list)}
+  ${stakesHTML(list)}
   <section class="sec"><div class="sec-h"><h2>By seat</h2></div>
-    <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories, ${esc(scopePhrase())}: ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
+    <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories (${esc(scopePhrase())}): ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
     ${hbarsHTML(seats.map((e) => ({ name: e.k, value: (e.bb / e.n) * 100, sub: `${plural(e.n, 'hand')}, VPIP ${pct(e.ch ? e.vp / e.ch : null)}, PFR ${pct(e.ch ? e.pf / e.ch : null)}` })), (v) => bbFmt(v) + ' bb/100')}
     <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
   ${handStatsHTML(list)}
+  ${stealsHTML(list)}
   ${leakTrackerHTML(list)}
   <section class="sec"><div class="sec-h"><h2>Starting hands</h2></div>
     <p class="sec-note">What each Hold’em starting hand has won or lost you, in big blinds. Pairs run down the middle, suited hands above them. Tap a square to see its hands.</p>
@@ -7079,13 +7097,17 @@ function handsViewHTML() {
     ${cls.size ? gridHTML(cls) + `<div class="hg-key" aria-hidden="true"><span>Lost most</span><i></i><span>Won most</span></div>` : '<p class="help">No Hold’em hands from this seat yet.</p>'}
     ${top.length || bottom.length ? `<p class="help" style="margin-top:12px">${top.length ? `Most won: ${top.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}${top.length && bottom.length ? ' ' : ''}${bottom.length ? `Most lost: ${bottom.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}</p>` : ''}</section>
   ${opensHTML(list)}
+  ${sizesHTML(list)}
+  ${whereHTML(list)}
   ${showdownHTML(list)}
+  ${stackHTML(list)}
   ${allinHTML(list, allins, rt)}
   ${afterLossHTML(list)}
   ${rakeHTML(list, rt, map)}
   <section class="sec"><div class="sec-h"><h2>Biggest hands</h2></div>
     <p class="sec-note">Your largest wins and losses. Tap one to replay it, or to add it to your review list.</p>
     <div class="hh-list">${big.map((h) => handRowHTML(h, rt, big.map((x) => x.id))).join('')}</div></section>`;
+  return `${searchBtnHTML()}${jumpsHTML(body)}${body}`;
 }
 
 /* ---------- all-in luck */
@@ -7552,7 +7574,18 @@ function heroFacts(rec) {
     agg: 0, calls: 0, // after the flop: your bets and raises, and your calls
     sd: false, wonSd: false, // you reached a showdown, and won money at it
     rake: 0, // your share of the rake, from pots you won
+    stealChance: false, steal: false, // folded round to you in the cutoff, on the button or in the small blind: did you raise
+    vsSteal: null, vsStealSeat: null, // in a blind, facing one open from the cutoff, button or small blind: 'f', 'c' or 'r'
+    openBB: null, openWon: false, // your open raise in big blinds, and whether everyone folded to it
+    tbX: null, tbWon: false, // your 3-bet as a multiple of the raise before it, and whether everyone folded
+    cbPot: null, cbWon: false, // your c-bet as a share of the pot, and whether everyone folded
+    end: 0, // how far you went: 0 before the flop, 1 flop, 2 turn, 3 river, 4 showdown
+    stackBB: null, allin: false, // your stack at the start in big blinds; were you all in
   };
+  const pos = positionsOf(rec), myPos = pos[me];
+  const STEAL_FROM = ['CO', 'BTN', 'SB'];
+  let pot = 0, lastSt = 0, opener = null, callers = 0;
+  const take = {}; // the bets that could win straight away: open, 3-bet, c-bet
   const street = {}, folded = new Set();
   let st = 0, top = 0, heroFoldSt = null;
   let raises = 0, limpers = 0, lastAgg = null, heroFirst = true, heroOpened = false, reRaised = false;
@@ -7566,16 +7599,31 @@ function heroFacts(rec) {
     else if (k === 'u') after = cur - amt;
     const forced = k === 'p' || k === 'd' || k === 'u';
     const raise = !forced && (k === 'r' || k === 'b' || k === 'A') && after > top + 1e-9;
+    // a bet that everyone else has to fold to: any other action, or a later street, spoils it
+    Object.values(take).forEach((t) => { if (s0 > t.st || (seat !== me && !forced && k !== 'f')) t.ok = false; });
     if (!forced && seat === me) {
       if (st === 0) {
-        if (heroFirst && raises === 0 && limpers === 0) { f.rfiChance = true; f.rfi = raise; f.limp = !raise && (k === 'c' || k === 'A'); }
-        if (!f.tbChance && raises === 1 && lastAgg !== me) { f.tbChance = true; f.tb = raise; }
+        if (heroFirst && raises === 0 && limpers === 0) {
+          f.rfiChance = true; f.rfi = raise; f.limp = !raise && (k === 'c' || k === 'A');
+          if (STEAL_FROM.includes(myPos)) { f.stealChance = true; f.steal = raise; }
+          if (raise) { take.openWon = { st: 0, ok: true }; if (k === 'r' && rec.bb > 0) f.openBB = after / rec.bb; }
+        }
+        if (heroFirst && (myPos === 'SB' || myPos === 'BB') && raises === 1 && limpers === 0 && callers === 0 && opener !== me && STEAL_FROM.includes(pos[opener])) {
+          f.vsSteal = k === 'f' ? 'f' : raise ? 'r' : 'c'; f.vsStealSeat = myPos;
+        }
+        if (!f.tbChance && raises === 1 && lastAgg !== me) {
+          f.tbChance = true; f.tb = raise;
+          if (raise) { take.tbWon = { st: 0, ok: true }; if (k === 'r' && top > 0) f.tbX = after / top; }
+        }
         if (heroOpened && reRaised && raises === 2 && !f.f3Chance) { f.f3Chance = true; f.f3 = k === 'f'; }
         heroFirst = false;
       } else {
         if (raise) f.agg++; else if (k === 'c' || k === 'A') f.calls++;
         if (st === 1) {
-          if (heroFlopFirst && lastAgg === me && !flopBet) { f.cbChance = true; f.cb = raise; }
+          if (heroFlopFirst && lastAgg === me && !flopBet) {
+            f.cbChance = true; f.cb = raise;
+            if (raise) { take.cbWon = { st: 1, ok: true }; if (k === 'b' && pot > 0) f.cbPot = (after - cur) / pot; }
+          }
           if (facingCb && !f.fcChance) { f.fcChance = true; f.fc = k === 'f'; facingCb = false; }
           heroFlopFirst = false;
         }
@@ -7586,10 +7634,12 @@ function heroFacts(rec) {
     if (st === 0 && !forced) {
       if (raise) {
         raises++;
+        if (raises === 1) opener = seat;
         if (raises === 1 && seat === me) heroOpened = true;
         if (raises === 2 && heroOpened && seat !== me) reRaised = true;
         lastAgg = seat;
       } else if (k === 'c' && raises === 0) limpers++;
+      else if ((k === 'c' || k === 'A') && raises > 0 && seat !== me) callers++;
     }
     if (st === 1 && raise && seat !== me) {
       if (!flopBet && seat === lastAgg) facingCb = true; // a c-bet you'll answer
@@ -7597,8 +7647,10 @@ function heroFacts(rec) {
     }
     if (st === 1 && raise) flopBet = true;
     if (k === 'f') folded.add(seat);
+    pot += k === 'd' ? amt : after - cur;
     street[seat] = after;
     top = Math.max(top, after);
+    lastSt = s0;
   }
   f.sawFlop = (heroFoldSt === null || heroFoldSt >= 1) && String(rec.b1 || '').length >= 6;
   const left = rec.seats.filter(([s]) => !folded.has(s)).length;
@@ -7607,6 +7659,11 @@ function heroFacts(rec) {
   f.wonSd = f.sd && mine > 0;
   const allWon = sum(Object.values(rec.won || {}).filter((v) => v > 0));
   f.rake = rec.rake > 0 && mine > 0 && allWon > 0 ? (rec.rake * mine) / allWon : 0;
+  Object.entries(take).forEach(([key, t]) => { f[key] = t.ok && lastSt === t.st; });
+  f.end = heroFoldSt !== null ? heroFoldSt : f.sd ? 4 : lastSt;
+  const seat0 = rec.seats.find(([x]) => x === me);
+  f.stackBB = seat0 && rec.bb > 0 ? seat0[1] / rec.bb : null;
+  f.allin = rec.acts.some((a) => a[1] === me && (a[2] === 'A' || !!a[4]));
   rec._hf = f;
   return f;
 }
@@ -7623,9 +7680,17 @@ const STAT_DEFS = [
   { k: 'wsd', name: 'Won at showdown', what: 'How often you won money when you reached a showdown', lo: 50, hi: 56 },
   { k: 'af', name: 'Aggression', what: 'Bets and raises for each call after the flop', lo: 2, hi: 4, ratio: true },
 ];
+/** Steals and the blinds: shown in their own section, counted with the rest. */
+const STEAL_DEFS = [
+  { k: 'steal', name: 'Steal', what: 'How often you raised when it was folded to you in the cutoff, on the button or in the small blind', lo: 35, hi: 45 },
+  { k: 'fsSB', name: 'Fold to a steal, small blind', what: 'How often you folded in the small blind when the cutoff or button raised first', lo: 75, hi: 85 },
+  { k: 'fsBB', name: 'Fold to a steal, big blind', what: 'How often you folded in the big blind when the cutoff, button or small blind raised first', lo: 40, hi: 55 },
+  { k: 'tbs', name: '3-bet against a steal', what: 'How often you re-raised from the blinds against those raises', lo: 9, hi: 15 },
+];
+const ALL_STAT_DEFS = [...STAT_DEFS, ...STEAL_DEFS];
 function handStats(list) {
   const t = { n: list.length };
-  STAT_DEFS.forEach((d) => { t[d.k] = [0, 0]; });
+  ALL_STAT_DEFS.forEach((d) => { t[d.k] = [0, 0]; });
   const add = (k, chance, did) => { if (chance) { t[k][1]++; if (did) t[k][0]++; } };
   list.forEach((h) => {
     const p = heroPreflop(h), f = heroFacts(h);
@@ -7634,6 +7699,9 @@ function handStats(list) {
     add('cb', f.cbChance, f.cb); add('fc', f.fcChance, f.fc);
     add('wtsd', f.sawFlop, f.sd); add('wsd', f.sd, f.wonSd);
     t.af[0] += f.agg; t.af[1] += f.calls;
+    add('steal', f.stealChance, f.steal);
+    add('fsSB', f.vsStealSeat === 'SB', f.vsSteal === 'f'); add('fsBB', f.vsStealSeat === 'BB', f.vsSteal === 'f');
+    add('tbs', !!f.vsSteal, f.vsSteal === 'r');
   });
   return t;
 }
@@ -7860,15 +7928,18 @@ const OPEN_CHART = {
   Button: '22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 74s+, 64s+, 53s+, 43s, A2o+, K8o+, Q9o+, J9o+, T9o, 98o',
   'Small blind': '22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 75s+, 64s+, 54s, A2o+, K8o+, Q9o+, J9o+, T9o',
 };
-/** '22+, A2s+, T9s, KJo+' into the set of hands it covers. */
+/** '22+, A2s+, T9s, KJo+' into the set of hands it covers. Also takes what people type in a search:
+ *  lower case, 10 for T, the ranks either way round, and AK for both AKs and AKo. */
 function expandRange(str) {
   const out = new Set(), R = EQ_RANKS;
-  String(str).split(',').map((x) => x.trim()).filter(Boolean).forEach((tok) => {
-    const m = tok.match(/^([2-9TJQKA])([2-9TJQKA])([so]?)(\+?)$/);
+  String(str).split(/[,\s]+/).map((x) => x.trim().toUpperCase().replace(/10/g, 'T')).filter(Boolean).forEach((tok) => {
+    const m = tok.match(/^([2-9TJQKA])([2-9TJQKA])([SO]?)(\+?)$/);
     if (!m) return;
-    const hi = R.indexOf(m[1]), lo = R.indexOf(m[2]), plus = m[4] === '+';
+    let hi = R.indexOf(m[1]), lo = R.indexOf(m[2]);
+    const plus = m[4] === '+', suits = m[3] ? [m[3].toLowerCase()] : ['s', 'o'];
     if (hi === lo) { for (let r = lo; r <= (plus ? 12 : lo); r++) out.add(R[r] + R[r]); return; }
-    for (let r = lo; r <= (plus ? hi - 1 : lo); r++) out.add(R[hi] + R[r] + m[3]);
+    if (hi < lo) [hi, lo] = [lo, hi];
+    for (let r = lo; r <= (plus ? hi - 1 : lo); r++) suits.forEach((x) => out.add(R[hi] + R[r] + x));
   });
   return out;
 }
@@ -8058,8 +8129,10 @@ const LEAK_TITLES = {
   tb: ['3-bet more', '3-bet less'], f3: ['Fold more to 3-bets', 'Fold less to 3-bets'], cb: ['C-bet more', 'C-bet less'],
   fc: ['Fold more to c-bets', 'Fold less to c-bets'], wtsd: ['Go to showdown more', 'Go to showdown less'],
   wsd: ['Win more at showdown', 'Reach showdown with more hands'], af: ['Be more aggressive after the flop', 'Be less aggressive after the flop'],
+  steal: ['Steal more', 'Steal less'], fsSB: ['Fold more to steals in the small blind', 'Fold less to steals in the small blind'],
+  fsBB: ['Fold more to steals in the big blind', 'Defend the big blind more'], tbs: ['3-bet more against steals', '3-bet less against steals'],
 };
-const leakStatName = (k) => (k === 'wr' ? 'Win rate' : (STAT_DEFS.find((d) => d.k === k) || {}).name || '');
+const leakStatName = (k) => (k === 'wr' ? 'Win rate' : (ALL_STAT_DEFS.find((d) => d.k === k) || {}).name || '');
 /** A leak's stat before it was added, and since. */
 function leakProgress(leak, list) {
   if (!leak.stat || leak.stat === 'none') return null;
@@ -8068,7 +8141,7 @@ function leakProgress(leak, list) {
     const a = rateOf(before), b = rateOf(since);
     return { before: a.n ? `${bbFmt(a.wr)} bb/100` : null, since: b.n ? `${bbFmt(b.wr)} bb/100` : null, n: `${plural(b.n, 'hand')}`, few: b.n < 500 };
   }
-  const d = STAT_DEFS.find((x) => x.k === leak.stat);
+  const d = ALL_STAT_DEFS.find((x) => x.k === leak.stat);
   if (!d) return null;
   const a = handStats(before)[d.k], b = handStats(since)[d.k];
   const va = statValue(d, a), vb = statValue(d, b);
@@ -8097,7 +8170,7 @@ function trackBtnHTML(d, v) {
 }
 function openLeakForm(leak, preset = {}) {
   const l = leak || { title: preset.stat && LEAK_TITLES[preset.stat] ? LEAK_TITLES[preset.stat][preset.dir === 'down' ? 1 : 0] : '', stat: preset.stat || 'none', note: '' };
-  const opts = [['none', 'No stat'], ['wr', 'Win rate'], ...STAT_DEFS.map((d) => [d.k, d.name])];
+  const opts = [['none', 'No stat'], ['wr', 'Win rate'], ...ALL_STAT_DEFS.map((d) => [d.k, d.name])];
   openSheet({
     title: leak ? 'Edit leak' : 'Add a leak',
     body: `<form class="form" data-form="leak" data-id="${leak ? esc(leak.id) : ''}" novalidate>
@@ -8132,6 +8205,212 @@ Object.assign(ACTIONS, {
     DB.leaks = DB.leaks.filter((x) => x.id !== el.dataset.id);
     save(); closeSheet(); render(); toast('Leak deleted');
   },
+});
+
+/* ---------- more from your hands: steals and the blinds, your bet sizes, where you win and lose,
+   your stack depth, and your win rate at each stake. All of it is your own play. */
+
+/** Steals and the blinds, with the same usual-range bands as your other hand stats. */
+function stealsHTML(list) {
+  const t = handStats(list);
+  if (!STEAL_DEFS.some((d) => t[d.k][1])) return '';
+  return `<section class="sec"><div class="sec-h"><h2>Steals and blinds</h2></div>
+    <p class="sec-note">Raising from the late seats to win the blinds, and what you do in the blinds when someone else tries it. The gold band is a usual range: a rough guide, not a rule.</p>
+    <div class="st-list">${STEAL_DEFS.map((d) => statRowHTML(d, t[d.k])).join('')}</div></section>`;
+}
+
+/* ---------- your bet sizes: opens in big blinds, 3-bets as a multiple of the raise, c-bets as a share of the pot */
+const fmt1 = (v) => String(Math.round(v * 10) / 10);
+const SIZE_KINDS = [
+  { k: 'open', name: 'Opens', noun: ['open', 'opens'], of: (f) => f.openBB, won: (f) => f.openWon, unit: (v) => `${fmt1(v)} bb`,
+    what: 'Your raise when everyone before you had folded, in big blinds',
+    buckets: [[-Infinity, 2.05, '2 bb or less'], [2.05, 2.55, '2.1 to 2.5 bb'], [2.55, 3.05, '2.6 to 3 bb'], [3.05, Infinity, 'Over 3 bb']] },
+  { k: 'tb', name: '3-bets', noun: ['3-bet', '3-bets'], of: (f) => f.tbX, won: (f) => f.tbWon, unit: (v) => `${fmt1(v)}x`,
+    what: 'Your re-raise, as a multiple of the raise before it',
+    buckets: [[-Infinity, 2.95, 'Under 3x'], [2.95, 3.45, '3x to 3.4x'], [3.45, 3.95, '3.5x to 3.9x'], [3.95, Infinity, '4x or more']] },
+  { k: 'cb', name: 'C-bets', noun: ['c-bet', 'c-bets'], of: (f) => f.cbPot, won: (f) => f.cbWon, unit: (v) => `${Math.round(v * 100)}% of the pot`,
+    what: 'Your flop bet after raising last before the flop, as a share of the pot',
+    buckets: [[-Infinity, 0.4, 'Under 40%'], [0.4, 0.6, '40 to 60%'], [0.6, 0.85, '60 to 85%'], [0.85, Infinity, 'Over 85%']] },
+];
+const median = (xs) => { const a = xs.slice().sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
+function betSizes(list) {
+  return SIZE_KINDS.map((d) => {
+    const items = [];
+    list.forEach((h) => { const f = heroFacts(h), v = d.of(f); if (v != null && isFinite(v) && h.bb > 0) items.push({ v, won: d.won(f), bb: h.net / h.bb }); });
+    const rows = d.buckets.map(([lo, hi, label]) => {
+      const xs = items.filter((x) => x.v >= lo && x.v < hi);
+      return { label, n: xs.length, won: xs.filter((x) => x.won).length, avg: xs.length ? sum(xs.map((x) => x.bb)) / xs.length : 0 };
+    }).filter((r) => r.n);
+    return { ...d, n: items.length, median: median(items.map((x) => x.v)), rows };
+  });
+}
+function sizesHTML(list) {
+  const kinds = betSizes(list).filter((x) => x.n);
+  if (!kinds.length) return '';
+  return `<section class="sec"><div class="sec-h"><h2>Your bet sizes</h2></div>
+    <p class="sec-note">How big you usually bet, and how each size has done. “Won at once” means everyone folded to it. The average is your result for the whole hand, in big blinds.</p>
+    ${kinds.map((x) => `<p class="set-sub">${esc(x.name)}</p>
+      <p class="help sz-help">${esc(x.what)}. Usually ${esc(x.unit(x.median))}, from <span class="nw">${esc(plural(x.n, x.noun[0], x.noun[1]))}</span>.</p>
+      <div class="sz-tbl">${tableHTML(['Size', 'Share', 'Won at once', 'Average'], x.rows.map((r) => [r.label, pct(r.n / x.n), pct(r.won / r.n), { t: `${bbFmt(r.avg)} bb`, cls: pol(r.avg) }]), [1, 2, 3])}</div>`).join('')}</section>`;
+}
+
+/* ---------- where you win and lose: each hand by how far you went in it */
+const END_NAMES = ['Before the flop', 'On the flop', 'On the turn', 'On the river', 'At showdown'];
+function whereStats(list) {
+  const rows = END_NAMES.map((name, i) => ({ i, name, n: 0, bb: 0 }));
+  let N = 0;
+  list.forEach((h) => { if (!(h.bb > 0)) return; const r = rows[heroFacts(h).end]; r.n++; r.bb += h.net / h.bb; N++; });
+  return { N, rows: rows.map((r) => ({ ...r, per100: N ? (r.bb / N) * 100 : 0, avg: r.n ? r.bb / r.n : 0 })) };
+}
+function whereHTML(list) {
+  const w = whereStats(list);
+  if (!w.N) return '';
+  const total = sum(w.rows.map((r) => r.per100));
+  return `<section class="sec"><div class="sec-h"><h2>Where you win and lose</h2></div>
+    <p class="sec-note">A hand ends for you where you fold, where everyone else folds, or at a showdown. Each bar is what the hands that ended there add to your win rate, in big blinds per 100 hands. Together they make ${esc(bbFmt(total))} bb/100.</p>
+    ${hbarsHTML(w.rows.filter((r) => r.n).map((r) => ({ name: r.name, value: r.per100, sub: `${plural(r.n, 'hand')}, ${bbFmt(r.avg, 2)} bb a hand on average` })), (v) => bbFmt(v) + ' bb/100')}
+    <p class="help" style="margin-top:10px">Before the flop includes the blinds you post and fold, so it’s usually below zero.</p></section>`;
+}
+
+/* ---------- stack depth: your win rate by the stack you started the hand with */
+const STACK_BUCKETS = [[-Infinity, 60, 'Short, under 60 bb'], [60, 140, 'Around 100, 60 to 140 bb'], [140, Infinity, 'Deep, over 140 bb']];
+const stackBucket = (bbs) => (bbs < 60 ? 0 : bbs <= 140 ? 1 : 2);
+function stackStats(list) {
+  const g = STACK_BUCKETS.map(([, , name]) => ({ name, hands: [] }));
+  list.forEach((h) => { const s = heroFacts(h).stackBB; if (s != null && h.bb > 0) g[stackBucket(s)].hands.push(h); });
+  const N = sum(g.map((x) => x.hands.length));
+  return { N, groups: g.map((x) => ({ name: x.name, ...rateOf(x.hands) })) };
+}
+const rangeText = (r) => `likely between ${bbFmt(r.wr - Z95 * r.se)} and ${bbFmt(r.wr + Z95 * r.se)}`;
+function stackHTML(list) {
+  const s = stackStats(list);
+  if (!s.N) return '';
+  return `<section class="sec"><div class="sec-h"><h2>Stack depth</h2></div>
+    <p class="sec-note">Your win rate by the stack you started each hand with, in big blinds per 100 hands. Short stacks play fewer big pots after the flop; deep stacks play more.</p>
+    ${hbarsHTML(s.groups.filter((g) => g.n).map((g) => ({ name: g.name, value: g.wr, sub: `${plural(g.n, 'hand')} (${pct(g.n / s.N)}), ${rangeText(g)}` })), (v) => bbFmt(v) + ' bb/100')}</section>`;
+}
+
+/* ---------- win rate by stake */
+function stakeStats(list) {
+  const m = new Map();
+  list.forEach((h) => {
+    if (!(h.bb > 0)) return;
+    const k = `${h.cur}|${h.sb}|${h.bb}`;
+    if (!m.has(k)) m.set(k, { cur: h.cur, sb: h.sb, bb: h.bb, hands: [] });
+    m.get(k).hands.push(h);
+  });
+  return [...m.values()].sort((a, b) => a.bb - b.bb || String(a.cur).localeCompare(String(b.cur)))
+    .map((g) => ({ label: `${blind(g.sb, g.cur)}/${blind(g.bb, g.cur)}`, cur: g.cur, sb: g.sb, bb: g.bb, ...rateOf(g.hands) }));
+}
+function stakesHTML(list) {
+  const rows = stakeStats(list);
+  if (!rows.length) return '';
+  const few = rows.filter((r) => r.n < 2000).length;
+  return `<section class="sec"><div class="sec-h"><h2>Win rate by stake</h2></div>
+    <p class="sec-note">Big blinds per 100 hands at each stake. The range is where your true win rate probably is; it narrows as you play more hands at that stake.</p>
+    ${hbarsHTML(rows.map((r) => ({ name: r.label, value: r.wr, sub: `${plural(r.n, 'hand')}, ${rangeText(r)}` })), (v) => bbFmt(v) + ' bb/100')}
+    ${few ? `<p class="help" style="margin-top:10px">Under a few thousand hands, a range this wide is normal. Before moving up, look for a range that sits clearly above zero at the stake below.</p>` : ''}</section>`;
+}
+
+/* ---------- search your hands: by your cards, seat, result, how the hand ended, and pot size.
+   Searches the hands that match the filters at the top; tap one to replay it. */
+const HAND_SEARCH0 = () => ({ cards: '', seat: 'all', result: 'all', went: 'all', pot: 0, shown: 50 });
+const SEARCH_CHOICES = {
+  seat: ['Seat', [['all', 'Any seat'], ...POS_GROUPS.map((k) => [k, k])]],
+  result: ['Result', [['all', 'Any result'], ['won', 'Won'], ['lost', 'Lost']]],
+  went: ['How it ended', [['all', 'Any ending'], ['sd', 'Showdown'], ['nosd', 'No showdown'], ['allin', 'You were all in']]],
+  pot: ['Pot size', [[0, 'Any pot'], [20, '20+ bb'], [50, '50+ bb'], [100, '100+ bb']]],
+};
+function searchMatcher(q) {
+  const set = q.cards.trim() ? expandRange(q.cards) : null;
+  return (h) => {
+    if (set && !set.has(handClass(h))) return false;
+    if (q.seat !== 'all' && POS_GROUP[heroPos(h)] !== q.seat) return false;
+    if (q.result === 'won' && !(h.net > 0)) return false;
+    if (q.result === 'lost' && !(h.net < 0)) return false;
+    if (q.went !== 'all') {
+      const f = heroFacts(h);
+      if (q.went === 'sd' ? !f.sd : q.went === 'nosd' ? f.sd : !f.allin) return false;
+    }
+    if (q.pot > 0 && !(h.bb > 0 && h.pot / h.bb >= q.pot - 1e-9)) return false;
+    return true;
+  };
+}
+/** Newest first. */
+function searchHands(list, q) { return list.filter(searchMatcher({ ...HAND_SEARCH0(), ...q })).reverse(); }
+
+function searchResultsHTML() {
+  const sc = handScope();
+  if (!sc) return '';
+  const q = UI.handSearch;
+  if (q.cards.trim() && !expandRange(q.cards).size) return '<p class="help hs-count">Those cards didn’t read as a hand. Try AK, QQ+, T9s or AJo.</p>';
+  const found = searchHands(sc.list, q);
+  if (!found.length) return '<p class="help hs-count">No hands match. Try fewer choices.</p>';
+  const rt = handRater(sc.map);
+  const bbs = sum(found.filter((h) => h.bb > 0).map((h) => h.net / h.bb));
+  const shown = found.slice(0, q.shown), ids = shown.map((h) => h.id);
+  return `<p class="help hs-count">${esc(plural(found.length, 'hand'))}: ${esc(money(sum(found.map((h) => h.net * rt(h))), { sign: true }))}, ${esc(bbFmt(bbs))} bb in all.</p>
+    <div class="hh-list">${shown.map((h) => handRowHTML(h, rt, ids)).join('')}</div>
+    ${found.length > shown.length ? `<button class="btn secondary" style="margin-top:12px" data-act="search-more">Show ${Math.min(50, found.length - shown.length)} more</button>` : ''}`;
+}
+function searchChipsHTML() {
+  const q = UI.handSearch;
+  return Object.entries(SEARCH_CHOICES).map(([k, [label, opts]]) => `<div class="chips hs-chips" role="group" aria-label="${esc(label)}">${opts
+    .map(([v, t]) => `<button type="button" class="chip" data-act="search-set" data-k="${k}" data-v="${v}" aria-pressed="${String(q[k]) === String(v)}">${esc(t)}</button>`).join('')}</div>`).join('');
+}
+function openSearch() {
+  const sc = handScope();
+  if (!sc) return;
+  if (!UI.handSearch) UI.handSearch = HAND_SEARCH0();
+  UI.handSearch.shown = 50;
+  openSheet({
+    title: 'Search your hands',
+    body: `<p class="help" style="margin:0 0 12px">Searching ${esc(plural(sc.list.length, 'hand'))} (${esc(scopePhrase())}).</p>
+      <div class="field"><label class="lbl" for="hs-cards">Your cards</label>
+        <input class="in" id="hs-cards" data-search-cards autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="AK, QQ+, T9s" value="${esc(UI.handSearch.cards)}">
+        <p class="help" style="margin:6px 0 0">AK means suited or not. Add s or o for one kind, and + for that hand and better, like QQ+ or ATs+.</p></div>
+      <div id="hs-chips">${searchChipsHTML()}</div>
+      <div id="hs-res">${searchResultsHTML()}</div>`,
+  });
+}
+function refreshSearch(chips) {
+  const r = document.getElementById('hs-res');
+  if (r) r.innerHTML = searchResultsHTML();
+  const c = chips && document.getElementById('hs-chips');
+  if (c) c.innerHTML = searchChipsHTML();
+}
+const searchTyped = debounce(() => refreshSearch(false), 200);
+document.addEventListener('input', (e) => {
+  const t = e.target.closest && e.target.closest('[data-search-cards]');
+  if (!t || !UI.handSearch) return;
+  UI.handSearch.cards = t.value.slice(0, 80); UI.handSearch.shown = 50;
+  searchTyped();
+});
+/** At the top of Hand stats. */
+const searchBtnHTML = () => `<button class="hs-open" data-act="search-open">${ICON.search}<span>Search your hands</span></button>`;
+
+/** A row of links at the top of Hand stats that jump to each section, as the view is long. */
+const JUMPS = [['Win rate', 'Win rate over time'], ['Stakes', 'Win rate by stake'], ['Seats', 'By seat'], ['Stats', 'Your hand stats'], ['Steals', 'Steals and blinds'],
+  ['Leaks', 'Leaks to fix'], ['Starting hands', 'Starting hands'], ['Opens', 'Your opens'], ['Sizes', 'Your bet sizes'], ['Streets', 'Where you win and lose'],
+  ['Showdown', 'Showdown lines'], ['Stacks', 'Stack depth'], ['All-in luck', 'All-in luck'], ['After a loss', 'After a big loss'], ['Rake', 'Rake you pay'], ['Biggest', 'Biggest hands']];
+function jumpsHTML(body) {
+  const there = JUMPS.filter(([, h]) => body.includes(`<h2>${h}</h2>`) || body.includes(`<h2>${esc(h)}</h2>`));
+  if (there.length < 4) return '';
+  return `<nav class="chips jumps" aria-label="Jump to">${there.map(([t, h]) => `<button type="button" class="chip" data-act="jump" data-to="${esc(h)}">${esc(t)}</button>`).join('')}</nav>`;
+}
+function jumpTo(title) {
+  const h = $$('.sec h2').find((x) => x.textContent === title);
+  if (!h) return;
+  const rail = document.querySelector('.rail');
+  const off = rail ? rail.getBoundingClientRect().height : 0;
+  window.scrollTo({ top: h.closest('.sec').getBoundingClientRect().top + window.scrollY - off - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+Object.assign(ACTIONS, {
+  'search-open': () => openSearch(),
+  'search-set': (el) => { const k = el.dataset.k; UI.handSearch[k] = k === 'pot' ? Number(el.dataset.v) : el.dataset.v; UI.handSearch.shown = 50; refreshSearch(true); },
+  'search-more': () => { UI.handSearch.shown += 50; refreshSearch(false); },
+  jump: (el) => jumpTo(el.dataset.to),
 });
 
 /* ---------- start (last, so every module above has loaded) */
