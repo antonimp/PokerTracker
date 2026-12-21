@@ -18,6 +18,7 @@ and your sessions are stored only on your phone.
 - Your bankroll split between cash and each site, with rakeback and moves between sites
 - Log any amount in pounds, dollars or euros; totals stay in pounds, using the European Central Bank's daily rate from the day you played (fetched from the free Frankfurter API)
 - Import your own results from CoinPoker and Unibet hand history files: one session per sitting, with hands, buy-ins and times, and duplicates skipped (files are read on your phone and never uploaded)
+- Copied hands: the Unibet phone app only copies one hand at a time, so one tap adds each copied hand to a pile that's kept until you import it in one go
 - Imported hands are kept for your own analysis: results by seat with VPIP and PFR, a starting-hand grid, an all-in luck graph that compares what you won with what your all-ins were worth, your biggest hands, and a hand replayer. Other players appear only as seats, never by name
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
 - A black, ivory and gold look with clear Manrope figures and Bodoni headings, plus a light version under Settings → Appearance

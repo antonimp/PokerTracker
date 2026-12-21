@@ -1088,6 +1088,18 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .ic .suit { display: inline-block; width: 0.74em; height: 0.74em; margin-left: 0.06em; vertical-align: -0.04em; }
 .ic.s-h, .ic.s-d { color: var(--suit-red); }
 
+/* copied hands: a pile of hands copied one at a time, imported together */
+.pile .pile-status:not(:empty) { margin-top: 14px; }
+.pile-count { margin: 0 0 8px; font-weight: 600; }
+.pile-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.pile-acts .btn + .btn { margin-top: 0; }
+.pile-paste { margin-top: 12px; }
+.pile-paste .help { display: block; margin: 0 0 8px; }
+.pile-bar { margin: 16px 0 0; padding: 14px 14px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); font-size: 14.5px; }
+.pile-bar p { margin: 0 0 12px; }
+.pile-bar .pile-acts { grid-template-columns: 1fr auto; }
+.pile-bar .pile-acts .btn.secondary { padding: 0 18px; }
+
 </style>
 </head>
 <body>
@@ -1103,7 +1115,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -2257,7 +2269,7 @@ function installHintDue() {
   return ios && !standalone && location.protocol === 'https:' && STORAGE_OK && !DB.settings.installHintDone;
 }
 function bannersHTML() {
-  let h = '';
+  let h = pileBarHTML();
   if (installHintDue()) h += note('info', 'Add Stacked to your Home Screen: in Safari, tap the three dots by the address bar, then Share, then Add to Home Screen. Open it from that icon from now on. Sessions you log in a Safari tab stay in Safari and don’t move to the Home Screen app.', [['install-done', 'Got it']]);
   if (!STORAGE_OK) h += note('warn', "This copy can't save anything to your phone, so new sessions disappear when you close it. Open the app from its Home Screen icon to keep your data.");
   const lim = Number(DB.settings.goals.lossLimit);
@@ -2709,7 +2721,8 @@ function openAddMenu() {
       ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}
       <button class="btn secondary tall" data-act="study-add">Log study time<span class="sub">Videos, reading, solver work or hand reviews</span></button>
       <button class="btn secondary tall" data-act="add-expense">Log an expense<span class="sub">Training, coaching, travel and other poker costs</span></button>
-      <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your results from CoinPoker or Unibet files</span></button>`,
+      <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your results from CoinPoker or Unibet files</span></button>
+      <button class="btn secondary tall" data-act="pile-add">Add a copied hand<span class="sub">${pileCount() ? `${esc(plural(pileCount(), 'hand'))} waiting to import` : 'For hands copied one at a time in the Unibet app'}</span></button>`,
   });
 }
 
@@ -3841,7 +3854,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, replayTableHTML, seatPlaces, handScope, seatStats, parseHH };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -5920,12 +5933,13 @@ function openImport() {
     title: 'Import hand histories', tall: true,
     body: `<p class="help" style="margin:0 0 16px">Bring in your results from CoinPoker and Unibet hand history files. You get one session for each time you played, and each hand is kept on this phone for stats by seat and replays. Other players are kept as seats, not names.</p>
       <label class="btn primary file-btn">Choose files<input type="file" multiple accept=".txt,text/plain" data-import-files></label>
-      <details class="more" style="margin-top:12px"><summary>Or paste hand histories${ICON.chev}</summary>
+      ${pileBlockHTML()}
+      <details class="more" style="margin-top:12px"><summary>Or paste several hands at once${ICON.chev}</summary>
         <textarea class="in" data-import-text rows="6" placeholder="Paste the text of one or more hands"></textarea>
         <button type="button" class="btn secondary" style="margin-top:10px" data-act="import-paste">Read pasted hands</button></details>
       <p class="set-sub">Getting the files</p>
       <p class="help"><strong>CoinPoker:</strong> in the CoinPoker app, tap your profile picture, then Hand History. Hands are grouped by session, and each session can be exported as text.</p>
-      <p class="help"><strong>Unibet:</strong> on a computer, the Unibet client saves files to Documents › Unibet Poker › History › Exports. Hands you export from its History tab go in the Manual folder. Add the tournament summary files too to bring in Power Spins and tournaments.</p>
+      <p class="help"><strong>Unibet:</strong> the phone app copies one hand at a time, so use Copied hands above. On a computer, the Unibet client can save every hand for you: tap the gear at the bottom right, then under General turn on Store hand history locally (only some countries have it). Hands then go to Documents › Unibet Poker › History › Exports › Automatic, and ones you export from its History tab go in the Manual folder. Add the tournament summary files too to bring in Power Spins and tournaments.</p>
       <p class="help">Save the files to iCloud Drive, or AirDrop them to your phone, then choose them here. You can pick several at once, and hands you’ve already imported are skipped.</p>`,
   });
 }
@@ -5975,6 +5989,7 @@ function showImportPreview(results, unknown = 0) {
   if (info.guessed) notes.push('Some times in these files had no time zone, so they’re read as your phone’s time. Check the start and finish times look right.');
   if (unknown && drafts.length) notes.push(`${unknown === 1 ? 'One file wasn’t' : `${unknown} files weren’t`} a CoinPoker or Unibet hand history, so ${unknown === 1 ? 'it was' : 'they were'} skipped.`);
   const none = !drafts.length;
+  if (none) pilePrune();
   openSheet({
     title: none ? 'Nothing new to import' : 'Check before importing', tall: true,
     body: `<form class="form" data-form="import" novalidate>
@@ -6004,19 +6019,21 @@ function applyImport(form) {
   const keep = [...(UI.importDetails || new Map()).values()].filter((d) => ids.has(d.id)).concat(UI.importFill || []);
   UI.importDetails = null; UI.importFill = null;
   save();
+  pilePrune();
   closeAllSheets();
   UI.tab = 'sessions'; UI.sessView = 'list';
   render();
   window.scrollTo(0, 0);
   const total = sum(picked.map((d) => d.net * rate(d.cur)));
   toast(`Imported ${plural(picked.length, 'session')}: ${money(total, { sign: true })}`);
-  if (keep.length) putHands(keep).then(() => render()).catch(() => toast('Your sessions were imported, but this phone wouldn’t store the hands for replays.'));
+  if (keep.length) putHands(keep).then(() => { pilePrune(); render(); }).catch(() => toast('Your sessions were imported, but this phone wouldn’t store the hands for replays.'));
   if (picked.some((d) => d.cur !== base())) syncFx(true);
 }
 /** Re-importing files whose sessions are already here: just add their hands. */
 async function fillHands(fill) {
   try {
     await putHands(fill);
+    pilePrune();
     openSheet({ title: 'Hands added', body: `<p class="help" style="margin:0 0 14px">Every session in these files is already in Stacked. Their ${plural(fill.length, 'hand')} are now in your stats by seat, the starting-hand grid, all-in luck and the replayer, in Stats.</p><button type="button" class="btn primary" data-act="hands-see">See your hand stats</button>` });
     render();
   } catch (e) { toast('This phone wouldn’t store the hands. Try again, or check you have free space.'); }
@@ -7197,6 +7214,137 @@ Object.assign(ACTIONS, {
     refreshReplay();
     const sh = $$('.sheet.show').pop();
     if (sh) sh.querySelector('.sheet-body').scrollTop = 0;
+  },
+});
+
+/* ---------- copied hands
+   The Unibet app only copies one hand at a time. Each tap of "Add copied hand" reads the clipboard and puts the hand
+   on a pile, which is kept on the phone (so switching apps or closing Stacked loses nothing) until it's imported in one go. */
+const PILE_KEY = 'stacked.pile.v1';
+function pileLoad() {
+  try {
+    const p = JSON.parse(window.localStorage.getItem(PILE_KEY) || 'null');
+    if (p && Array.isArray(p.items)) return { items: p.items.filter((x) => x && typeof x.text === 'string' && Array.isArray(x.ids)) };
+  } catch (e) { /* a damaged pile starts again empty */ }
+  return { items: [] };
+}
+let PILE = pileLoad();
+function pileSave() {
+  try {
+    if (PILE.items.length) window.localStorage.setItem(PILE_KEY, JSON.stringify(PILE));
+    else window.localStorage.removeItem(PILE_KEY);
+  } catch (e) { toast('This phone wouldn’t keep the copied hands. Import them now.'); }
+}
+function pileCount() { return PILE.items.reduce((n, x) => n + (x.n || 1), 0); }
+function pileIds() { return new Set(PILE.items.flatMap((x) => x.ids)); }
+
+/** A hand counts as already in Stacked once its details are stored. A hand from a session imported before 1.8 has no
+ *  details yet, so it can still go on the pile: importing it then adds the hand without adding the session twice. */
+function pileAdd(text) {
+  const t = String(text || '').trim();
+  if (!t) { toast('Nothing is copied. Copy a hand in the Unibet app first.'); return false; }
+  const r = parseHH(t);
+  const hands = r ? r.hands.map((h) => h.id) : [];
+  const tours = r ? r.tourneys.map((x) => x.id) : [];
+  if (!hands.length && !tours.length) { toast('That isn’t a hand history. In the Unibet app, open the hand and copy it.'); return false; }
+  const inPile = pileIds(), stored = storedIds();
+  const sessIds = new Set(DB.sessions.flatMap((s) => (s.imp ? s.imp.ids : [])));
+  const done = (id) => stored.has(id) || (tours.includes(id) && sessIds.has(id));
+  const fresh = [...hands, ...tours].filter((id) => !inPile.has(id) && !done(id));
+  if (!fresh.length) {
+    toast([...hands, ...tours].every(done) ? 'That hand is already in Stacked.' : 'You’ve already added that hand.');
+    return false;
+  }
+  const n = hands.filter((id) => fresh.includes(id)).length || 1;
+  PILE.items.push({ ids: fresh, n, site: r.site, text: t, at: Date.now() });
+  pileSave();
+  toast(`${n === 1 ? 'Hand' : plural(n, 'hand')} added. ${plural(pileCount(), 'hand')} waiting.`);
+  pileRefresh();
+  return true;
+}
+/** After any import: drop what's now in Stacked. Hands from a session you unticked stay on the pile. */
+function pilePrune() {
+  if (!PILE.items.length) return;
+  const known = new Set([...storedIds(), ...DB.sessions.flatMap((s) => (s.imp ? s.imp.ids : []))]);
+  const before = PILE.items.length;
+  PILE.items = PILE.items.filter((x) => !x.ids.every((id) => known.has(id)));
+  if (PILE.items.length !== before) { pileSave(); pileRefresh(); }
+}
+function pileStatusHTML() {
+  const n = pileCount();
+  if (!n) return '';
+  return `<p class="pile-count">${esc(plural(n, 'hand'))} waiting</p>
+    <div class="pile-acts"><button type="button" class="btn secondary" data-act="pile-import">Import ${esc(plural(n, 'hand'))}</button><button type="button" class="btn quiet" data-act="pile-clear">Clear</button></div>`;
+}
+function pileBlockHTML() {
+  return `<div class="pile" data-pile>
+    <p class="set-sub">Copied hands</p>
+    <p class="help" style="margin:0 0 12px">The Unibet app copies one hand at a time. Copy a hand there, come back and tap Add copied hand. Stacked keeps them, even if you close it, until you import them. Import once you’ve added a whole session, so it comes in as one.</p>
+    <button type="button" class="btn secondary" data-act="pile-add">Add copied hand</button>
+    <div class="pile-paste" data-pile-paste hidden>
+      <label class="help" for="pile-text">Your phone didn’t let Stacked read what you copied. Press and hold in the box, then tap Paste.</label>
+      <textarea class="in" id="pile-text" data-pile-text rows="3" placeholder="Paste the hand here"></textarea>
+    </div>
+    <div class="pile-status" data-pile-status>${pileStatusHTML()}</div>
+  </div>`;
+}
+/** On Home while hands are waiting: one tap after you switch back from Unibet. */
+function pileBarHTML() {
+  const n = pileCount();
+  if (!n) return '';
+  return `<section class="pile-bar" aria-label="Copied hands">
+    <p><strong>${esc(plural(n, 'copied hand'))} waiting.</strong> Copy the next one in Unibet, then tap Add copied hand.</p>
+    <div class="pile-acts"><button type="button" class="btn primary" data-act="pile-add">Add copied hand</button><button type="button" class="btn secondary" data-act="pile-import">Import ${esc(String(n))}</button></div>
+  </section>`;
+}
+function pileRefresh() {
+  $$('[data-pile-status]').forEach((el) => { el.innerHTML = pileStatusHTML(); });
+  if (UI.tab === 'home') render();
+}
+/** When the clipboard can't be read, the hand can be pasted into a box instead. */
+function pileFallback() {
+  if (!document.querySelector('.sheet.show [data-pile]')) openImport();
+  setTimeout(() => {
+    const box = document.querySelector('.sheet.show [data-pile-paste]');
+    if (!box) return;
+    box.hidden = false;
+    const ta = box.querySelector('[data-pile-text]');
+    ta.scrollIntoView({ block: 'center' });
+    ta.focus();
+  }, 80);
+}
+document.addEventListener('paste', (e) => {
+  const ta = e.target.closest && e.target.closest('[data-pile-text]');
+  if (!ta) return;
+  setTimeout(async () => {
+    if (!HANDS) await loadHands();
+    if (pileAdd(ta.value)) ta.value = '';
+  }, 0);
+});
+
+Object.assign(ACTIONS, {
+  'pile-add': () => {
+    const cb = navigator.clipboard;
+    if (!cb || !cb.readText) { pileFallback(); return; }
+    // read straight away, while the tap still counts: iPhones then show their Paste button
+    cb.readText().then(async (t) => {
+      if (!HANDS) await loadHands();
+      pileAdd(t);
+    }).catch(() => pileFallback());
+  },
+  'pile-import': async () => {
+    if (!PILE.items.length) return;
+    if (!HANDS) await loadHands();
+    importTexts(PILE.items.map((x) => x.text));
+  },
+  'pile-clear': async () => {
+    const n = pileCount();
+    const k = await dialog({ title: `Clear ${plural(n, 'copied hand')}?`, text: 'They haven’t been imported, so you’d need to copy them again.', buttons: [['cancel', 'Keep them'], ['ok', 'Clear', 'danger']] });
+    if (k !== 'ok') return;
+    PILE.items = [];
+    pileSave();
+    pileRefresh();
+    toast('Copied hands cleared.');
   },
 });
 
