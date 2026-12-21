@@ -50,6 +50,7 @@ html[data-theme="light"] {
   --gold: #8C6A25;
   --loss: #B42318;
   --loss-wash: rgba(180, 35, 24, 0.09);
+  --suit-red: #C42B20;
   --gain-wash: rgba(176, 138, 62, 0.15);
   --s1: #2F6EB5;
   --s2: #B5652F;
@@ -88,6 +89,7 @@ html[data-theme="dark"] {
   --gold: #D4B06E;
   --loss: #EF6F5F;
   --loss-wash: rgba(239, 111, 95, 0.13);
+  --suit-red: #F0776B;
   --gain-wash: rgba(212, 176, 110, 0.13);
   --s1: #6A9AE8;
   --s2: #D9824C;
@@ -1018,6 +1020,74 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .ms-l { margin-top: 8px; font-size: 13.5px; line-height: 1.25; font-weight: 560; }
 .ms-d { margin-top: 2px; font-size: 12px; color: var(--ink-2); }
 
+/* ---------- imported hands: lists, the starting-hand grid, the replayer */
+.legend i.dash { height: 0; border-top: 2px dashed var(--ink-2); background: none; }
+.hh-list { margin-top: 6px; }
+.hh-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); }
+.hh-row:active { background: var(--seg); }
+.hh-cards { display: flex; gap: 3px; flex: none; min-width: 51px; }
+.hh-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hh-t { font-size: 16px; font-weight: 560; }
+.hh-t .badge { margin-left: 8px; vertical-align: 1px; }
+.hh-s { font-size: 13.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hh-row .samt small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); text-align: right; }
+.hg { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; margin-top: 14px; }
+.hg-c { aspect-ratio: 1; min-width: 0; display: grid; place-items: center; border-radius: 3px; font-size: 9.5px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; padding: 0; overflow: hidden; }
+.hg-c.empty { background: transparent; color: var(--ink-3); opacity: 0.55; box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 360px) { .hg-c { font-size: 8.5px; } }
+.hg-key { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.hg-key i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--loss), var(--raised) 50%, var(--up)); box-shadow: inset 0 0 0 1px var(--line); }
+.pc.xs { width: 19px; height: 26px; font-size: 10.5px; border-radius: 3px; }
+.pc.xs .suit { width: 8px; height: 8px; margin-top: 1px; }
+.pc.back { background: repeating-linear-gradient(45deg, var(--seg-on) 0 3px, var(--seg) 3px 6px); border: 1px solid var(--line-strong); }
+.pc.slot { background: transparent; border: 1px dashed var(--line-strong); }
+.rp-table { position: relative; width: 100%; aspect-ratio: 1.15; margin: 12px 0 4px; }
+.rp-felt { position: absolute; inset: 14% 12.5%; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--up) 45%, transparent); background: color-mix(in srgb, var(--up) 4%, var(--raised)); }
+.rp-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.rp-pot { font-size: 13.5px; font-weight: 600; color: var(--gold); min-height: 17px; font-variant-numeric: tabular-nums; }
+.rp-board { display: flex; gap: 3px; }
+.rp-seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; padding: 5px 6px 4px; border-radius: 10px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line-strong); text-align: center; }
+.rp-seat.me { box-shadow: inset 0 0 0 1.5px var(--up); }
+.rp-seat.now { box-shadow: inset 0 0 0 2px var(--ink); }
+.rp-seat.me.now { box-shadow: inset 0 0 0 2px var(--up), 0 0 0 3px color-mix(in srgb, var(--up) 25%, transparent); }
+.rp-seat.out { box-shadow: inset 0 0 0 1px var(--line); }
+.rp-seat.out > * { opacity: 0.38; }
+/* each bet sits against the side of its player's box that faces the middle */
+.rp-seat > .rp-bet.up { left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); }
+.rp-seat > .rp-bet.down { left: 50%; top: calc(100% + 5px); transform: translateX(-50%); }
+.rp-seat > .rp-bet.right { left: calc(100% + 5px); top: 50%; transform: translateY(-50%); }
+.rp-seat > .rp-bet.left { right: calc(100% + 5px); top: 50%; transform: translateY(-50%); }
+.rp-seat > .rp-bet.up-r { left: 55%; bottom: calc(100% + 5px); }
+.rp-seat > .rp-bet.up-l { right: 55%; bottom: calc(100% + 5px); }
+.rp-seat > .rp-bet.down-r { left: 55%; top: calc(100% + 5px); }
+.rp-seat > .rp-bet.down-l { right: 55%; top: calc(100% + 5px); }
+.rp-seat.bet-up .rp-btn { top: auto; bottom: -7px; }
+/* 7 to 10 players: a taller table */
+.rp-table.big { aspect-ratio: 0.84; }
+.rp-table.big .rp-felt { inset: 10% 11.5%; border-radius: 38%; }
+.rp-cards { display: flex; gap: 2px; }
+.rp-name { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.rp-name small { margin-left: 4px; font-weight: 500; color: var(--ink-2); }
+.rp-seat.me .rp-name { color: var(--gold); }
+.rp-stack { font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rp-btn { position: absolute; right: -7px; top: -7px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--page); font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+.rp-bet { position: absolute; padding: 2px 7px; border-radius: 10px; background: var(--page); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--up) 60%, transparent); color: var(--ink); font-size: 11.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-desc { margin: 8px 0 0; min-height: 44px; font-size: 17px; line-height: 1.35; font-weight: 560; text-align: center; }
+.rp-ctrl { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
+.rp-ctrl button { width: 48px; height: 48px; border-radius: 24px; background: var(--seg); color: var(--ink); display: grid; place-items: center; }
+.rp-ctrl button svg { width: 22px; height: 22px; }
+.rp-ctrl button:disabled { opacity: 0.35; }
+.rp-count { min-width: 64px; text-align: center; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rp-log { list-style: none; margin: 20px 0 0; padding: 0; }
+.rp-log li.rp-st { margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.rp-log button { display: block; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; font-size: 15px; color: var(--ink); }
+.rp-log button[aria-current="true"] { background: var(--seg); font-weight: 600; }
+
+/* a card inside a sentence: rank plus the same suit shape the cards use */
+.ic { white-space: nowrap; font-weight: 600; }
+.ic .suit { display: inline-block; width: 0.74em; height: 0.74em; margin-left: 0.06em; vertical-align: -0.04em; }
+.ic.s-h, .ic.s-d { color: var(--suit-red); }
+
 </style>
 </head>
 <body>
@@ -1033,7 +1103,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1910,7 +1980,7 @@ function lineChart(host, cfg) {
     series.filter((s) => s.quiet).forEach((s) => { g += `<path class="ln quiet" d="${P(s.pts)}" style="stroke:${s.color}"/>`; });
     live.forEach((s) => {
       if (cfg.wash) g += `<path d="${A(s.pts)}" style="fill:${s.color};opacity:0.1"/>`;
-      g += `<path class="ln" d="${P(s.pts)}" style="stroke:${s.color}"/>`;
+      g += `<path class="ln" d="${P(s.pts)}" style="stroke:${s.color}${s.dash ? ';stroke-dasharray:6 5' : ''}"/>`;
     });
     if (cfg.endLabels) {
       const labs = live.map((s) => {
@@ -2060,7 +2130,7 @@ function columnChart(host, cfg) {
 }
 
 /* ---------- horizontal diverging bars, built in HTML so long names wrap and stay readable */
-function hbarsHTML(rows) {
+function hbarsHTML(rows, fmt = (v) => money(v, { sign: true })) {
   if (!rows.length) return '';
   const vals = rows.map((r) => r.value);
   const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
@@ -2069,7 +2139,7 @@ function hbarsHTML(rows) {
   return `<div class="hbars">${rows.map((r) => {
     const w = (Math.abs(r.value) / span) * 100;
     const left = r.value >= 0 ? z : z - w;
-    return `<div class="hb"><div class="hb-top"><span class="hb-name">${esc(r.name)}</span><span class="hb-val ${pol(r.value)}">${esc(money(r.value, { sign: true }))}</span></div>
+    return `<div class="hb"><div class="hb-top"><span class="hb-name">${esc(r.name)}</span><span class="hb-val ${pol(r.value)}">${esc(fmt(r.value))}</span></div>
       <div class="hb-track" aria-hidden="true"><span class="hb-zero" style="left:${z.toFixed(2)}%"></span>${isZero(r.value) ? '' : `<span class="hb-bar ${pol(r.value)}" style="left:${left.toFixed(2)}%;width:${w.toFixed(2)}%"></span>`}</div>
       <div class="hb-sub">${esc(r.sub)}</div></div>`;
   }).join('')}</div>`;
@@ -2165,6 +2235,7 @@ function mountCharts() {
       else if (kind === 'bank') drawBank(h);
       else if (kind === 'luck') drawLuck(h);
       else if (kind === 'sim') drawSim(h);
+      else if (kind === 'allin') drawAllin(h);
       else if (kind === 'study-h' || kind === 'study-p') drawStudy(h, kind);
     } catch (e) { console.error(e); h.innerHTML = '<p class="help">This chart could not be drawn.</p>'; }
   });
@@ -2423,6 +2494,7 @@ function statsHTML() {
     ['bb/100', cs.bb100 == null ? '—' : (cs.bb100 > 0 ? '+' : cs.bb100 < 0 ? '\u2212' : '') + Math.abs(cs.bb100).toFixed(1), cs.bb100 == null ? 'Log hands played to see it' : `${cs.hands.toLocaleString(LOCALE)} hands`, cs.bb100 == null ? '' : pol(cs.bb100)],
     ['Average buy-in', money(cs.avgIn), `Rebuy in ${pct(cs.rebuyRate)} of sessions`],
   ])}</section>` : ''}
+  ${handsSectionHTML()}
   ${ts ? `<section class="sec"><div class="sec-h"><h2>Tournaments and sit & gos</h2></div>${kvHTML([
     ['Profit', money(ts.profit, { sign: true }), `${plural(ts.n, 'event')}, ${plural(ts.entries, 'entry', 'entries')}`, pol(ts.profit)],
     ['ROI', ts.roi == null ? '—' : (ts.roi > 0 ? '+' : ts.roi < 0 ? '\u2212' : '') + Math.abs(ts.roi * 100).toFixed(0) + '%', 'Return on buy-ins', ts.roi == null ? '' : pol(ts.roi)],
@@ -2764,7 +2836,7 @@ function sessionFormHTML(m, mode) {
     <div class="field"><label class="lbl" for="f-tags">Tags</label><input class="in" id="f-tags" data-f="tags" value="${esc(m.tags.join(', '))}" autocapitalize="off" placeholder="e.g. bomb pots, deep stack"><div class="chips" data-chips="tags">${tagChipsHTML()}</div><p class="help">Separate tags with commas. Stats can break your results down by tag.</p></div>
     <div class="field"><label class="lbl" for="f-notes">Notes</label><textarea class="in" id="f-notes" data-f="notes" rows="3" placeholder="Hands to review, how you played, who was there">${esc(m.notes)}</textarea></div></details>
     <details class="more"${m.review ? ' open' : ''}><summary>Review${ICON.chev}</summary>${reviewFieldsHTML(m.review, 'f')}</details>`}
-  ${edit ? `<div class="field"><span class="lbl">Hands from this session</span><div data-session-hands="${esc(m.id)}">${sessionHandsHTML(m.id)}</div></div>` : ''}
+  ${edit ? `<div class="field"><span class="lbl">Hands from this session</span>${sessionReplayHTML(m.id)}<div data-session-hands="${esc(m.id)}">${sessionHandsHTML(m.id)}</div></div>` : ''}
   <div class="form-actions">
     ${live ? '<button type="button" class="btn chipred" data-act="live-begin">Start the timer</button>' : `<button type="button" class="btn primary" data-act="save-session">${edit ? 'Save changes' : 'Save session'}</button>`}
     ${edit ? `<button type="button" class="btn secondary" data-act="add-like" data-id="${esc(m.id)}">Log another like this</button><button type="button" class="btn danger" data-act="delete-session" data-id="${esc(m.id)}">Delete session</button>` : ''}
@@ -3330,7 +3402,9 @@ async function shareOrDownload(name, text, type) {
   }
 }
 async function backup() {
-  const payload = JSON.stringify({ app: 'stacked', version: VERSION, exportedAt: new Date().toISOString(), data: { ...DB, live: DB.live } });
+  if (!HANDS) await loadHands();
+  const history = (HANDS || []).map(({ _pos, _pf, ...h }) => h);
+  const payload = JSON.stringify({ app: 'stacked', version: VERSION, exportedAt: new Date().toISOString(), data: { ...DB, live: DB.live }, ...(history.length ? { history } : {}) });
   const ok = await shareOrDownload(`stacked-backup-${ymd(Date.now())}.json`, payload, 'application/json');
   if (ok) {
     DB.settings.lastBackupMs = Date.now();
@@ -3352,6 +3426,10 @@ async function restoreFile(file) {
     text: `It’s from ${when} and has ${plural(incoming.sessions.length, 'session')}. Replace swaps everything on this phone for the backup. Merge adds any sessions you don’t already have.`,
     buttons: [['cancel', 'Cancel'], ['merge', 'Merge'], ['replace', 'Replace everything', 'primary']],
   });
+  const history = Array.isArray(obj.history) ? obj.history.filter((h) => h && typeof h.id === 'string' && Array.isArray(h.acts) && Array.isArray(h.seats)) : [];
+  if (k === 'replace' || k === 'merge') {
+    try { if (k === 'replace') await clearHands(); if (history.length) await putHands(history); } catch (e) { /* the sessions still come back */ }
+  }
   if (k === 'replace') {
     DB = incoming;
     DB.settings.msSeen = null; // milestones in the backup aren't news
@@ -3404,6 +3482,7 @@ async function deleteAll() {
   });
   if (k !== 'ok') return;
   DB = defaultDB();
+  await clearHands();
   UI.hide = false;
   UI.filters = NO_FILTERS();
   save();
@@ -3759,9 +3838,10 @@ function init() {
   if (STORAGE_OK && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   setTimeout(() => syncFx(false), 1200);
   setTimeout(queueMilestones, 1500); // a month that's ended can bring a milestone without any new entry
+  ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, replayTableHTML, seatPlaces, handScope, seatStats, parseHH };
 }
 
 /* ---------- hand notes */
@@ -5628,11 +5708,13 @@ function parseCoinPoker(text) {
     const share = splash > 0 && got > 0 && allGot > 0 ? splash * (got / allGot) : 0; // Splash goes to whoever wins the pot
     const dealt = lines.some((ln) => ln.startsWith(`Dealt to ${hero} [`));
     const net = round2(got + share - put);
-    out.hands.push({
+    const hh = {
       id: 'cp:' + m[1], ms: t0.ms, endMs, guessed: t0.guessed, table: (b.match(/^Table '([^']+)'/m) || [])[1] || '?',
       game: cpGame(m[2]), variant: '', bomb: /bomb/i.test(m[2]), sb, bb, cur: curOfText(m[3]) || 'USD',
       stack, net, dealt, active: dealt || put > 0 || net !== 0, // sitting out doesn't count toward the session's times
-    });
+    };
+    try { hh.detail = dealt ? cpDetail(hh, lines, hero) : null; } catch (e) { hh.detail = null; }
+    out.hands.push(hh);
   }
   return out;
 }
@@ -5678,11 +5760,13 @@ function parseUnibet(text) {
     const q = hero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const nr = b.match(new RegExp(`^Seat \\d+: ${q}: .*net result: (\\S+)`, 'm'));
     const dealt = new RegExp(`^Dealt to ${q} \\[`, 'm').test(b), net = nr ? round2(amountOf(nr[1])) : 0;
-    out.hands.push({
+    const hh = {
       id: 'ub:' + m[1], ms, endMs: null, guessed: false, table: (b.match(/^Table "([^"]+)"/m) || [])[1] || '?',
       game: ubGame(m[5]), variant: /banzai/i.test(m[5]) ? 'Banzai' : '', bomb: false, sb: amountOf(m[3]), bb: amountOf(m[4]),
       cur: curOfText(b) || 'EUR', stack: amountOf(seat[2]), net, dealt, active: dealt || !!nr,
-    });
+    };
+    try { hh.detail = dealt ? ubDetail(hh, b, hero) : null; } catch (e) { hh.detail = null; }
+    out.hands.push(hh);
   }
   return out;
 }
@@ -5834,7 +5918,7 @@ function openImport() {
   closeAllSheets();
   openSheet({
     title: 'Import hand histories', tall: true,
-    body: `<p class="help" style="margin:0 0 16px">Bring in your results from CoinPoker and Unibet hand history files. Only your own results are kept: one session for each time you played, with hands played, buy-ins and times.</p>
+    body: `<p class="help" style="margin:0 0 16px">Bring in your results from CoinPoker and Unibet hand history files. You get one session for each time you played, and each hand is kept on this phone for stats by seat and replays. Other players are kept as seats, not names.</p>
       <label class="btn primary file-btn">Choose files<input type="file" multiple accept=".txt,text/plain" data-import-files></label>
       <details class="more" style="margin-top:12px"><summary>Or paste hand histories${ICON.chev}</summary>
         <textarea class="in" data-import-text rows="6" placeholder="Paste the text of one or more hands"></textarea>
@@ -5874,6 +5958,16 @@ function importRowHTML(d, i) {
 function showImportPreview(results, unknown = 0) {
   const { drafts, info } = buildImport(results);
   UI.importDrafts = drafts;
+  // the full detail of every hand, to keep for stats by seat and replays
+  const details = new Map();
+  results.forEach((r) => r.hands.forEach((h) => { if (h.detail) details.set(h.id, h.detail); }));
+  UI.importDetails = details;
+  // hands from sessions imported before this version kept only totals: their details can be added now
+  const have = new Set(DB.sessions.flatMap((s) => (s.imp && s.format === 'cash' ? s.imp.ids : [])));
+  const stored = storedIds();
+  const fill = [...details.values()].filter((d) => have.has(d.id) && !stored.has(d.id));
+  UI.importFill = fill;
+  if (!drafts.length && fill.length) { fillHands(fill); return; }
   const notes = [];
   if (info.dup) notes.push(`Skipped ${plural(info.dup, 'hand or tournament', 'hands and tournaments')} you’d already imported.`);
   if (info.tour) notes.push(`Skipped ${plural(info.tour, 'CoinPoker tournament hand')}: for now only CoinPoker cash games can be imported.`);
@@ -5885,7 +5979,7 @@ function showImportPreview(results, unknown = 0) {
     title: none ? 'Nothing new to import' : 'Check before importing', tall: true,
     body: `<form class="form" data-form="import" novalidate>
       ${none ? `<p class="help" style="margin:0 0 14px">${esc(info.dup ? 'Everything in these files is already in Stacked.' : 'No CoinPoker or Unibet hands were found. Check that these are hand history text files from either site.')}</p>`
-    : `<p class="help" style="margin:0 0 6px">${esc(importSummary(info))} Times are in your phone’s time zone. Untick anything you don’t want.</p>
+    : `<p class="help" style="margin:0 0 6px">${esc(importSummary(info))} Times are in your phone’s time zone. Untick anything you don’t want.${fill.length ? ` ${plural(fill.length, 'hand')} from sessions you imported before ${fill.length === 1 ? 'is' : 'are'} added too, for stats by seat and replays.` : ''}</p>
       <div class="imp-list">${drafts.map(importRowHTML).join('')}</div>`}
       ${notes.map((n) => `<p class="help">${esc(n)}</p>`).join('')}
       ${none ? '<button type="button" class="btn secondary" data-act="close-sheet">Close</button>' : '<button type="button" class="btn primary" style="margin-top:14px" data-act="import-go" data-import-btn></button>'}
@@ -5906,6 +6000,9 @@ function applyImport(form) {
     DB.sessions.push(lockFx(cleanSession({ ...d.s, id: uid(), imp: { site: siteKey(d.site), ids: d.ids } }, base())));
   });
   UI.importDrafts = null;
+  const ids = new Set(picked.flatMap((d) => d.ids));
+  const keep = [...(UI.importDetails || new Map()).values()].filter((d) => ids.has(d.id)).concat(UI.importFill || []);
+  UI.importDetails = null; UI.importFill = null;
   save();
   closeAllSheets();
   UI.tab = 'sessions'; UI.sessView = 'list';
@@ -5913,9 +6010,19 @@ function applyImport(form) {
   window.scrollTo(0, 0);
   const total = sum(picked.map((d) => d.net * rate(d.cur)));
   toast(`Imported ${plural(picked.length, 'session')}: ${money(total, { sign: true })}`);
+  if (keep.length) putHands(keep).then(() => render()).catch(() => toast('Your sessions were imported, but this phone wouldn’t store the hands for replays.'));
   if (picked.some((d) => d.cur !== base())) syncFx(true);
 }
+/** Re-importing files whose sessions are already here: just add their hands. */
+async function fillHands(fill) {
+  try {
+    await putHands(fill);
+    openSheet({ title: 'Hands added', body: `<p class="help" style="margin:0 0 14px">Every session in these files is already in Stacked. Their ${plural(fill.length, 'hand')} are now in your stats by seat, the starting-hand grid, all-in luck and the replayer, in Stats.</p><button type="button" class="btn primary" data-act="hands-see">See your hand stats</button>` });
+    render();
+  } catch (e) { toast('This phone wouldn’t store the hands. Try again, or check you have free space.'); }
+}
 async function importTexts(texts) {
+  if (!HANDS) await loadHands();
   const parsed = texts.map(parseHH);
   const results = parsed.filter(Boolean);
   // one result per site, so hands from several files group together
@@ -5948,6 +6055,7 @@ Object.assign(ACTIONS, {
     importTexts([ta.value]);
   },
   'import-go': (el) => applyImport(el.closest('form')),
+  'hands-see': () => { closeAllSheets(); UI.tab = 'stats'; render(); const el = $$('.sec h2').find((h) => h.textContent === 'By seat'); if (el) el.scrollIntoView({ block: 'start' }); },
 });
 
 /* ---------- after-session review: three quick questions while the session is fresh */
@@ -6347,6 +6455,748 @@ Object.assign(ACTIONS, {
       setFormCurrency(f, s && s.currency ? s.currency : base());
       expenseFormUpdate(f);
     }
+  },
+});
+
+/* ---------- the details of each imported hand: seats, cards, actions and pots
+   Kept on this phone for stats by seat and starting hand, all-in luck, and hand replays.
+   Other players are kept only as seats and positions, never by name.
+   A hand record:
+     id, site, ms, game, bomb, sb, bb, cur, max (table size), btn (button seat), me (your seat),
+     seats [[seat, stack]] for everyone dealt in, cards {seat: 'AhKd'} (yours, and any shown),
+     b1 and b2 (board, and the second board when it was run twice), splash,
+     acts [[street, seat, kind, amount, allIn]] with street 0 to 3 and kind:
+       p blind or straddle, d dead money (ante), f fold, x check, c call (amount added), b bet,
+       r raise (to this street total), A all in (amount added), u uncalled bet returned
+     won {seat: amount collected}, pot, rake, net (your result), put (all you put in),
+     ai: for a Hold'em all-in against one player with their cards shown, { st, eq, exp }: the street the money went in,
+       your equity then, and the result you'd expect from it. */
+
+/* contributions, replayed from the actions: total put in by each seat, and what's still in front of them */
+function handFlow(rec) {
+  const put = {}, street = {};
+  let st = 0;
+  for (const [s0, seat, k, amt] of rec.acts) {
+    if (s0 !== st) { st = s0; for (const k2 of Object.keys(street)) street[k2] = 0; }
+    const cur = street[seat] || 0;
+    let add = 0;
+    if (k === 'p' || k === 'c' || k === 'b' || k === 'A') { add = amt; street[seat] = cur + amt; }
+    else if (k === 'd') add = amt;
+    else if (k === 'r') { add = amt - cur; street[seat] = amt; }
+    else if (k === 'u') { add = -amt; street[seat] = cur - amt; }
+    put[seat] = round2((put[seat] || 0) + add);
+  }
+  return put;
+}
+
+/* ---------- Hold'em hand strength and heads-up equity */
+const EQ_RANKS = '23456789TJQKA', EQ_SUITS = 'cdhs';
+function cardInt(c) { const r = EQ_RANKS.indexOf(String(c[0]).toUpperCase()), s = EQ_SUITS.indexOf(String(c[1]).toLowerCase()); return r < 0 || s < 0 ? -1 : r * 4 + s; }
+function cardsOf(str) { const out = []; for (let i = 0; i + 1 < (str || '').length; i += 2) out.push(cardInt(str.slice(i, i + 2))); return out; }
+function straightHigh(mask) {
+  for (let h = 12; h >= 4; h--) if (((mask >> (h - 4)) & 31) === 31) return h;
+  return (mask & 0x100f) === 0x100f ? 3 : -1; // five-high, the ace playing low
+}
+function topRanks(mask, n) { let v = 0, k = 0; for (let r = 12; r >= 0 && k < n; r--) if (mask & (1 << r)) { v = (v << 4) | r; k++; } return v; }
+const EV_CNT = new Int8Array(13), EV_SM = new Int32Array(4), EV_SC = new Int8Array(4);
+/** Score of the best five-card hand from 5 to 7 cards; a higher score is a better hand. */
+function evalHand(cs, n = cs.length) {
+  EV_CNT.fill(0); EV_SM.fill(0); EV_SC.fill(0);
+  let rm = 0;
+  for (let i = 0; i < n; i++) { const c = cs[i], r = c >> 2, s = c & 3; EV_CNT[r]++; rm |= 1 << r; EV_SM[s] |= 1 << r; EV_SC[s]++; }
+  // with seven cards, a flush rules out quads and full houses
+  for (let s = 0; s < 4; s++) if (EV_SC[s] >= 5) { const sf = straightHigh(EV_SM[s]); return sf >= 0 ? (8 << 20) | sf : (5 << 20) | topRanks(EV_SM[s], 5); }
+  let quad = -1, t1 = -1, t2 = -1, p1 = -1, p2 = -1, singles = 0;
+  for (let r = 12; r >= 0; r--) {
+    const c = EV_CNT[r];
+    if (c === 4) quad = r;
+    else if (c === 3) { if (t1 < 0) t1 = r; else if (t2 < 0) t2 = r; }
+    else if (c === 2) { if (p1 < 0) p1 = r; else if (p2 < 0) p2 = r; }
+    else if (c === 1) singles |= 1 << r;
+  }
+  if (quad >= 0) return (7 << 20) | (quad << 4) | topRanks(rm & ~(1 << quad), 1);
+  if (t1 >= 0 && (t2 >= 0 || p1 >= 0)) return (6 << 20) | (t1 << 4) | Math.max(t2, p1);
+  const st = straightHigh(rm);
+  if (st >= 0) return (4 << 20) | st;
+  if (t1 >= 0) return (3 << 20) | (t1 << 8) | topRanks(singles, 2);
+  if (p2 >= 0) return (2 << 20) | (p1 << 8) | (p2 << 4) | topRanks(rm & ~(1 << p1) & ~(1 << p2), 1);
+  if (p1 >= 0) return (1 << 20) | (p1 << 12) | topRanks(singles, 3);
+  return topRanks(singles, 5);
+}
+function strHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+/** Your share of the pot against one hand: exact with the flop or turn out, a fixed-seed simulation before the flop. */
+function equityHU(a, b, board, seedStr = '') {
+  const used = new Set([...a, ...b, ...board]);
+  const deck = [];
+  for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
+  const need = 5 - board.length;
+  const A = new Int32Array(7), B = new Int32Array(7);
+  A[0] = a[0]; A[1] = a[1]; B[0] = b[0]; B[1] = b[1];
+  board.forEach((c, i) => { A[2 + i] = c; B[2 + i] = c; });
+  let win = 0, tie = 0, n = 0;
+  const score = () => { const x = evalHand(A, 7), y = evalHand(B, 7); if (x > y) win++; else if (x === y) tie++; n++; };
+  const k0 = 2 + board.length;
+  if (need === 0) score();
+  else if (need === 1) { for (const c of deck) { A[k0] = B[k0] = c; score(); } }
+  else if (need === 2) {
+    for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) { A[k0] = B[k0] = deck[i]; A[k0 + 1] = B[k0 + 1] = deck[j]; score(); }
+  } else {
+    const rnd = mulberry32(strHash(seedStr) || 1);
+    const d = deck.slice();
+    for (let it = 0; it < 24000; it++) {
+      for (let k = 0; k < need; k++) { const j = k + Math.floor(rnd() * (d.length - k)); const t = d[k]; d[k] = d[j]; d[j] = t; A[k0 + k] = B[k0 + k] = d[k]; }
+      score();
+    }
+  }
+  return n ? (win + tie / 2) / n : 0.5;
+}
+/** All-in luck needs Hold'em, the money in before the river, and exactly one other player there with their cards shown. */
+function allInInfo(rec) {
+  if (!/Hold'em/i.test(rec.game) || rec.bomb) return null;
+  const mine = rec.cards[rec.me];
+  if (!mine || mine.length !== 4 || (rec.b1 || '').length !== 10) return null;
+  const live = new Set(rec.seats.map((x) => x[0]));
+  let last = -1;
+  rec.acts.forEach(([st, seat, k]) => { if (k === 'f') live.delete(seat); else if ('xcbrA'.includes(k)) last = Math.max(last, st); });
+  if (last < 0 || last >= 3 || live.size !== 2 || !live.has(rec.me)) return null;
+  const opp = [...live].find((s) => s !== rec.me);
+  const theirs = rec.cards[opp];
+  if (!theirs || theirs.length !== 4) return null;
+  const known = last === 0 ? 0 : last === 1 ? 3 : 4;
+  const a = cardsOf(mine), b = cardsOf(theirs), board = cardsOf(rec.b1.slice(0, known * 2));
+  if ([...a, ...b, ...board].some((c) => c < 0)) return null;
+  const eq = equityHU(a, b, board, rec.id);
+  const total = sum(Object.values(rec.won)) + (rec.splash || 0);
+  return { st: last, eq: Math.round(eq * 10000) / 10000, exp: round2(eq * total - rec.put) };
+}
+function finishRecord(rec) {
+  const flow = handFlow(rec);
+  rec.put = flow[rec.me] || 0;
+  rec.ai = allInInfo(rec);
+  return rec;
+}
+
+/* ---------- CoinPoker */
+function cpDetail(h, lines, hero) {
+  const head = lines[1] || '';
+  const btn = Number((head.match(/Seat #(\d+) is the button/) || [])[1]) || null;
+  const max = Number((head.match(/(\d+)-max/) || [])[1]) || null;
+  const seatOf = new Map(), stacks = [];
+  for (const ln of lines) {
+    if (ln.startsWith('*** ')) break;
+    const s = ln.match(/^Seat (\d+): (.+) \((.+?) in chips\)/);
+    if (s) { seatOf.set(s[2], Number(s[1])); stacks.push([Number(s[1]), amountOf(s[3])]); }
+  }
+  const me = seatOf.get(hero);
+  if (me == null || btn == null) return null;
+  const dealt = new Set(), cards = {}, won = {}, acts = [];
+  let st = 0, summary = false, pot = null, rake = 0, b1 = '', b2 = '', splash = 0, x;
+  for (const ln of lines) {
+    if (ln.startsWith('*** ')) {
+      if (/SUMMARY/i.test(ln)) summary = true;
+      else if (/FLOP/i.test(ln)) st = Math.max(st, 1); else if (/TURN/i.test(ln)) st = Math.max(st, 2); else if (/RIVER/i.test(ln)) st = Math.max(st, 3);
+      continue;
+    }
+    if (summary) {
+      if ((x = ln.match(/^Total pot (\S+)\s*\|\s*Rake (\S+)/i))) { pot = amountOf(x[1]); rake = amountOf(x[2]); }
+      else if ((x = ln.match(/^(FIRST |SECOND )?Board \[\s*([^\]]*?)\s*\]/i))) { const c = x[2].replace(/\s+/g, ''); if (/SECOND/i.test(x[1] || '')) b2 = c; else b1 = c; }
+      continue;
+    }
+    if ((x = ln.match(/^(?:MEGA )?SPLASH dropped (\S+)/i))) { splash += amountOf(x[1]); continue; }
+    if ((x = ln.match(/^Dealt to (.+?)(?: \[([^\]]+)\])?$/))) { const s = seatOf.get(x[1]); if (s != null) { dealt.add(s); if (x[2]) cards[s] = x[2].replace(/\s+/g, ''); } continue; }
+    if ((x = ln.match(/^(.+) collected (\S+) from (?:the )?pot/))) { const s = seatOf.get(x[1]); if (s != null) won[s] = round2((won[s] || 0) + amountOf(x[2])); continue; }
+    const ci = ln.indexOf(': ');
+    if (ci < 0) continue;
+    const s = seatOf.get(ln.slice(0, ci));
+    if (s == null) continue;
+    const a = ln.slice(ci + 2);
+    if ((x = a.match(/^shows \[([^\]]+)\]/))) cards[s] = x[1].replace(/\s+/g, '');
+    else if ((x = a.match(/^posts (.*?)\s*([₮$€£]?[\d.,]+)$/))) acts.push([st, s, /ante/i.test(x[1]) ? 'd' : 'p', amountOf(x[2])]);
+    else if ((x = a.match(/^AUTOBB\s+(\S+)/i))) acts.push([st, s, 'd', amountOf(x[1])]); // a new player's big blind, left out of their raise amounts
+    else if ((x = a.match(/^STRADDLE\s+(\S+)/i))) acts.push([st, s, 'p', amountOf(x[1])]);
+    else if (/^folds/.test(a)) acts.push([st, s, 'f']);
+    else if (/^checks/.test(a)) acts.push([st, s, 'x']);
+    else if ((x = a.match(/^calls (\S+)/))) acts.push([st, s, 'c', amountOf(x[1])]);
+    else if ((x = a.match(/^bets (\S+)/))) acts.push([st, s, 'b', amountOf(x[1])]);
+    else if ((x = a.match(/^raises \S+ to (\S+)/i))) acts.push([st, s, 'r', amountOf(x[1])]);
+    else if ((x = a.match(/^ALLIN\s+(\S+)/i))) acts.push([st, s, 'A', amountOf(x[1]), 1]);
+    else if ((x = a.match(/^RETURN\s+(\S+)/i))) acts.push([st, s, 'u', amountOf(x[1])]);
+  }
+  if (!dealt.has(me)) return null; // sat out
+  const seats = stacks.filter(([s]) => dealt.has(s));
+  return finishRecord({
+    id: h.id, site: 'CoinPoker', ms: h.ms, game: h.game, bomb: !!h.bomb, sb: h.sb, bb: h.bb, cur: h.cur, max, btn, me,
+    seats, cards, b1, b2, splash: round2(splash), acts, won, pot, rake, net: h.net,
+  });
+}
+
+/* ---------- Unibet */
+function ubDetail(h, block, hero) {
+  const lines = block.split('\n');
+  const seatOf = new Map(), stacks = [];
+  for (const ln of lines) {
+    if (/^\*\*\* (Blinds|Hole)/i.test(ln)) break;
+    const s = ln.match(/^Seat (\d+): (.+?) \(([^)]*)\)$/);
+    if (s) { seatOf.set(s[2], Number(s[1])); stacks.push([Number(s[1]), amountOf(s[3])]); }
+  }
+  const me = seatOf.get(hero);
+  if (me == null) return null;
+  const names = [...seatOf.keys()].sort((a, b) => b.length - a.length);
+  const nameAt = (ln) => names.find((n) => ln.startsWith(n + ' '));
+  const max = Number(((lines[1] || '').match(/(\d+)-max/) || [])[1]) || null;
+  const dealt = new Set(), cards = {}, won = {}, acts = [];
+  let st = 0, summary = false, pot = null, rake = 0, b1 = '', btn = null, x;
+  for (const ln of lines) {
+    if (ln.startsWith('*** ')) {
+      if (/Summary/i.test(ln)) summary = true;
+      else if (/^\*\*\* (Flop|Turn|River)/i.test(ln)) {
+        st = /Flop/i.test(ln) ? 1 : /Turn/i.test(ln) ? 2 : 3;
+        b1 = (ln.match(/\[([^\]]+)\]/g) || []).map((g) => g.slice(1, -1).replace(/\s+/g, '')).join('');
+      }
+      continue;
+    }
+    if (summary) { if ((x = ln.match(/^Total pot (\S+)\s+Rake (\S+)/i))) { pot = amountOf(x[1]); rake = amountOf(x[2]); } continue; }
+    if ((x = ln.match(/^Dealt (?:to|in) (.+?)(?: \[([^\]]+)\])?$/))) { const s = seatOf.get(x[1]); if (s != null) { dealt.add(s); if (x[2]) cards[s] = x[2].replace(/\s+/g, ''); } continue; }
+    if ((x = ln.match(/^Uncalled bet returned to (.+): (\S+)$/))) { const s = seatOf.get(x[1]); if (s != null) acts.push([st, s, 'u', amountOf(x[2])]); continue; }
+    const name = nameAt(ln);
+    if (!name) continue;
+    const s = seatOf.get(name), a = ln.slice(name.length + 1);
+    const all = /, and is all-in/i.test(a) ? 1 : 0;
+    if (/^has the button/.test(a)) btn = s;
+    else if ((x = a.match(/^shows \[([^\]]+)\]/))) cards[s] = x[1].replace(/\s+/g, '');
+    else if ((x = a.match(/^wins (\S+)/))) won[s] = round2((won[s] || 0) + amountOf(x[1]));
+    else if ((x = a.match(/^posts (.*?)\s*([€$£]?[\d.,]+)/))) acts.push([st, s, /ante/i.test(x[1]) ? 'd' : 'p', amountOf(x[2])]);
+    else if (/^folds/.test(a)) acts.push([st, s, 'f']);
+    else if (/^checks/.test(a)) acts.push([st, s, 'x']);
+    else if ((x = a.match(/^calls (\S+?),?(?:\s|$)/))) acts.push([st, s, 'c', amountOf(x[1]), all]);
+    else if ((x = a.match(/^bets (\S+?),?(?:\s|$)/))) acts.push([st, s, 'b', amountOf(x[1]), all]);
+    else if ((x = a.match(/^raises \S+ to (\S+?),?(?:\s|$)/))) acts.push([st, s, 'r', amountOf(x[1]), all]);
+  }
+  if (!dealt.has(me) || btn == null) return null;
+  const seats = stacks.filter(([s0]) => dealt.has(s0));
+  return finishRecord({
+    id: h.id, site: 'Unibet', ms: h.ms, game: h.game, bomb: false, sb: h.sb, bb: h.bb, cur: h.cur, max, btn, me,
+    seats, cards, b1, b2: '', splash: 0, acts, won, pot, rake, net: h.net,
+  });
+}
+
+/* ---------- positions: counted back from the button, so a 6-max table reads UTG, HJ, CO, BTN, SB, BB */
+const MID_NAMES = [[], ['CO'], ['HJ', 'CO'], ['UTG', 'HJ', 'CO'], ['UTG', 'LJ', 'HJ', 'CO'], ['UTG', 'UTG+1', 'LJ', 'HJ', 'CO'], ['UTG', 'UTG+1', 'UTG+2', 'LJ', 'HJ', 'CO'], ['UTG', 'UTG+1', 'UTG+2', 'UTG+3', 'LJ', 'HJ', 'CO']];
+function positionsOf(rec) {
+  const seats = rec.seats.map((x) => x[0]).sort((a, b) => a - b);
+  let i = seats.findIndex((x) => x > rec.btn);
+  if (i < 0) i = 0;
+  const order = seats.slice(i).concat(seats.slice(0, i)); // from the seat after the button round to the button
+  const out = {};
+  if (order.length === 2) { out[order[0]] = 'BB'; out[order[1]] = 'BTN'; return out; } // heads-up, the button posts the small blind
+  out[order[0]] = 'SB'; out[order[1]] = 'BB'; out[order[order.length - 1]] = 'BTN';
+  const mid = order.slice(2, -1), names = MID_NAMES[Math.min(mid.length, MID_NAMES.length - 1)];
+  mid.forEach((s, k) => { out[s] = names[k] || 'UTG+' + k; });
+  return out;
+}
+const POS_GROUP = { UTG: 'Early', 'UTG+1': 'Early', 'UTG+2': 'Early', 'UTG+3': 'Early', LJ: 'Early', HJ: 'Hijack', CO: 'Cutoff', BTN: 'Button', SB: 'Small blind', BB: 'Big blind' };
+const POS_GROUPS = ['Early', 'Hijack', 'Cutoff', 'Button', 'Small blind', 'Big blind'];
+const POS_WORD = { UTG: 'under the gun', 'UTG+1': 'early position', 'UTG+2': 'early position', 'UTG+3': 'early position', LJ: 'the lojack', HJ: 'the hijack', CO: 'the cutoff', BTN: 'the button', SB: 'the small blind', BB: 'the big blind' };
+function heroPos(rec) { if (!rec._pos) rec._pos = positionsOf(rec)[rec.me] || 'UTG'; return rec._pos; }
+/** Your preflop: whether you put money in by choice (VPIP), raised (PFR), and had the chance to (not a walk). */
+function heroPreflop(rec) {
+  if (rec._pf) return rec._pf;
+  let vpip = false, pfr = false, chance = false, top = 0;
+  const street = {};
+  for (const [st, seat, k, amt] of rec.acts) {
+    if (st !== 0) break;
+    const cur = street[seat] || 0;
+    let after = cur;
+    if (k === 'p' || k === 'c' || k === 'b' || k === 'A') after = cur + amt;
+    else if (k === 'r') after = amt;
+    else if (k === 'u') after = cur - amt;
+    if (seat === rec.me && k !== 'p' && k !== 'd' && k !== 'u') {
+      chance = true;
+      if (k === 'c' || k === 'b' || k === 'r' || k === 'A') vpip = true;
+      if (k === 'r' || k === 'b' || (k === 'A' && after > top + 1e-9)) pfr = true;
+    }
+    street[seat] = after;
+    top = Math.max(top, after);
+  }
+  rec._pf = { vpip, pfr, chance };
+  return rec._pf;
+}
+/** AKs, QJo, 77: your two cards in Hold'em, as the 13 by 13 grid names them. */
+function handClass(rec) {
+  if (!/Hold'em/i.test(rec.game)) return null;
+  const c = rec.cards[rec.me];
+  if (!c || c.length !== 4) return null;
+  const r1 = EQ_RANKS.indexOf(c[0].toUpperCase()), r2 = EQ_RANKS.indexOf(c[2].toUpperCase());
+  if (r1 < 0 || r2 < 0) return null;
+  const hi = Math.max(r1, r2), lo = Math.min(r1, r2);
+  return hi === lo ? EQ_RANKS[hi] + EQ_RANKS[lo] : EQ_RANKS[hi] + EQ_RANKS[lo] + (c[1].toLowerCase() === c[3].toLowerCase() ? 's' : 'o');
+}
+
+/* ---------- imported hands live in the phone's database (IndexedDB), apart from the rest of your data,
+   because there can be tens of thousands of them. They're loaded once when the app opens. */
+const HDB_NAME = 'stacked-hands', HDB_STORE = 'hands';
+let HANDS = null, HANDS_ERR = false, handsLoading = null;
+function hdbOpen() {
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) { rej(new Error('IndexedDB is not available')); return; }
+    const r = indexedDB.open(HDB_NAME, 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(HDB_STORE)) r.result.createObjectStore(HDB_STORE, { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function hdbRun(mode, fn) {
+  const db = await hdbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(HDB_STORE, mode);
+    const req = fn(tx.objectStore(HDB_STORE));
+    tx.oncomplete = () => { db.close(); res(req && 'result' in req ? req.result : undefined); };
+    tx.onerror = () => { db.close(); rej(tx.error); };
+    tx.onabort = () => { db.close(); rej(tx.error || new Error('aborted')); };
+  });
+}
+async function loadHands() {
+  try {
+    const all = await hdbRun('readonly', (st) => st.getAll());
+    HANDS = (all || []).sort((a, b) => a.ms - b.ms);
+    HANDS_ERR = false;
+  } catch (e) { HANDS = []; HANDS_ERR = true; }
+  return HANDS;
+}
+function ensureHands() {
+  if (HANDS || handsLoading) return handsLoading;
+  handsLoading = loadHands().then(() => { handsLoading = null; render(); });
+  return handsLoading;
+}
+async function putHands(list) {
+  if (!list.length) return 0;
+  const clean = list.map(({ _pos, _pf, ...rest }) => rest);
+  await hdbRun('readwrite', (st) => { clean.forEach((h) => st.put(h)); return null; });
+  await loadHands();
+  return list.length;
+}
+async function clearHands() {
+  try { await hdbRun('readwrite', (st) => st.clear()); } catch (e) { /* nothing stored */ }
+  HANDS = [];
+}
+/** Hand ids that belong to sessions you still have: deleting a session takes its hands out of the stats too. */
+function linkedHands() {
+  const bySession = new Map();
+  DB.sessions.forEach((s) => { if (s.imp && s.format === 'cash') s.imp.ids.forEach((id) => bySession.set(id, s)); });
+  return bySession;
+}
+const storedIds = () => new Set((HANDS || []).map((h) => h.id));
+function handsForSession(s) {
+  if (!HANDS || !s || !s.imp) return [];
+  const ids = new Set(s.imp.ids);
+  return HANDS.filter((h) => ids.has(h.id));
+}
+
+/* ---------- Stats from your imported hands: by seat, starting hands, all-in luck, biggest hands */
+const pairsOf = (s) => (s ? s.match(/../g) || [] : []);
+const bbFmt = (v, dp = 1) => (v > 0.0001 ? '+' : v < -0.0001 ? '\u2212' : '') + Math.abs(v).toFixed(dp);
+
+/** The hands that match the filters at the top and belong to a session you still have. */
+function handScope() {
+  if (!HANDS) return null;
+  const f = UI.filters, map = linkedHands();
+  if (f.where === 'live' || (f.format !== 'all' && f.format !== 'cash')) return { list: [], map };
+  const from = rangeStart(f.range);
+  const list = HANDS.filter((h) => h.ms >= from && map.has(h.id) && (f.site === 'all' || siteKey(h.site) === f.site) && (f.game === 'all' || h.game === f.game));
+  return { list, map };
+}
+/** Hands are converted at the rate their session was, like everything else. */
+const handRater = (map) => (h) => { const s = map.get(h.id); return s && s.currency === h.cur ? rateFor(s) : rate(h.cur); };
+
+function seatStats(list) {
+  const g = new Map(POS_GROUPS.map((k) => [k, { k, n: 0, bb: 0, vp: 0, pf: 0, ch: 0 }]));
+  list.forEach((h) => {
+    const e = g.get(POS_GROUP[heroPos(h)] || 'Early');
+    e.n++;
+    if (h.bb > 0) e.bb += h.net / h.bb;
+    const p = heroPreflop(h);
+    if (p.chance) { e.ch++; if (p.vpip) e.vp++; if (p.pfr) e.pf++; }
+  });
+  return [...g.values()].filter((e) => e.n);
+}
+function classStats(list, rt, seat = 'all') {
+  const m = new Map();
+  list.forEach((h) => {
+    if (seat !== 'all' && POS_GROUP[heroPos(h)] !== seat) return;
+    const c = handClass(h);
+    if (!c) return;
+    const e = m.get(c) || { c, n: 0, bb: 0, v: 0, vp: 0, ids: [] };
+    e.n++; e.v += h.net * rt(h); e.ids.push(h.id);
+    if (h.bb > 0) e.bb += h.net / h.bb;
+    if (heroPreflop(h).vpip) e.vp++;
+    m.set(c, e);
+  });
+  return m;
+}
+
+/* ---------- colours for the grid, mixed here so the label on each square can pick the clearer of black or white */
+const hexRgb = (h) => { const m = String(h).trim().replace('#', ''); const n = parseInt(m.length === 3 ? m.split('').map((x) => x + x).join('') : m, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const relLum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const contrastOf = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function gridPalette() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n) => hexRgb(cs.getPropertyValue(n).trim() || '#888888');
+  return { up: v('--up'), loss: v('--loss'), base: v('--raised'), ink: v('--ink'), page: v('--page') };
+}
+function cellColor(pal, val, scale) {
+  if (!val) return { bg: `rgb(${pal.base.join(',')})`, fg: `rgb(${pal.ink.join(',')})` };
+  const t = 0.12 + 0.78 * Math.sqrt(Math.min(1, Math.abs(val) / scale));
+  const to = val > 0 ? pal.up : pal.loss;
+  const c = pal.base.map((b, i) => Math.round(b + (to[i] - b) * t));
+  const fg = contrastOf(c, pal.ink) >= contrastOf(c, pal.page) ? pal.ink : pal.page;
+  return { bg: `rgb(${c.join(',')})`, fg: `rgb(${fg.join(',')})` };
+}
+function gridHTML(stats) {
+  const pal = gridPalette();
+  const vals = [...stats.values()].map((e) => Math.abs(e.bb));
+  const scale = Math.max(20, ...vals);
+  let cells = '';
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const a = EQ_RANKS[12 - i], b = EQ_RANKS[12 - j];
+      const c = i === j ? a + b : i < j ? a + b + 's' : b + a + 'o';
+      const e = stats.get(c);
+      const col = e ? cellColor(pal, e.bb, scale) : null;
+      cells += e
+        ? `<button class="hg-c" data-act="grid-cell" data-c="${c}" style="background:${col.bg};color:${col.fg}" aria-label="${c}: ${plural(e.n, 'hand')}, ${bbFmt(e.bb)} big blinds">${c}</button>`
+        : `<span class="hg-c empty" aria-hidden="true">${c}</span>`;
+    }
+  }
+  return `<div class="hg" role="group" aria-label="Starting hands, 13 by 13">${cells}</div>`;
+}
+
+function handsSectionHTML() {
+  const sc = handScope();
+  if (!sc) return '';
+  const { list, map } = sc;
+  if (!list.length) {
+    if (HANDS_ERR) return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div><p class="sec-note">This phone isn’t letting Stacked keep imported hands, so stats by seat and the replayer aren’t available here.</p></section>`;
+    const imported = [...map.values()].length;
+    if (!imported || (HANDS && HANDS.some((h) => map.has(h.id)))) return '';
+    return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div>
+      <p class="sec-note">Import your CoinPoker and Unibet files again to see results by seat, a starting-hand grid, all-in luck and hand replays. Sessions you’ve already imported won’t be added twice.</p>
+      <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
+  }
+  const rt = handRater(map);
+  const seats = seatStats(list);
+  const tot = seats.reduce((a, e) => ({ n: a.n + e.n, bb: a.bb + e.bb, vp: a.vp + e.vp, pf: a.pf + e.pf, ch: a.ch + e.ch }), { n: 0, bb: 0, vp: 0, pf: 0, ch: 0 });
+  const best = seats.filter((e) => e.n >= 20).sort((a, b) => b.bb / b.n - a.bb / a.n)[0];
+  const seat = UI.gridSeat || 'all';
+  const cls = classStats(list, rt, seat);
+  const ranked = [...cls.values()].filter((e) => e.n >= 2).sort((a, b) => b.bb - a.bb);
+  const top = ranked.slice(0, 3).filter((e) => e.bb > 0), bottom = ranked.slice(-3).reverse().filter((e) => e.bb < 0);
+  const allins = list.filter((h) => h.ai);
+  const big = list.slice().sort((a, b) => Math.abs(b.net * rt(b)) - Math.abs(a.net * rt(a))).slice(0, 5);
+  return `
+  <section class="sec"><div class="sec-h"><h2>By seat</h2></div>
+    <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories, ${esc(scopePhrase())}: ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
+    ${hbarsHTML(seats.map((e) => ({ name: e.k, value: (e.bb / e.n) * 100, sub: `${plural(e.n, 'hand')}, VPIP ${pct(e.ch ? e.vp / e.ch : null)}, PFR ${pct(e.ch ? e.pf / e.ch : null)}` })), (v) => bbFmt(v) + ' bb/100')}
+    <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
+  <section class="sec"><div class="sec-h"><h2>Starting hands</h2></div>
+    <p class="sec-note">What each Hold’em starting hand has won or lost you, in big blinds. Pairs run down the middle, suited hands above them. Tap a square to see its hands.</p>
+    <div class="chips" role="group" aria-label="Seat">${['all', ...POS_GROUPS].map((k) => `<button class="chip" data-act="grid-seat" data-v="${k}" aria-pressed="${seat === k}">${k === 'all' ? 'Every seat' : esc(k)}</button>`).join('')}</div>
+    ${cls.size ? gridHTML(cls) + `<div class="hg-key" aria-hidden="true"><span>Lost most</span><i></i><span>Won most</span></div>` : '<p class="help">No Hold’em hands from this seat yet.</p>'}
+    ${top.length || bottom.length ? `<p class="help" style="margin-top:12px">${top.length ? `Most won: ${top.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}${top.length && bottom.length ? ' ' : ''}${bottom.length ? `Most lost: ${bottom.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}</p>` : ''}</section>
+  ${allinHTML(list, allins, rt)}
+  <section class="sec"><div class="sec-h"><h2>Biggest hands</h2></div>
+    <p class="sec-note">Your largest wins and losses. Tap one to replay it.</p>
+    <div class="hh-list">${big.map((h) => handRowHTML(h, rt, big.map((x) => x.id))).join('')}</div></section>`;
+}
+
+/* ---------- all-in luck */
+function luckSeries(list, rt) {
+  let a = 0, e = 0, luck = 0;
+  const pa = [{ x: 0, y: 0 }], pe = [{ x: 0, y: 0 }];
+  list.forEach((h, i) => {
+    const r = rt(h);
+    a += h.net * r;
+    e += (h.ai ? h.ai.exp : h.net) * r;
+    if (h.ai) luck += (h.net - h.ai.exp) * r;
+    pa.push({ x: i + 1, y: a }); pe.push({ x: i + 1, y: e });
+  });
+  return { pa, pe, luck, won: a, exp: e };
+}
+function allinHTML(list, allins, rt) {
+  if (!allins.length) {
+    return `<section class="sec"><div class="sec-h"><h2>All-in luck</h2></div><p class="sec-note">This shows up once you have a Hold’em all-in against one player where you saw their cards.</p></section>`;
+  }
+  const L = luckSeries(list, rt);
+  const avgEq = sum(allins.map((h) => h.ai.eq)) / allins.length;
+  const wonN = allins.filter((h) => h.net > 0).length;
+  return `<section class="sec"><div class="sec-h"><h2>All-in luck</h2></div>
+    <p class="sec-note">What you won, next to what you’d expect if every all-in paid out at its odds. Only Hold’em all-ins against one player whose cards you saw count.</p>
+    ${UI.tables.allin ? tableHTML(['Hands', 'Won', 'Expected'], [[list.length.toLocaleString(LOCALE), money(L.won, { sign: true }), money(L.exp, { sign: true })]], [0, 1, 2]) : '<div class="chart" data-chart="allin"></div><div class="legend"><span><i style="background:var(--up)"></i>Won</span><span><i class="dash"></i>Expected</span></div>'}
+    <div class="chart-ctrl"><button class="mini-btn" data-act="toggle-table" data-id="allin">${UI.tables.allin ? ICON.chart + 'Graph' : ICON.table + 'Table'}</button></div>
+    ${kvHTML([
+      ['Luck in all-ins', money(L.luck, { sign: true }), L.luck >= 0 ? 'More than your odds paid' : 'Less than your odds paid', pol(L.luck)],
+      ['All-ins', String(allins.length), `Won ${wonN}, about ${Math.round(avgEq * allins.length)} expected`],
+    ])}</section>`;
+}
+function drawAllin(host) {
+  const sc = handScope();
+  if (!sc || !sc.list.length) return;
+  const rt = handRater(sc.map);
+  const L = luckSeries(sc.list, rt);
+  // a phone can't show more than a few hundred points, so long histories are thinned evenly
+  const step = Math.max(1, Math.ceil(L.pa.length / 500));
+  const keep = (pts) => pts.filter((p, i) => i % step === 0 || i === pts.length - 1);
+  const pa = keep(L.pa), pe = keep(L.pe);
+  // the first number on the bottom axis says what it counts
+  const t0 = (indexTicks(pa[0].x, pa[pa.length - 1].x)[0] || {}).v;
+  lineChart(host, {
+    fmtX: (v) => (v === t0 ? `${v.toLocaleString(LOCALE)} hands` : v.toLocaleString(LOCALE)),
+    series: [{ name: 'Won', color: 'var(--up)', pts: pa }, { name: 'Expected', color: 'var(--ink-2)', dash: true, pts: pe }],
+    xType: 'index', endLabels: true, height: 220, skipFirst: true,
+    aria: `Over ${plural(sc.list.length, 'hand')} you won ${money(L.won, { sign: true })}; without all-in luck it would be ${money(L.exp, { sign: true })}.`,
+    tip: (i) => `<strong class="${pa[i].y < -0.004 ? 'tneg' : ''}">${esc(money(pa[i].y, { sign: true }))}</strong><span class="t2">Expected ${esc(money(pe[i].y, { sign: true }))}</span><span class="t2">After hand ${pa[i].x.toLocaleString(LOCALE)}</span>`,
+  });
+}
+
+/* ---------- lists of hands, which open the replayer */
+function handRowHTML(h, rt, ids) {
+  const v = h.net * rt(h);
+  const cards = pairsOf(h.cards[h.me]);
+  const posName = heroPos(h);
+  return `<button class="hh-row" data-act="replay" data-id="${esc(h.id)}"${ids ? ` data-list="${esc(ids.join(','))}"` : ''}>
+    <span class="hh-cards">${cards.map((c) => cardHTML(c, 'sm')).join('')}</span>
+    <span class="hh-main"><span class="hh-t">${esc(posName)}${h.ai ? '<span class="badge">All in</span>' : ''}</span><span class="hh-s">${esc(DF.dm.format(h.ms))}, ${esc(hhmm(h.ms))}, ${esc(h.site)} ${esc(blind(h.sb, h.cur))}/${esc(blind(h.bb, h.cur))}</span></span>
+    <span class="samt ${pol(v)}">${esc(money(v, { sign: true }))}${h.bb > 0 ? `<small>${bbFmt(h.net / h.bb)} bb</small>` : ''}</span></button>`;
+}
+function openHandList(title, hands, note = '') {
+  const sc = handScope();
+  const rt = handRater(sc ? sc.map : linkedHands());
+  const ids = hands.map((h) => h.id);
+  const shown = hands.slice(0, 400);
+  openSheet({
+    title, tall: true,
+    body: `${note ? `<p class="help" style="margin:0 0 10px">${note}</p>` : ''}<div class="hh-list">${shown.map((h) => handRowHTML(h, rt, ids)).join('')}</div>
+      ${hands.length > shown.length ? `<p class="help">Showing the first ${shown.length} of ${hands.length.toLocaleString(LOCALE)} hands.</p>` : ''}`,
+  });
+}
+function openClass(c) {
+  const sc = handScope();
+  if (!sc) return;
+  const seat = UI.gridSeat || 'all';
+  const rt = handRater(sc.map);
+  const e = classStats(sc.list, rt, seat).get(c);
+  if (!e) return;
+  const ids = new Set(e.ids);
+  const hands = sc.list.filter((h) => ids.has(h.id)).reverse();
+  const note = `${plural(e.n, 'hand')}${seat === 'all' ? '' : ' from ' + (seat === 'Early' ? 'early position' : 'the ' + seat.toLowerCase())}: <span class="${pol(e.v)}">${esc(money(e.v, { sign: true }))}</span>, ${esc(bbFmt(e.bb))} big blinds. You put money in ${esc(pct(e.vp / e.n))} of the time.`;
+  openHandList(c, hands, note);
+}
+
+Object.assign(ACTIONS, {
+  'grid-seat': (el) => { UI.gridSeat = el.dataset.v; render(); },
+  'grid-cell': (el) => openClass(el.dataset.c),
+  'replay-session': (el) => {
+    const s = DB.sessions.find((x) => x.id === el.dataset.id);
+    const hs = handsForSession(s);
+    if (hs.length) openHandList(`Hands, ${DF.dm.format(s.startMs)}`, hs, `${plural(hs.length, 'hand')} from this session. Tap one to replay it.`);
+  },
+});
+
+function sessionReplayHTML(id) {
+  const s = DB.sessions.find((x) => x.id === id);
+  if (!s || !s.imp || s.format !== 'cash') return '';
+  const hs = handsForSession(s);
+  return hs.length ? `<button type="button" class="btn secondary" style="margin-bottom:10px" data-act="replay-session" data-id="${esc(s.id)}">See its ${plural(hs.length, 'hand')}</button>` : '';
+}
+
+/* ---------- hand replayer: the table after each action, with you at the bottom */
+const STREET_NAME = ['Preflop', 'Flop', 'Turn', 'River'];
+const BOARD_AT = [0, 3, 4, 5];
+function replaySteps(rec) {
+  const pos = positionsOf(rec);
+  const who = (s) => (s === rec.me ? 'You' : pos[s] || 'Seat ' + s);
+  const verb = (s, you, they) => (s === rec.me ? you : they);
+  const amt = (v) => (UI.replayBB && rec.bb > 0 ? `${bbFmt(v / rec.bb, v / rec.bb < 10 ? 1 : 0).replace('+', '')} bb` : money(v, { cur: rec.cur, mask: true }));
+  const stack = {}, bet = {}, folded = {};
+  rec.seats.forEach(([s, v]) => { stack[s] = v; bet[s] = 0; });
+  let pot = 0, board = 0, st = 0;
+  const steps = [];
+  const snap = (desc, seat = null, street = st) => steps.push({ desc, seat, street, stack: { ...stack }, bet: { ...bet }, folded: { ...folded }, pot: round2(pot), board });
+  const collect = () => { Object.keys(bet).forEach((s) => { pot += bet[s]; bet[s] = 0; }); };
+  const boardText = (n0, n1) => cardsText(pairsOf(rec.b1).slice(n0, n1));
+  const toStreet = (to) => {
+    while (st < to) {
+      st++;
+      collect();
+      const before = board;
+      board = Math.min(BOARD_AT[st], (rec.b1 || '').length / 2);
+      if (board > before) snap(`${STREET_NAME[st]}: ${boardText(before, board)}`);
+    }
+  };
+  // blinds, straddles and antes go in before the first decision
+  let i = 0;
+  const posts = [];
+  for (; i < rec.acts.length && (rec.acts[i][2] === 'p' || rec.acts[i][2] === 'd') && rec.acts[i][0] === 0; i++) {
+    const [, s, k, v] = rec.acts[i];
+    stack[s] = round2(stack[s] - v);
+    if (k === 'p') bet[s] = round2(bet[s] + v); else pot += v;
+    // a player who posts twice (a missed blind as well as the big blind) gets one phrase
+    const prev = posts.find((x) => x.s === s);
+    if (prev) prev.v.push(amt(v)); else posts.push({ s, v: [amt(v)] });
+  }
+  // a CoinPoker splash is money the site drops into the pot before the deal
+  if (rec.splash > 0) pot += rec.splash;
+  snap(`${rec.splash > 0 ? `A ${amt(rec.splash)} splash is in the pot. ` : ''}${posts.length ? posts.map((x) => `${who(x.s)} ${verb(x.s, 'post', 'posts')} ${x.v.join(' and ')}`).join(', ') : 'Cards are dealt'}`);
+  for (; i < rec.acts.length; i++) {
+    const [s0, s, k, v, all] = rec.acts[i];
+    if (s0 > st) toStreet(s0);
+    const tail = all ? ', all in' : '';
+    let d = '';
+    if (k === 'f') { folded[s] = true; d = verb(s, 'You fold', `${who(s)} folds`); }
+    else if (k === 'x') d = `${who(s)} ${verb(s, 'check', 'checks')}`;
+    else if (k === 'c') { stack[s] = round2(stack[s] - v); bet[s] = round2(bet[s] + v); d = `${who(s)} ${verb(s, 'call', 'calls')} ${amt(v)}${tail}`; }
+    else if (k === 'b') { stack[s] = round2(stack[s] - v); bet[s] = round2(bet[s] + v); d = `${who(s)} ${verb(s, 'bet', 'bets')} ${amt(v)}${tail}`; }
+    else if (k === 'r') { const add = v - bet[s]; stack[s] = round2(stack[s] - add); bet[s] = v; d = `${who(s)} ${verb(s, 'raise', 'raises')} to ${amt(v)}${tail}`; }
+    else if (k === 'A') { stack[s] = round2(stack[s] - v); bet[s] = round2(bet[s] + v); d = `${who(s)} ${verb(s, 'go', 'goes')} all in for ${amt(bet[s])}`; }
+    else if (k === 'u') { stack[s] = round2(stack[s] + v); bet[s] = round2(Math.max(0, bet[s] - v)); d = `${amt(v)} ${verb(s, 'comes back to you', 'goes back to ' + who(s))}, as nobody called it`; }
+    else if (k === 'p' || k === 'd') { stack[s] = round2(stack[s] - v); if (k === 'p') bet[s] = round2(bet[s] + v); else pot += v; d = `${who(s)} ${verb(s, 'post', 'posts')} ${amt(v)}`; }
+    snap(d, s);
+  }
+  // other players' cards turn over once the betting is over: before the run-out of an all-in, or at the showdown
+  const revealFrom = steps.length;
+  // all in before the river: the rest of the board comes out
+  const fullBoard = (rec.b1 || '').length / 2;
+  if (fullBoard > board) toStreet(fullBoard >= 5 ? 3 : fullBoard >= 4 ? 2 : 1);
+  collect();
+  // the splash goes to the winners in proportion to what they won, as the import counts it
+  const winners = Object.entries(rec.won).filter(([, v]) => v > 0);
+  const allWon = sum(winners.map(([, v]) => v));
+  const take = (v) => v + (rec.splash > 0 && allWon > 0 ? (rec.splash * v) / allWon : 0);
+  winners.forEach(([s, v]) => { stack[s] = round2(stack[s] + take(v)); });
+  const total = round2(pot);
+  pot = 0;
+  const wonText = (winners.length ? winners.map(([s, v]) => `${who(Number(s))} ${verb(Number(s), 'win', 'wins')} ${amt(take(v))}`).join(', ') : 'The pot is split') + (rec.splash > 0 && winners.length ? `, with the splash` : '');
+  snap(`${wonText}.${rec.rake > 0 ? ` Rake ${amt(rec.rake)}.` : ''}${rec.b2 ? ` Second board: ${cardsText(pairsOf(rec.b2))}.` : ''}`, winners.length === 1 ? Number(winners[0][0]) : null, 4);
+  steps[steps.length - 1].final = total;
+  steps.forEach((sp, k) => { sp.reveal = k >= revealFrom; });
+  return steps;
+}
+// a card inside a sentence is kept as {Ah} and drawn with the suit shapes the cards use, since phone fonts draw suit symbols in different ways
+const cardText = (c) => `{${c}}`;
+// a hand or a board stays on one line
+const cardsText = (cs) => cs.map(cardText).join('\u00A0');
+const CARD_TOKEN = /\{([AKQJT2-9][cdhs])\}/g;
+const descHTML = (t) => esc(t).replace(CARD_TOKEN, (m, c) => `<span class="ic s-${c[1]}" role="img" aria-label="${cardName(c)}">${rankLabel(c[0])}${suitSVG(c[1])}</span>`);
+const descPlain = (t) => t.replace(/\}[ \u00A0]\{/g, '}, {').replace(CARD_TOKEN, (m, c) => cardName(c));
+
+// where each seat sits, in % of the table, going round from you at the bottom, and which side of the box the bet sits on.
+// Up to 6 players use the places of a 6-seat table; 7 to 10 get a taller table. The places were checked so that no box, bet, pot or board overlaps.
+function seatPlaces(n) {
+  const at = (x, y, side) => ({ x, y, side });
+  if (n <= 6) {
+    const B = at(50, 86, 'up'), T = at(50, 14, 'down');
+    const LL = at(12.5, 67, 'right'), LU = at(12.5, 33, 'right'), RU = at(87.5, 33, 'left'), RL = at(87.5, 67, 'left');
+    const sets = { 1: [B], 2: [B, T], 3: [B, LU, RU], 4: [B, LU, T, RU], 5: [B, LL, at(30, 14, 'down'), at(70, 14, 'down'), RL], 6: [B, LL, LU, T, RU, RL] };
+    return { big: false, places: sets[Math.max(1, n)] };
+  }
+  const bottom = (x, side = 'up') => at(x, 90, side);
+  const top = (x, side = 'down') => at(x, 10, side);
+  const L = (y) => at(11.5, y, 'right'), R = (y) => at(88.5, y, 'left');
+  const rows = {
+    7: [bottom(50), L(65), L(33), top(35), top(65), R(33), R(65)],
+    8: [bottom(50), L(65), L(33), top(22, 'down-r'), top(50), top(78, 'down-l'), R(33), R(65)],
+    9: [bottom(50), bottom(22, 'up-r'), L(65), L(33), top(35), top(65), R(33), R(65), bottom(78, 'up-l')],
+    10: [bottom(50), bottom(22, 'up-r'), L(65), L(33), top(22, 'down-r'), top(50), top(78, 'down-l'), R(33), R(65), bottom(78, 'up-l')],
+  };
+  return { big: true, places: rows[Math.min(n, 10)] };
+}
+function replayTableHTML(rec, p) {
+  const pos = positionsOf(rec);
+  const seats = rec.seats.map((x) => x[0]).sort((a, b) => a - b);
+  const k0 = seats.indexOf(rec.me);
+  const order = seats.slice(k0).concat(seats.slice(0, k0));
+  const lay = seatPlaces(order.length);
+  // chips on the table drop the pennies from 100 up, so bets fit side by side on a small phone; the steps below keep them
+  const amt = (v) => (UI.replayBB && rec.bb > 0 ? `${Math.round((v / rec.bb) * 10) / 10} bb` : money(v, { cur: rec.cur, dp: Math.abs(v) >= 100 ? 0 : undefined }));
+  const seatsHTML = order.map((s, i) => {
+    const pl = lay.places[i] || lay.places[lay.places.length - 1];
+    const cards = s === rec.me || p.reveal ? pairsOf(rec.cards[s]) : [];
+    // the dealer button goes on a corner away from the bet
+    const cls = ['rp-seat', s === rec.me ? 'me' : '', p.folded[s] ? 'out' : '', p.seat === s ? 'now' : '', pl.side.startsWith('up') ? 'bet-up' : ''].filter(Boolean).join(' ');
+    const bet = p.bet[s] > 0 ? esc(amt(p.bet[s])) : '';
+    return `<div class="${cls}" style="left:${pl.x.toFixed(1)}%;top:${pl.y.toFixed(1)}%">
+        <span class="rp-cards">${cards.length ? cards.map((c) => cardHTML(c, 'xs')).join('') : '<span class="pc back xs"></span><span class="pc back xs"></span>'}</span>
+        <span class="rp-name">${esc(s === rec.me ? 'You' : pos[s] || '')}${s === rec.me ? `<small>${esc(pos[s] || '')}</small>` : ''}</span>
+        <span class="rp-stack">${esc(amt(p.stack[s] || 0))}</span>
+        ${s === rec.btn ? '<span class="rp-btn" aria-label="Button">D</span>' : ''}${bet ? `<span class="rp-bet ${pl.side}">${bet}</span>` : ''}</div>`;
+  }).join('');
+  const board = pairsOf(rec.b1).slice(0, p.board);
+  const potNow = p.final != null ? p.final : p.pot;
+  return `<div class="rp-table${lay.big ? ' big' : ''}" role="img" aria-label="${esc(descPlain(p.desc))}">
+    <div class="rp-felt"></div>
+    <div class="rp-mid"><span class="rp-pot">${potNow > 0 ? `Pot ${esc(amt(potNow))}` : ''}</span><span class="rp-board">${[0, 1, 2, 3, 4].map((k) => (board[k] ? cardHTML(board[k], 'sm') : '<span class="pc slot sm"></span>')).join('')}</span></div>
+    ${seatsHTML}</div>`;
+}
+function replayBodyHTML() {
+  const R = UI.replay;
+  const rec = (HANDS || []).find((h) => h.id === R.id);
+  if (!rec) return '<p class="help">This hand isn’t on this phone any more.</p>';
+  const steps = replaySteps(rec);
+  R.step = clamp(R.step, 0, steps.length - 1);
+  const p = steps[R.step];
+  const sc = handScope();
+  const v = rec.net * handRater(sc ? sc.map : linkedHands())(rec);
+  const li = R.list ? R.list.indexOf(rec.id) : -1;
+  const mine = cardsText(pairsOf(rec.cards[rec.me]));
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  let log = '', lastSt = -1;
+  steps.forEach((sp, k) => {
+    if (sp.street !== lastSt && sp.street < 4) { log += `<li class="rp-st">${STREET_NAME[sp.street]}</li>`; lastSt = sp.street; }
+    log += `<li><button data-act="replay-go" data-k="${k}" aria-current="${k === R.step}">${descHTML(sp.desc)}</button></li>`;
+  });
+  return `<p class="help" style="margin:0 0 4px">${esc(DF.wdm.format(rec.ms))}, ${esc(hhmm(rec.ms))}, ${esc(rec.site)} ${esc(blind(rec.sb, rec.cur))}/${esc(blind(rec.bb, rec.cur))}. You had ${descHTML(mine)} ${esc(POS_WORD[heroPos(rec)] ? 'in ' + POS_WORD[heroPos(rec)] : '')}: <span class="${pol(v)}">${esc(money(v, { sign: true }))}</span>${rec.bb > 0 ? ` (${esc(bbFmt(rec.net / rec.bb))} bb)` : ''}.${rec.ai ? ` All in with ${Math.round(rec.ai.eq * 100)}% equity.` : ''}</p>
+    ${replayTableHTML(rec, p)}
+    <p class="rp-desc" aria-live="polite">${descHTML(p.desc)}</p>
+    <div class="rp-ctrl">
+      <button data-act="replay-to" data-v="start" aria-label="Back to the start"${R.step ? '' : ' disabled'}>${icon('M6 5v14M18 6l-8 6 8 6')}</button>
+      <button data-act="replay-to" data-v="back" aria-label="Back one step"${R.step ? '' : ' disabled'}>${icon('M15 6l-6 6 6 6')}</button>
+      <span class="rp-count">${R.step + 1} of ${steps.length}</span>
+      <button data-act="replay-to" data-v="next" aria-label="Next step"${R.step < steps.length - 1 ? '' : ' disabled'}>${icon('M9 6l6 6-6 6')}</button>
+      <button data-act="replay-to" data-v="end" aria-label="Go to the end"${R.step < steps.length - 1 ? '' : ' disabled'}>${icon('M18 5v14M6 6l8 6-8 6')}</button>
+    </div>
+    <div class="seg full" role="group" aria-label="Amounts" style="margin-top:14px"><button data-act="replay-bb" data-v="0" aria-pressed="${!UI.replayBB}">${esc(curWord(rec.cur).replace(/^./, (ch) => ch.toUpperCase()))}</button><button data-act="replay-bb" data-v="1" aria-pressed="${!!UI.replayBB}">Big blinds</button></div>
+    ${R.list && R.list.length > 1 ? `<div class="row2" style="margin-top:12px"><button class="btn secondary" data-act="replay-hand" data-v="-1"${li > 0 ? '' : ' disabled'}>Previous hand</button><button class="btn secondary" data-act="replay-hand" data-v="1"${li >= 0 && li < R.list.length - 1 ? '' : ' disabled'}>Next hand</button></div>` : ''}
+    <ol class="rp-log">${log}</ol>`;
+}
+function openReplay(id, list) {
+  UI.replay = { id, step: 0, list: list || null };
+  openSheet({ title: 'Hand replay', tall: true, body: `<div data-replay>${replayBodyHTML()}</div>` });
+}
+function refreshReplay() {
+  const box = $$('[data-replay]').pop();
+  if (box) box.innerHTML = replayBodyHTML();
+}
+
+Object.assign(ACTIONS, {
+  'replay': (el) => openReplay(el.dataset.id, el.dataset.list ? el.dataset.list.split(',') : null),
+  'replay-to': (el) => {
+    const R = UI.replay;
+    if (!R) return;
+    const rec = (HANDS || []).find((h) => h.id === R.id);
+    const last = rec ? replaySteps(rec).length - 1 : 0;
+    R.step = { start: 0, back: R.step - 1, next: R.step + 1, end: last }[el.dataset.v];
+    refreshReplay();
+  },
+  'replay-go': (el) => { if (UI.replay) { UI.replay.step = Number(el.dataset.k); refreshReplay(); } },
+  'replay-bb': (el) => { UI.replayBB = el.dataset.v === '1'; refreshReplay(); },
+  'replay-hand': (el) => {
+    const R = UI.replay;
+    if (!R || !R.list) return;
+    const j = R.list.indexOf(R.id) + Number(el.dataset.v);
+    if (j < 0 || j >= R.list.length) return;
+    R.id = R.list[j]; R.step = 0;
+    refreshReplay();
+    const sh = $$('.sheet.show').pop();
+    if (sh) sh.querySelector('.sheet-body').scrollTop = 0;
   },
 });
 
