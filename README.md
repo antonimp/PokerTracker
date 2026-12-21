@@ -9,6 +9,7 @@ and your sessions are stored only on your phone.
 - Live session timer with rebuys, a session loss limit and break reminders
 - Your sites and venues (Home game, CoinPoker, Unibet to start) with their own stakes, so you can filter and compare results site by site
 - Graphs, stats, IRL vs online comparison, results calendar and a luck-or-skill check
+- A main game (No-Limit Hold'em to start): Stacked opens on it, and its profit, graphs, stats, goals and milestones count it. Other games, or all of them together, are a tap away on the game button, and Settings → Main game changes it
 - A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator
 - A study log that sits next to your results month by month
 - A quick review after each session (best decision, biggest mistake, what tilted you), searchable and collected in Stats

@@ -1100,6 +1100,10 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .pile-bar .pile-acts { grid-template-columns: 1fr auto; }
 .pile-bar .pile-acts .btn.secondary { padding: 0 18px; }
 
+/* the list says what the game filter leaves out */
+.hidden-games { margin: 14px 0 4px; }
+.hidden-games .link-btn { display: inline; padding: 0; margin-left: 2px; }
+
 </style>
 </head>
 <body>
@@ -1115,7 +1119,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1148,6 +1152,9 @@ const STUDY_KINDS = ['Videos', 'Reading', 'Solver', 'Hand review', 'Coaching', '
 const TXN_TYPES = ['deposit', 'withdrawal', 'transfer', 'bonus', 'expense'];
 const EXPENSE_CATS = ['Training', 'Coaching', 'Travel', 'Food and drink', 'Software', 'Other'];
 const NO_FILTERS = () => ({ range: 'all', where: 'all', format: 'all', game: 'all', site: 'all' });
+/** Names for the game button at the top and the views it picks. */
+const GAME_LABEL = { "No-Limit Hold'em": "NL Hold'em", 'Pot-Limit Omaha': 'PLO' };
+const gameLabel = (g) => (g === 'all' ? 'All games' : GAME_LABEL[g] || g);
 /** The places you play. Stakes here fill in a new session when you pick the site. */
 const DEFAULT_SITES = [
   { name: 'Home game', where: 'live', sb: null, bb: null, buyIn: 10, currency: null },
@@ -1282,6 +1289,7 @@ function defaultDB() {
       breakdown: 'stakes',
       askReview: true,
       msSeen: [],
+      mainGame: "No-Limit Hold'em",
     },
   };
 }
@@ -1440,6 +1448,7 @@ function normalize(d) {
   if (d.settings && !Array.isArray(d.settings.msSeen)) settings.msSeen = null;
   else if (Array.isArray(settings.msSeen)) settings.msSeen = settings.msSeen.map(String).slice(0, 500);
   settings.askReview = settings.askReview !== false;
+  settings.mainGame = typeof settings.mainGame === 'string' && settings.mainGame.trim() ? settings.mainGame.trim().slice(0, 60) : "No-Limit Hold'em";
   const out = {
     v: 1,
     settings,
@@ -1600,7 +1609,19 @@ function filtered() {
   const from = rangeStart(UI.filters.range);
   return DB.sessions.filter((s) => s.startMs >= from && matchesFilters(s)).sort((a, b) => a.startMs - b.startMs);
 }
-const anyFilter = () => Object.values(UI.filters).some((v) => v !== 'all');
+/** The game Stacked opens on, and that goals, milestones and the move-up planner count. If you've logged sessions but
+ *  none in that game, everything is shown instead, so the app never opens empty. */
+function mainGame() {
+  const g = DB.settings.mainGame || 'all';
+  if (g === 'all' || !DB.sessions.length || DB.sessions.some((s) => s.game === g)) return g;
+  return 'all';
+}
+const inMainGame = (s) => { const g = mainGame(); return g === 'all' || s.game === g; };
+/** The view Stacked opens on, and what Reset goes back to. */
+const homeFilters = () => ({ ...NO_FILTERS(), game: mainGame() });
+const anyFilter = () => { const h = homeFilters(); return Object.keys(h).some((k) => UI.filters[k] !== h[k]); };
+/** Rakeback and expenses aren't tied to a game: they show with all games, and with your main game, where most of them come from. */
+const extrasShown = (f) => f.game === 'all' || f.game === DB.settings.mainGame;
 function scopePhrase() {
   const f = UI.filters;
   const parts = [];
@@ -1608,7 +1629,7 @@ function scopePhrase() {
   if (f.site && f.site !== 'all') parts.push(siteLabel(f.site) + (fmt ? ' ' + fmt : ''));
   else if (f.where !== 'all') parts.push((f.where === 'live' ? 'IRL' : 'online') + ' ' + (fmt || 'games'));
   else if (fmt) parts.push(fmt);
-  if (f.game !== 'all') parts.push(parts.length ? f.game : f.game + ' games');
+  if (f.game !== 'all') parts.push(gameLabel(f.game));
   const range = RANGES.find((r) => r[0] === f.range)[2];
   return (parts.length ? 'from ' + parts.join(', ') + ', ' : '') + range;
 }
@@ -1819,9 +1840,9 @@ function records(list) {
 }
 
 /* ---------- this month, goals, limits */
-function monthSummary() {
+function monthSummary(game = 'all') {
   const from = rangeStart('month');
-  const list = DB.sessions.filter((s) => s.startMs >= from);
+  const list = DB.sessions.filter((s) => s.startMs >= from && (game === 'all' || s.game === game));
   return { profit: sum(list.map(result)), hours: sum(list.map(hoursOf)), n: list.length };
 }
 
@@ -2208,11 +2229,11 @@ function railHTML() {
   const f = UI.filters;
   const pill = (key, label, on) => `<button class="pill${on ? ' on' : ''}" data-act="filter" data-key="${key}" aria-haspopup="dialog">${esc(label)}${ICON.chev}</button>`;
   const filters = t === 'bankroll' || (t === 'sessions' && (UI.sessView === 'hands' || UI.sessView === 'study')) ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
+    ${pill('game', gameLabel(f.game), f.game !== 'all')}
     ${pill('range', RANGES.find((r) => r[0] === f.range)[1], f.range !== 'all')}
     ${pill('where', WHERE_FILTERS.find((r) => r[0] === f.where)[1], f.where !== 'all')}
     ${pill('site', f.site === 'all' ? 'All sites' : siteLabel(f.site), f.site !== 'all')}
     ${pill('format', FORMAT_FILTERS.find((r) => r[0] === f.format)[1], f.format !== 'all')}
-    ${pill('game', f.game === 'all' ? 'All games' : f.game, f.game !== 'all')}
     ${anyFilter() ? '<button class="pill plain" data-act="reset-filters">Reset</button>' : ''}
   </div>`;
   const L = DB.live;
@@ -2302,8 +2323,9 @@ function emptyHTML() {
     <button class="btn quiet" data-act="demo-add">Try the app with sample data</button></section>`;
 }
 function noMatchHTML() {
-  return `<section class="empty"><h2>No sessions match these filters</h2><p>Change the filters above, or reset them to see everything.</p>
-    <button class="btn secondary" data-act="reset-filters">Reset filters</button></section>`;
+  return `<section class="empty"><h2>No sessions match these filters</h2><p>Change the filters above, or reset them.</p>
+    <button class="btn secondary" data-act="reset-filters">Reset filters</button>
+    ${UI.filters.game !== 'all' ? '<button class="btn secondary" data-act="set-filter" data-key="game" data-v="all">Show all games</button>' : ''}</section>`;
 }
 
 /* ---------- home */
@@ -2354,15 +2376,17 @@ function homeHTML() {
 function segBtn(act, v, label, cur) { return `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${esc(label)}</button>`; }
 function goalsHTML() {
   const g = DB.settings.goals;
-  const ms = monthSummary();
+  const mg = mainGame();
+  const ms = monthSummary(mg), all = monthSummary();
+  const label = (k) => (mg === 'all' ? k[0].toUpperCase() + k.slice(1) : `${gameLabel(mg)} ${k}`);
   const items = [];
   if (g.profit > 0) {
     const p = clamp(ms.profit / g.profit, 0, 1);
-    items.push(`<div class="meter"><div class="meter-top"><span>Profit goal</span><span>${esc(money(ms.profit, { sign: true }))} of ${esc(money(g.profit))}</span></div><div class="meter-track"><div class="meter-fill${ms.profit < 0 ? ' neg' : ''}" style="width:${(ms.profit < 0 ? 0 : p * 100).toFixed(1)}%"></div></div></div>`);
+    items.push(`<div class="meter"><div class="meter-top"><span>${esc(label('profit goal'))}</span><span>${esc(money(ms.profit, { sign: true }))} of ${esc(money(g.profit))}</span></div><div class="meter-track"><div class="meter-fill${ms.profit < 0 ? ' neg' : ''}" style="width:${(ms.profit < 0 ? 0 : p * 100).toFixed(1)}%"></div></div></div>`);
   }
   if (g.hours > 0) {
     const p = clamp(ms.hours / g.hours, 0, 1);
-    items.push(`<div class="meter"><div class="meter-top"><span>Hours goal</span><span>${esc(fmtHours(ms.hours))} of ${esc(fmtHours(g.hours))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(p * 100).toFixed(1)}%"></div></div></div>`);
+    items.push(`<div class="meter"><div class="meter-top"><span>${esc(label('hours goal'))}</span><span>${esc(fmtHours(ms.hours))} of ${esc(fmtHours(g.hours))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(p * 100).toFixed(1)}%"></div></div></div>`);
   }
   if (g.study > 0) {
     const mins = studyMinutesThisMonth();
@@ -2370,8 +2394,8 @@ function goalsHTML() {
     items.push(`<div class="meter"><div class="meter-top"><span>Study goal</span><span>${esc(fmtStudy(mins))} of ${esc(fmtHours(g.study))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(p * 100).toFixed(1)}%"></div></div></div>`);
   }
   if (g.lossLimit > 0) {
-    const used = ms.profit < 0 ? clamp(-ms.profit / g.lossLimit, 0, 1) : 0;
-    items.push(`<div class="meter"><div class="meter-top"><span>Loss limit used</span><span>${esc(money(Math.max(0, -ms.profit)))} of ${esc(money(g.lossLimit))}</span></div><div class="meter-track"><div class="meter-fill neg" style="width:${(used * 100).toFixed(1)}%"></div></div></div>`);
+    const used = all.profit < 0 ? clamp(-all.profit / g.lossLimit, 0, 1) : 0;
+    items.push(`<div class="meter"><div class="meter-top"><span>${mg === 'all' ? 'Loss limit used' : 'Loss limit used, all games'}</span><span>${esc(money(Math.max(0, -all.profit)))} of ${esc(money(g.lossLimit))}</span></div><div class="meter-track"><div class="meter-fill neg" style="width:${(used * 100).toFixed(1)}%"></div></div></div>`);
   }
   if (!items.length) return '';
   return `<section class="sec"><div class="sec-h"><h2>${esc(DF.my.format(Date.now()))}</h2><button class="link-btn" data-act="open-goals">Edit goals</button></div>${items.join('')}</section>`;
@@ -2442,6 +2466,15 @@ function sessionsHTML() {
   return seg + `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, notes or reviews" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
     <div id="session-list">${sessionListHTML()}</div>`;
 }
+/** With a game picked, say how many sessions in other games aren't in the list. */
+function hiddenGamesHTML(q) {
+  const f = UI.filters;
+  if (f.game === 'all' || q) return '';
+  const from = rangeStart(f.range);
+  const others = DB.sessions.filter((s) => s.startMs >= from && s.game !== f.game && matchesFilters(s, { ...f, game: 'all' })).length;
+  if (!others) return '';
+  return `<p class="help hidden-games">Showing ${esc(gameLabel(f.game))} only. ${esc(plural(others, 'session'))} in other games ${others === 1 ? 'isn’t' : 'aren’t'} listed. <button class="link-btn" data-act="set-filter" data-key="game" data-v="all">Show all games</button></p>`;
+}
 function sessionListHTML() {
   const q = UI.search.trim().toLowerCase();
   let list = filtered();
@@ -2449,7 +2482,7 @@ function sessionListHTML() {
   if (!list.length) return q ? `<p class="help" style="margin-top:24px">No sessions match “${esc(UI.search)}”.</p>` : noMatchHTML();
   const groups = new Map();
   list.slice().reverse().forEach((s) => { const k = monthKey(s.startMs); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
-  let h = '';
+  let h = hiddenGamesHTML(q);
   for (const [k, arr] of groups) {
     const tot = sum(arr.map(result));
     h += `<div class="month-head"><h2>${esc(DF.my.format(monthStart(k)))}</h2><div class="mh-r"><strong class="${pol(tot)}">${esc(money(tot, { sign: true }))}</strong><span>${plural(arr.length, 'session')}</span></div></div>`;
@@ -2702,12 +2735,13 @@ function openFilter(key) {
     : key === 'where' ? WHERE_FILTERS
       : key === 'format' ? FORMAT_FILTERS
         : key === 'site' ? [['all', 'All sites'], ...siteFilterOptions()]
-          : [['all', 'All games'], ...gamesPlayed().map((g) => [g, g])];
+          : [['all', 'All games', 'Everything together'], ...gamesPlayed().map((g) => [g, g, g === DB.settings.mainGame ? 'Your main game, where Stacked opens' : ''])];
   const title = { range: 'Time range', where: 'IRL or online', format: 'Format', game: 'Game', site: 'Site' }[key];
   const cur = UI.filters[key];
   openSheet({
     title,
-    body: `<ul class="opt-list" role="radiogroup" aria-label="${esc(title)}">${opts.map(([v, l, sub]) => `<li><button role="radio" aria-checked="${cur === v}" data-act="set-filter" data-key="${key}" data-v="${esc(v)}"><span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${cur === v ? ICON.check : ''}</button></li>`).join('')}</ul>`,
+    body: `<ul class="opt-list" role="radiogroup" aria-label="${esc(title)}">${opts.map(([v, l, sub]) => `<li><button role="radio" aria-checked="${cur === v}" data-act="set-filter" data-key="${key}" data-v="${esc(v)}"><span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${cur === v ? ICON.check : ''}</button></li>`).join('')}</ul>
+      ${key === 'game' ? '<p class="help" style="margin-top:12px">Change your main game in Settings.</p>' : ''}`,
   });
 }
 function openAddMenu() {
@@ -3022,6 +3056,17 @@ function showErrors(form, errs) {
 function rememberGame(game) {
   if (game && !GAME_LIST.includes(game) && !DB.settings.customGames.includes(game)) DB.settings.customGames.push(game);
 }
+/** A session the filters at the top leave out gets a way to see it, so it doesn't seem to vanish. */
+function savedToast(s, msg) {
+  const f = UI.filters;
+  const hidden = s.startMs < rangeStart(f.range) || !matchesFilters(s, f);
+  if (!hidden) { toast(msg); return; }
+  const onlyGame = f.game !== 'all' && s.game !== f.game && matchesFilters(s, { ...f, game: 'all' }) && s.startMs >= rangeStart(f.range);
+  toast(onlyGame ? `${msg}. It’s ${s.game}, so it’s not in the ${gameLabel(f.game)} view.` : `${msg}. Your filters hide it.`, {
+    label: 'Show',
+    fn: () => { if (onlyGame) UI.filters.game = 'all'; else UI.filters = NO_FILTERS(); render(); },
+  });
+}
 function saveSessionForm(form) {
   const { s, errs, game } = readSessionForm(form);
   showErrors(form, errs);
@@ -3038,7 +3083,7 @@ function saveSessionForm(form) {
   save();
   closeAllSheets();
   render();
-  toast(id ? 'Changes saved' : `Session saved: ${money(result(clean), { sign: true })}`);
+  savedToast(clean, id ? 'Changes saved' : `Session saved: ${money(result(clean), { sign: true })}`);
   if (clean.currency !== base() && !clean.fx) syncFx(true);
   if (!id) maybeAskReview(clean);
 }
@@ -3185,7 +3230,7 @@ function saveCashOut(form) {
   save();
   closeAllSheets();
   render();
-  toast(`Session saved: ${money(result(s), { sign: true })}`);
+  savedToast(s, `Session saved: ${money(result(s), { sign: true })}`);
   maybeAskReview(s);
 }
 async function discardLive() {
@@ -3311,6 +3356,9 @@ function settingsBodyHTML() {
     : 'This copy can’t save to your phone. Open the app from your Home Screen icon to keep your data.';
   return `
   ${sitesSettingsHTML()}
+  <div class="set-group"><h3>Main game</h3>
+    <div class="set-row"><span>${esc(st.mainGame === 'all' ? 'All games' : st.mainGame)}<small>Stacked opens on this game, and goals, milestones and the move-up planner count it. You can still look at other games, or all of them, with the game button at the top.</small></span><button type="button" class="chip" data-act="open-main-game">Change</button></div>
+  </div>
   <div class="set-group"><h3>Appearance</h3>
     <div class="field" style="margin-top:10px"><div class="seg full" role="group" aria-label="Theme">${[['system', 'Match phone'], ['dark', 'Dark'], ['light', 'Light']].map(([v, l]) => `<button type="button" data-act="set-theme" data-v="${v}" aria-pressed="${st.theme === v}">${l}</button>`).join('')}</div></div>
     <div class="set-row"><span>Hide amounts when the app opens<small>Handy if you show your stats to friends. The eye button in the top bar does this too.</small></span><button type="button" class="chip" data-act="set-hide-default" aria-pressed="${!!st.hide}">${st.hide ? 'On' : 'Off'}</button></div>
@@ -3465,6 +3513,7 @@ async function restoreFile(file) {
   } else return;
   save();
   applyTheme();
+  UI.filters = homeFilters();
   closeAllSheets();
   render();
   if (k === 'replace') toast('Backup restored');
@@ -3497,7 +3546,7 @@ async function deleteAll() {
   DB = defaultDB();
   await clearHands();
   UI.hide = false;
-  UI.filters = NO_FILTERS();
+  UI.filters = homeFilters();
   save();
   applyTheme();
   closeAllSheets();
@@ -3655,6 +3704,7 @@ function removeSample() {
   toast(`Removed ${plural(n, 'sample session')}`);
 }
 
+
 /* ---------- theme */
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 function applyTheme() {
@@ -3685,7 +3735,7 @@ const ACTIONS = {
     if (el.dataset.key === 'where' && UI.filters.site !== 'all' && !DB.sessions.some((s) => matchesFilters(s, { ...NO_FILTERS(), where: UI.filters.where, site: UI.filters.site }))) UI.filters.site = 'all';
     closeAllSheets(); render();
   },
-  'reset-filters': () => { UI.filters = NO_FILTERS(); render(); },
+  'reset-filters': () => { UI.filters = homeFilters(); render(); },
   'add-menu': () => openAddMenu(),
   'add-session': () => { closeAllSheets(); openSessionForm({}, 'new'); },
   'add-like': (el) => { const s = DB.sessions.find((x) => x.id === el.dataset.id); closeAllSheets(); openSessionForm(s ? likeTemplate(s) : {}, 'new'); },
@@ -3842,6 +3892,10 @@ if (darkMQ) {
 function init() {
   load();
   UI.hide = !!DB.settings.hide;
+  // tests written before the main game existed open with ?debug&main=all
+  const testMain = /[?&]debug\b/.test(location.search) ? new URLSearchParams(location.search).get('main') : null;
+  if (testMain) DB.settings.mainGame = testMain;
+  UI.filters = homeFilters();
   applyTheme();
   render();
   setInterval(updateLiveTimers, 1000);
@@ -3854,7 +3908,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -4912,7 +4966,7 @@ function placesHTML() {
 /* ---------- rakeback and bonuses: in the bankroll, not in session stats */
 function bonusTotal() {
   const f = UI.filters;
-  if (f.where === 'live' || f.format !== 'all' || f.game !== 'all') return null;
+  if (f.where === 'live' || f.format !== 'all' || !extrasShown(f)) return null;
   const from = rangeStart(f.range);
   const list = DB.txns.filter((t) => t.type === 'bonus' && t.ms >= from && (f.site === 'all' || placeOfAccount(t.account) === f.site));
   return list.length ? sum(list.map((t) => t.amount * rateFor(t))) : null;
@@ -6152,7 +6206,7 @@ Object.assign(ACTIONS, {
    of the rule for the next stake up you can take a shot there, going back if you fall under its two thirds. */
 const nlName = (bb) => { const n = Math.round(bb * 100); return n > 0 && Math.abs(bb * 100 - n) < 1e-6 ? 'NL' + n : null; };
 function plannerGame() {
-  const cash = DB.sessions.filter((s) => s.format === 'cash' && s.bb > 0);
+  const cash = DB.sessions.filter((s) => s.format === 'cash' && s.bb > 0 && inMainGame(s));
   if (!cash.length) return null;
   const recent = cash.filter((s) => s.startMs >= Date.now() - 90 * DAY);
   const pool = recent.length >= 3 ? recent : cash;
@@ -6262,7 +6316,7 @@ const MS_FAMS = [
 /** For each kind of milestone, the running value after each thing you logged: [[ms, value], ...]. */
 function milestoneTracks() {
   const when = (s) => s.endMs || s.startMs;
-  const ss = DB.sessions.slice().sort((a, b) => when(a) - when(b));
+  const ss = DB.sessions.filter(inMainGame).sort((a, b) => when(a) - when(b));
   const t = {}; MS_FAMS.forEach((f) => { t[f.k] = []; });
   let hours = 0, profit = 0, best = 0, run = 0, bestRun = 0, hands = 0, cashes = 0, wins = 0;
   ss.forEach((s, i) => {
@@ -6366,10 +6420,10 @@ const EXPENSE_HINT = {
   'Food and drink': 'At the table or on the way', Software: 'Apps and tools', Other: '',
 };
 
-/** Expenses in the date range picked at the top. They aren't tied to a game, so other filters hide them. */
+/** Expenses in the date range picked at the top. They aren't tied to a game, so they show with all games or your main game, and other filters hide them. */
 function expenseItems() {
   const f = UI.filters;
-  if (f.where !== 'all' || f.format !== 'all' || f.game !== 'all' || f.site !== 'all') return null;
+  if (f.where !== 'all' || f.format !== 'all' || !extrasShown(f) || f.site !== 'all') return null;
   const from = rangeStart(f.range);
   const list = DB.txns.filter((t) => t.type === 'expense' && t.ms >= from);
   return list.length ? list : null;
@@ -7345,6 +7399,30 @@ Object.assign(ACTIONS, {
     pileSave();
     pileRefresh();
     toast('Copied hands cleared.');
+  },
+});
+
+/* ---------- the main game */
+function openMainGame() {
+  const cur = DB.settings.mainGame;
+  const games = [...new Set([...gamesPlayed(), ...allGames()])];
+  const opts = [['all', 'All games', 'Every game counts the same'], ...games.map((g) => [g, g, gamesPlayed().includes(g) ? plural(DB.sessions.filter((s) => s.game === g).length, 'session') : ''])];
+  openSheet({
+    title: 'Main game',
+    body: `<p class="help" style="margin:0 0 12px">Stacked opens on this game. Its profit, graphs, stats, goals and milestones count only this game, and the others are a tap away.</p>
+      <ul class="opt-list" role="radiogroup" aria-label="Main game">${opts.map(([v, l, sub]) => `<li><button role="radio" aria-checked="${cur === v}" data-act="set-main-game" data-v="${esc(v)}"><span>${esc(l)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${cur === v ? ICON.check : ''}</button></li>`).join('')}</ul>`,
+  });
+}
+Object.assign(ACTIONS, {
+  'open-main-game': () => openMainGame(),
+  'set-main-game': (el) => {
+    DB.settings.mainGame = el.dataset.v;
+    save();
+    UI.filters = homeFilters();
+    closeSheet();
+    refreshSettings();
+    render();
+    toast(el.dataset.v === 'all' ? 'Stacked now opens on all games' : `Stacked now opens on ${gameLabel(el.dataset.v)}`);
   },
 });
 
