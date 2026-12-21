@@ -1104,6 +1104,20 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .hidden-games { margin: 14px 0 4px; }
 .hidden-games .link-btn { display: inline; padding: 0; margin-left: 2px; }
 
+/* your hand stats: each value on a short track, next to the usual range */
+.st-list { display: grid; gap: 18px; margin-top: 8px; }
+.st-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.st-name { font-weight: 600; font-size: 15.5px; }
+.st-val { font-weight: 650; font-size: 17px; font-variant-numeric: tabular-nums; }
+.st-track { position: relative; height: 14px; margin: 6px 0 5px; }
+.st-track::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: var(--line-strong); }
+.st-band { position: absolute; top: 3px; height: 8px; border-radius: 4px; background: var(--up); opacity: 0.4; }
+.st-dot { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--page); }
+.st-row.few .st-dot { background: var(--page); box-shadow: inset 0 0 0 2px var(--ink-2), 0 0 0 2px var(--page); }
+.st-row.few .st-val { color: var(--ink-2); }
+.st-sub { margin: 0; color: var(--ink-2); font-size: 13.5px; }
+.legend i.band { height: 10px; background: var(--band); border-radius: 2px; }
+
 </style>
 </head>
 <body>
@@ -1119,7 +1133,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.8.2';
+const VERSION = '1.9.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1172,7 +1186,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const round2 = (v) => Math.round(v * 100) / 100;
 const uid = (p = 's') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const numOrNull = (v) => (v === '' || v == null || !isFinite(Number(v)) ? null : Number(v));
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const plural = (n, one, many) => `${typeof n === 'number' && Math.abs(n) >= 1000 ? n.toLocaleString(LOCALE) : n} ${n === 1 ? one : many || one + 's'}`;
 const isZero = (v) => Math.abs(v) < 0.005;
 const pol = (v) => (v < -0.004 ? 'neg' : 'pos');
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
@@ -1248,6 +1262,7 @@ const UI = {
   calMonth: null,
   calDay: null,
   handFilter: 'all',
+  statsView: 'results',
   shareKind: null,
   shareAmounts: null,
   shareFile: null,
@@ -1970,6 +1985,7 @@ function lineChart(host, cfg) {
   const xs = series[0].pts.map((p) => p.x);
   let xmin = xs[0], xmax = xs[xs.length - 1];
   if (xmax - xmin < 1e-9) { xmin -= 1; xmax += 1; }
+  if (cfg.xPad) { xmin -= cfg.xPad; xmax += cfg.xPad; }
   const ys = series.flatMap((s) => s.pts.map((p) => p.y));
   const bandPts = [];
   if (cfg.band) {
@@ -1977,7 +1993,9 @@ function lineChart(host, cfg) {
   }
   const nt = niceTicks(cfg.zero === false ? Math.min(...ys) : Math.min(0, ...ys), cfg.zero === false ? Math.max(...ys) : Math.max(0, ...ys), 4);
   const labs = nt.ticks.map((t) => (cfg.fmtY ? cfg.fmtY(t, nt.step) : fmtTick(t, nt.step)));
-  const M = { t: 16, r: cfg.endLabels ? 100 : 20, b: 28, l: gutter(labs) };
+  // end labels get room for their longest name or value
+  const endW = cfg.endLabels ? Math.max(...live.map((s) => Math.max(s.name.length, (cfg.fmtEnd ? cfg.fmtEnd(s.pts[s.pts.length - 1].y) : '+£0000').length))) : 0;
+  const M = { t: 16, r: cfg.endLabels ? clamp(Math.round(20 + endW * 7.8), 100, 150) : 20, b: 28, l: gutter(labs) };
   const iw = W - M.l - M.r, ih = H - M.t - M.b;
   const sx = (x) => M.l + ((x - xmin) / (xmax - xmin)) * iw;
   const sy = (y) => M.t + (1 - (y - nt.lo) / (nt.hi - nt.lo)) * ih;
@@ -1989,7 +2007,7 @@ function lineChart(host, cfg) {
     g += `<line class="grid${isZero(t) ? ' zero' : ''}" x1="${M.l}" x2="${W}" y1="${y}" y2="${y}"/>`;
     if (labs[i]) g += `<text class="tick" x="${M.l - 8}" y="${y + 4}" text-anchor="end">${esc(labs[i])}</text>`;
   });
-  const xt = cfg.xType === 'time' ? timeTicks(xmin, xmax) : indexTicks(xmin, xmax).map((t) => ({ v: t.v, label: cfg.fmtX ? cfg.fmtX(t.v) : t.label }));
+  const xt = cfg.xTicks || (cfg.xType === 'time' ? timeTicks(xmin, xmax) : indexTicks(xmin, xmax).map((t) => ({ v: t.v, label: cfg.fmtX ? cfg.fmtX(t.v) : t.label })));
   if (bandPts.length) {
     const up = bandPts.map((b, i) => (i ? 'L' : 'M') + sx(b.x).toFixed(1) + ' ' + sy(b.hi).toFixed(1)).join('');
     const down = bandPts.slice().reverse().map((b) => 'L' + sx(b.x).toFixed(1) + ' ' + sy(b.lo).toFixed(1)).join('');
@@ -2020,14 +2038,20 @@ function lineChart(host, cfg) {
         const p = s.pts[s.pts.length - 1];
         return { s, x: sx(p.x), y: sy(p.y), ly: sy(p.y), v: p.y };
       }).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < labs.length; i++) if (labs[i].ly - labs[i - 1].ly < 32) labs[i].ly = labs[i - 1].ly + 32;
-      labs.forEach((l) => { l.ly = clamp(l.ly, M.t + 6, H - M.b - 20); });
+      // spread the labels out downwards, then, if the lowest ran off the bottom, push the others back up
+      for (let i = 1; i < labs.length; i++) if (labs[i].ly - labs[i - 1].ly < 36) labs[i].ly = labs[i - 1].ly + 36;
+      const floor = H - M.b - 20;
+      if (labs.length && labs[labs.length - 1].ly > floor) {
+        labs[labs.length - 1].ly = floor;
+        for (let i = labs.length - 2; i >= 0; i--) if (labs[i + 1].ly - labs[i].ly < 36) labs[i].ly = labs[i + 1].ly - 36;
+      }
+      labs.forEach((l) => { l.ly = Math.max(l.ly, M.t + 6); });
       labs.forEach((l) => {
         const lx = l.x + 12;
         if (Math.abs(l.ly - l.y) > 3) g += `<line class="leader" x1="${l.x + 5}" y1="${l.y}" x2="${lx - 3}" y2="${l.ly - 4}"/>`;
         g += `<circle class="dot" cx="${l.x.toFixed(1)}" cy="${l.y.toFixed(1)}" r="4.5" style="fill:${l.s.color}"/>`;
         g += `<text class="elab" x="${lx}" y="${l.ly - 1}">${esc(l.s.name)}</text>`;
-        g += `<text class="elab2" x="${lx}" y="${l.ly + 14}">${esc(money(l.v, { sign: true, dp: 0 }))}</text>`;
+        g += `<text class="elab2" x="${lx}" y="${l.ly + 14}">${esc(cfg.fmtEnd ? cfg.fmtEnd(l.v) : money(l.v, { sign: true, dp: 0 }))}</text>`;
       });
     } else {
       live.forEach((s) => {
@@ -2269,6 +2293,8 @@ function mountCharts() {
       else if (kind === 'luck') drawLuck(h);
       else if (kind === 'sim') drawSim(h);
       else if (kind === 'allin') drawAllin(h);
+      else if (kind === 'winrate') drawWinrate(h);
+      else if (kind === 'showdown') drawShowdown(h);
       else if (kind === 'study-h' || kind === 'study-p') drawStudy(h, kind);
     } catch (e) { console.error(e); h.innerHTML = '<p class="help">This chart could not be drawn.</p>'; }
   });
@@ -2494,8 +2520,11 @@ function sessionListHTML() {
 /* ---------- stats */
 function statsHTML() {
   if (!DB.sessions.length) return bannersHTML() + emptyHTML();
+  const hv = hasHandStats(), v = hv ? UI.statsView : 'results';
+  const seg = hv ? `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('stats-view', 'results', 'Results', v)}${segBtn('stats-view', 'hands', 'Hand stats', v)}</div>` : '';
+  if (v === 'hands') return seg + handsViewHTML();
   const list = filtered();
-  if (!list.length) return noMatchHTML();
+  if (!list.length) return seg + noMatchHTML();
   const sm = summarize(list), cs = cashStats(list), ts = tourneyStats(list), rec = records(list);
   const dim = DB.settings.breakdown;
   const rows = breakdown(list, dim).map((r) => ({
@@ -2507,7 +2536,7 @@ function statsHTML() {
   const netLabel = rb && ex ? 'After rakeback and expenses' : rb ? 'Profit with rakeback' : 'Profit after expenses';
   const net = sm.profit + (rb || 0) - (ex || 0);
   const ddRange = sm.ddFrom && sm.ddTo ? `${DF.dm.format(sm.ddFrom.startMs)} to ${DF.dm.format(sm.ddTo.startMs)}` : sm.ddTo ? `to ${DF.dm.format(sm.ddTo.startMs)}` : '';
-  return `
+  return `${seg}
   <section class="sec" style="margin-top:22px"><div class="sec-h"><h2>Overview</h2></div><p class="sec-note">Profit ${esc(scopePhrase())}.</p>
   ${kvHTML([
     ['Profit', money(sm.profit, { sign: true }), null, pol(sm.profit)],
@@ -2539,7 +2568,7 @@ function statsHTML() {
     ['bb/100', cs.bb100 == null ? '—' : (cs.bb100 > 0 ? '+' : cs.bb100 < 0 ? '\u2212' : '') + Math.abs(cs.bb100).toFixed(1), cs.bb100 == null ? 'Log hands played to see it' : `${cs.hands.toLocaleString(LOCALE)} hands`, cs.bb100 == null ? '' : pol(cs.bb100)],
     ['Average buy-in', money(cs.avgIn), `Rebuy in ${pct(cs.rebuyRate)} of sessions`],
   ])}</section>` : ''}
-  ${handsSectionHTML()}
+  ${handsNudgeHTML()}
   ${ts ? `<section class="sec"><div class="sec-h"><h2>Tournaments and sit & gos</h2></div>${kvHTML([
     ['Profit', money(ts.profit, { sign: true }), `${plural(ts.n, 'event')}, ${plural(ts.entries, 'entry', 'entries')}`, pol(ts.profit)],
     ['ROI', ts.roi == null ? '—' : (ts.roi > 0 ? '+' : ts.roi < 0 ? '\u2212' : '') + Math.abs(ts.roi * 100).toFixed(0) + '%', 'Return on buy-ins', ts.roi == null ? '' : pol(ts.roi)],
@@ -3464,7 +3493,7 @@ async function shareOrDownload(name, text, type) {
 }
 async function backup() {
   if (!HANDS) await loadHands();
-  const history = (HANDS || []).map(({ _pos, _pf, ...h }) => h);
+  const history = (HANDS || []).map(({ _pos, _pf, _hf, ...h }) => h);
   const payload = JSON.stringify({ app: 'stacked', version: VERSION, exportedAt: new Date().toISOString(), data: { ...DB, live: DB.live }, ...(history.length ? { history } : {}) });
   const ok = await shareOrDownload(`stacked-backup-${ymd(Date.now())}.json`, payload, 'application/json');
   if (ok) {
@@ -3908,7 +3937,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -4146,6 +4175,7 @@ async function deleteHand(id) {
 
 Object.assign(ACTIONS, {
   'sess-view': (el) => { UI.sessView = el.dataset.v; render(); },
+  'stats-view': (el) => { UI.statsView = el.dataset.v; render(); window.scrollTo(0, 0); },
   'hand-filter': (el) => { UI.handFilter = el.dataset.v; render(); },
   'hand-add': (el) => {
     const sid = el.dataset.session === 'live' ? (DB.live ? DB.live.id : null) : el.dataset.session || null;
@@ -6126,7 +6156,7 @@ Object.assign(ACTIONS, {
     importTexts([ta.value]);
   },
   'import-go': (el) => applyImport(el.closest('form')),
-  'hands-see': () => { closeAllSheets(); UI.tab = 'stats'; render(); const el = $$('.sec h2').find((h) => h.textContent === 'By seat'); if (el) el.scrollIntoView({ block: 'start' }); },
+  'hands-see': () => { closeAllSheets(); UI.tab = 'stats'; UI.statsView = 'hands'; render(); const el = $$('.sec h2').find((h) => h.textContent === 'By seat'); if (el) el.scrollIntoView({ block: 'start' }); },
 });
 
 /* ---------- after-session review: three quick questions while the session is fresh */
@@ -6841,7 +6871,7 @@ function ensureHands() {
 }
 async function putHands(list) {
   if (!list.length) return 0;
-  const clean = list.map(({ _pos, _pf, ...rest }) => rest);
+  const clean = list.map(({ _pos, _pf, _hf, ...rest }) => rest);
   await hdbRun('readwrite', (st) => { clean.forEach((h) => st.put(h)); return null; });
   await loadHands();
   return list.length;
@@ -6865,7 +6895,7 @@ function handsForSession(s) {
 
 /* ---------- Stats from your imported hands: by seat, starting hands, all-in luck, biggest hands */
 const pairsOf = (s) => (s ? s.match(/../g) || [] : []);
-const bbFmt = (v, dp = 1) => (v > 0.0001 ? '+' : v < -0.0001 ? '\u2212' : '') + Math.abs(v).toFixed(dp);
+const bbFmt = (v, dp = 1) => (v > 0.0001 ? '+' : v < -0.0001 ? '\u2212' : '') + Math.abs(v).toLocaleString(LOCALE, { minimumFractionDigits: dp, maximumFractionDigits: dp });
 
 /** The hands that match the filters at the top and belong to a session you still have. */
 function handScope() {
@@ -6874,6 +6904,7 @@ function handScope() {
   if (f.where === 'live' || (f.format !== 'all' && f.format !== 'cash')) return { list: [], map };
   const from = rangeStart(f.range);
   const list = HANDS.filter((h) => h.ms >= from && map.has(h.id) && (f.site === 'all' || siteKey(h.site) === f.site) && (f.game === 'all' || h.game === f.game));
+  list.sort((a, b) => a.ms - b.ms); // imports can come in any order; graphs and the tilt check need time order
   return { list, map };
 }
 /** Hands are converted at the rate their session was, like everything else. */
@@ -6941,17 +6972,26 @@ function gridHTML(stats) {
   return `<div class="hg" role="group" aria-label="Starting hands, 13 by 13">${cells}</div>`;
 }
 
-function handsSectionHTML() {
+/** Hands stored and tied to sessions you still have: the Hand stats view only appears once there are some. */
+const hasHandStats = () => !!(HANDS && HANDS.length && (() => { const m = linkedHands(); return HANDS.some((h) => m.has(h.id)); })());
+/** In Results: a note when imported sessions have no hands stored yet, or the phone won't keep them. */
+function handsNudgeHTML() {
+  if (HANDS_ERR) return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div><p class="sec-note">This phone isn’t letting Stacked keep imported hands, so hand stats and the replayer aren’t available here.</p></section>`;
+  if (!HANDS || hasHandStats()) return '';
+  const imported = DB.sessions.some((s) => s.imp && s.format === 'cash');
+  if (!imported) return '';
+  return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div>
+    <p class="sec-note">Import your CoinPoker and Unibet files again to see your win rate over time, hand stats, results by seat, a starting-hand grid, all-in luck and hand replays. Sessions you’ve already imported won’t be added twice.</p>
+    <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
+}
+/** The Hand stats view: everything worked out from your imported hands. */
+function handsViewHTML() {
   const sc = handScope();
   if (!sc) return '';
   const { list, map } = sc;
   if (!list.length) {
-    if (HANDS_ERR) return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div><p class="sec-note">This phone isn’t letting Stacked keep imported hands, so stats by seat and the replayer aren’t available here.</p></section>`;
-    const imported = [...map.values()].length;
-    if (!imported || (HANDS && HANDS.some((h) => map.has(h.id)))) return '';
-    return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div>
-      <p class="sec-note">Import your CoinPoker and Unibet files again to see results by seat, a starting-hand grid, all-in luck and hand replays. Sessions you’ve already imported won’t be added twice.</p>
-      <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
+    return `<section class="empty"><h2>No hands match these filters</h2><p>Hand stats come from imported online cash games. Change the filters above, or reset them.</p>
+      <button class="btn secondary" data-act="reset-filters">Reset filters</button></section>`;
   }
   const rt = handRater(map);
   const seats = seatStats(list);
@@ -6964,16 +7004,21 @@ function handsSectionHTML() {
   const allins = list.filter((h) => h.ai);
   const big = list.slice().sort((a, b) => Math.abs(b.net * rt(b)) - Math.abs(a.net * rt(a))).slice(0, 5);
   return `
+  ${winrateHTML(list)}
   <section class="sec"><div class="sec-h"><h2>By seat</h2></div>
     <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories, ${esc(scopePhrase())}: ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
     ${hbarsHTML(seats.map((e) => ({ name: e.k, value: (e.bb / e.n) * 100, sub: `${plural(e.n, 'hand')}, VPIP ${pct(e.ch ? e.vp / e.ch : null)}, PFR ${pct(e.ch ? e.pf / e.ch : null)}` })), (v) => bbFmt(v) + ' bb/100')}
     <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
+  ${handStatsHTML(list)}
   <section class="sec"><div class="sec-h"><h2>Starting hands</h2></div>
     <p class="sec-note">What each Hold’em starting hand has won or lost you, in big blinds. Pairs run down the middle, suited hands above them. Tap a square to see its hands.</p>
     <div class="chips" role="group" aria-label="Seat">${['all', ...POS_GROUPS].map((k) => `<button class="chip" data-act="grid-seat" data-v="${k}" aria-pressed="${seat === k}">${k === 'all' ? 'Every seat' : esc(k)}</button>`).join('')}</div>
     ${cls.size ? gridHTML(cls) + `<div class="hg-key" aria-hidden="true"><span>Lost most</span><i></i><span>Won most</span></div>` : '<p class="help">No Hold’em hands from this seat yet.</p>'}
     ${top.length || bottom.length ? `<p class="help" style="margin-top:12px">${top.length ? `Most won: ${top.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}${top.length && bottom.length ? ' ' : ''}${bottom.length ? `Most lost: ${bottom.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}</p>` : ''}</section>
+  ${showdownHTML(list)}
   ${allinHTML(list, allins, rt)}
+  ${afterLossHTML(list)}
+  ${rakeHTML(list, rt, map)}
   <section class="sec"><div class="sec-h"><h2>Biggest hands</h2></div>
     <p class="sec-note">Your largest wins and losses. Tap one to replay it.</p>
     <div class="hh-list">${big.map((h) => handRowHTML(h, rt, big.map((x) => x.id))).join('')}</div></section>`;
@@ -7425,6 +7470,320 @@ Object.assign(ACTIONS, {
     toast(el.dataset.v === 'all' ? 'Stacked now opens on all games' : `Stacked now opens on ${gameLabel(el.dataset.v)}`);
   },
 });
+
+/* ---------- What your imported hands say about your game: win rate over time, your hand stats, showdown lines,
+   how you play after a big loss, and the rake you pay. Everything here is about your own play only. */
+
+/** What you did in a hand, worked out once from its actions and kept with it in memory (never saved). */
+function heroFacts(rec) {
+  if (rec._hf) return rec._hf;
+  const me = rec.me;
+  const f = {
+    rfiChance: false, rfi: false, limp: false, // folded round to you before the flop: did you open with a raise
+    tbChance: false, tb: false, // facing one raise before the flop: did you re-raise (3-bet)
+    f3Chance: false, f3: false, // you raised first and someone re-raised: did you fold
+    sawFlop: false, cbChance: false, cb: false, // you raised last before the flop: did you bet the flop
+    fcChance: false, fc: false, // the player who raised last before the flop bet the flop at you: did you fold
+    agg: 0, calls: 0, // after the flop: your bets and raises, and your calls
+    sd: false, wonSd: false, // you reached a showdown, and won money at it
+    rake: 0, // your share of the rake, from pots you won
+  };
+  const street = {}, folded = new Set();
+  let st = 0, top = 0, heroFoldSt = null;
+  let raises = 0, limpers = 0, lastAgg = null, heroFirst = true, heroOpened = false, reRaised = false;
+  let flopBet = false, heroFlopFirst = true, facingCb = false;
+  for (const [s0, seat, k, amt] of rec.acts) {
+    if (s0 !== st) { st = s0; Object.keys(street).forEach((x) => { street[x] = 0; }); top = 0; }
+    const cur = street[seat] || 0;
+    let after = cur;
+    if (k === 'p' || k === 'c' || k === 'b' || k === 'A') after = cur + amt;
+    else if (k === 'r') after = amt;
+    else if (k === 'u') after = cur - amt;
+    const forced = k === 'p' || k === 'd' || k === 'u';
+    const raise = !forced && (k === 'r' || k === 'b' || k === 'A') && after > top + 1e-9;
+    if (!forced && seat === me) {
+      if (st === 0) {
+        if (heroFirst && raises === 0 && limpers === 0) { f.rfiChance = true; f.rfi = raise; f.limp = !raise && (k === 'c' || k === 'A'); }
+        if (!f.tbChance && raises === 1 && lastAgg !== me) { f.tbChance = true; f.tb = raise; }
+        if (heroOpened && reRaised && raises === 2 && !f.f3Chance) { f.f3Chance = true; f.f3 = k === 'f'; }
+        heroFirst = false;
+      } else {
+        if (raise) f.agg++; else if (k === 'c' || k === 'A') f.calls++;
+        if (st === 1) {
+          if (heroFlopFirst && lastAgg === me && !flopBet) { f.cbChance = true; f.cb = raise; }
+          if (facingCb && !f.fcChance) { f.fcChance = true; f.fc = k === 'f'; facingCb = false; }
+          heroFlopFirst = false;
+        }
+      }
+      if (k === 'f') heroFoldSt = st;
+    }
+    // how the table stands after this action
+    if (st === 0 && !forced) {
+      if (raise) {
+        raises++;
+        if (raises === 1 && seat === me) heroOpened = true;
+        if (raises === 2 && heroOpened && seat !== me) reRaised = true;
+        lastAgg = seat;
+      } else if (k === 'c' && raises === 0) limpers++;
+    }
+    if (st === 1 && raise && seat !== me) {
+      if (!flopBet && seat === lastAgg) facingCb = true; // a c-bet you'll answer
+      else if (flopBet) facingCb = false; // raised before you acted: you're facing a raise, not a c-bet
+    }
+    if (st === 1 && raise) flopBet = true;
+    if (k === 'f') folded.add(seat);
+    street[seat] = after;
+    top = Math.max(top, after);
+  }
+  f.sawFlop = (heroFoldSt === null || heroFoldSt >= 1) && String(rec.b1 || '').length >= 6;
+  const left = rec.seats.filter(([s]) => !folded.has(s)).length;
+  const mine = (rec.won && rec.won[me]) || 0;
+  f.sd = !folded.has(me) && left >= 2;
+  f.wonSd = f.sd && mine > 0;
+  const allWon = sum(Object.values(rec.won || {}).filter((v) => v > 0));
+  f.rake = rec.rake > 0 && mine > 0 && allWon > 0 ? (rec.rake * mine) / allWon : 0;
+  rec._hf = f;
+  return f;
+}
+
+/* ---------- your hand stats, with the usual range for winning 6-max players (a rough guide) */
+const STAT_DEFS = [
+  { k: 'vpip', name: 'VPIP', what: 'How often you put money in before the flop by choice', lo: 22, hi: 28 },
+  { k: 'pfr', name: 'Preflop raise', what: 'How often you raised before the flop', lo: 17, hi: 23 },
+  { k: 'tb', name: '3-bet', what: 'How often you re-raised when one player had raised before you', lo: 6, hi: 10 },
+  { k: 'f3', name: 'Fold to 3-bet', what: 'How often you folded after raising first and being re-raised', lo: 45, hi: 60 },
+  { k: 'cb', name: 'C-bet', what: 'How often you bet the flop after raising last before it', lo: 55, hi: 75 },
+  { k: 'fc', name: 'Fold to c-bet', what: 'How often you folded when the preflop raiser bet the flop', lo: 40, hi: 55 },
+  { k: 'wtsd', name: 'Went to showdown', what: 'How often you reached a showdown after seeing the flop', lo: 25, hi: 31 },
+  { k: 'wsd', name: 'Won at showdown', what: 'How often you won money when you reached a showdown', lo: 50, hi: 56 },
+  { k: 'af', name: 'Aggression', what: 'Bets and raises for each call after the flop', lo: 2, hi: 4, ratio: true },
+];
+function handStats(list) {
+  const t = { n: list.length };
+  STAT_DEFS.forEach((d) => { t[d.k] = [0, 0]; });
+  const add = (k, chance, did) => { if (chance) { t[k][1]++; if (did) t[k][0]++; } };
+  list.forEach((h) => {
+    const p = heroPreflop(h), f = heroFacts(h);
+    add('vpip', p.chance, p.vpip); add('pfr', p.chance, p.pfr);
+    add('tb', f.tbChance, f.tb); add('f3', f.f3Chance, f.f3);
+    add('cb', f.cbChance, f.cb); add('fc', f.fcChance, f.fc);
+    add('wtsd', f.sawFlop, f.sd); add('wsd', f.sd, f.wonSd);
+    t.af[0] += f.agg; t.af[1] += f.calls;
+  });
+  return t;
+}
+/** A stat's value: a percentage, or bets and raises per call for aggression. Null until there's something to count. */
+function statValue(d, pair) {
+  const [x, n] = pair;
+  if (d.ratio) return n ? x / n : x ? Infinity : null;
+  return n ? (x / n) * 100 : null;
+}
+const statText = (d, v) => (v == null ? '—' : d.ratio ? (isFinite(v) ? v.toFixed(1) : 'No calls') : `${Math.round(v)}%`);
+const statRange = (d) => (d.ratio ? `${d.lo} to ${d.hi}` : `${d.lo} to ${d.hi}%`);
+const statFew = (d, pair) => (d.ratio ? pair[0] + pair[1] < 30 : pair[1] < 20);
+function statRowHTML(d, pair) {
+  const v = statValue(d, pair), few = statFew(d, pair);
+  const max = d.ratio ? 8 : Math.min(100, Math.max(d.hi * 2, 20, v != null && isFinite(v) ? v * 1.2 : 0));
+  const pos = (val) => clamp((val / max) * 100, 0, 100);
+  const where = v == null ? '' : v < d.lo ? 'Below the usual' : v > d.hi ? 'Above the usual' : 'In the usual';
+  const count = d.ratio ? `${plural(pair[0], 'bet or raise', 'bets and raises')} and ${plural(pair[1], 'call')}` : plural(pair[1], 'chance');
+  const sub = v == null ? 'Nothing to count yet' : few ? `Only ${count} so far, so this can still move a lot` : `${where} ${statRange(d)}, from ${count}`;
+  return `<div class="st-row${few ? ' few' : ''}">
+    <div class="st-top"><span class="st-name">${esc(d.name)}</span><span class="st-val">${esc(statText(d, v))}</span></div>
+    <div class="st-track" aria-hidden="true"><span class="st-band" style="left:${pos(d.lo).toFixed(1)}%;width:${(pos(d.hi) - pos(d.lo)).toFixed(1)}%"></span>${v != null && isFinite(v) ? `<span class="st-dot" style="left:${clamp(pos(v), 2, 98).toFixed(1)}%"></span>` : ''}</div>
+    <p class="st-sub">${esc(d.what)}. ${esc(sub)}.</p></div>`;
+}
+function handStatsHTML(list) {
+  const t = handStats(list);
+  return `<section class="sec"><div class="sec-h"><h2>Your hand stats</h2></div>
+    <p class="sec-note">How you play, from ${plural(t.n, 'hand')}. The gold band is the usual range for winning 6-max players: a rough guide, not a rule.</p>
+    <div class="st-list">${STAT_DEFS.map((d) => statRowHTML(d, t[d.k])).join('')}</div></section>`;
+}
+
+/* ---------- win rate over time: big blinds per 100 hands, month by month, with the range your true rate is likely in */
+const Z95 = 1.96;
+function rateOf(hands, adj = false) {
+  let n = 0, s = 0, s2 = 0;
+  hands.forEach((h) => {
+    if (!(h.bb > 0)) return;
+    const x = (adj && h.ai ? h.ai.exp : h.net) / h.bb;
+    n++; s += x; s2 += x * x;
+  });
+  if (!n) return { n: 0, wr: null, se: null };
+  const mean = s / n;
+  const sd = n > 1 ? Math.sqrt(Math.max(0, (s2 - n * mean * mean) / (n - 1))) : 0;
+  return { n, wr: mean * 100, se: (sd / Math.sqrt(n)) * 100 };
+}
+function monthlyWinrate(list) {
+  const m = new Map();
+  list.forEach((h) => { const k = monthKey(h.ms); if (!m.has(k)) m.set(k, []); m.get(k).push(h); });
+  return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, hs]) => ({ k, ...rateOf(hs), adj: rateOf(hs, true).wr }));
+}
+/** Is the last 90 days different from before? Each side needs 200 hands for this to mean anything. */
+function recentChange(list) {
+  const cut = Date.now() - 90 * DAY;
+  const a = rateOf(list.filter((h) => h.ms < cut)), b = rateOf(list.filter((h) => h.ms >= cut));
+  if (a.n < 200 || b.n < 200) return null;
+  const z = (b.wr - a.wr) / Math.sqrt(a.se * a.se + b.se * b.se || 1);
+  return { before: a, recent: b, real: Math.abs(z) >= Z95 };
+}
+const MIN_MONTH = 50;
+function winrateHTML(list) {
+  const all = rateOf(list), adj = rateOf(list, true);
+  if (!all.n) return '';
+  const months = monthlyWinrate(list).filter((m) => m.n >= MIN_MONTH);
+  const ch = recentChange(list);
+  const lo = all.wr - Z95 * all.se, hi = all.wr + Z95 * all.se;
+  const chart = months.length >= 2
+    ? (UI.tables.winrate
+      ? tableHTML(['Month', 'Hands', 'Win rate', 'Likely range', 'All-in adjusted'], months.map((m) => [DF.my.format(monthStart(m.k)), m.n.toLocaleString(LOCALE), bbFmt(m.wr), `${bbFmt(m.wr - Z95 * m.se)} to ${bbFmt(m.wr + Z95 * m.se)}`, bbFmt(m.adj)]), [1, 2, 4])
+      : `<div class="chart" data-chart="winrate"></div><div class="legend"><span><i style="background:var(--up)"></i>Win rate</span><span><i class="dash"></i>All-in adjusted</span><span><i class="band"></i>Likely range</span></div>`)
+      + `<div class="chart-ctrl"><button class="mini-btn" data-act="toggle-table" data-id="winrate">${UI.tables.winrate ? ICON.chart + 'Graph' : ICON.table + 'Table'}</button></div>`
+    : `<p class="help">The graph starts once you have at least ${MIN_MONTH} hands in each of two months.</p>`;
+  const change = ch ? [`Last 90 days`, `${bbFmt(ch.recent.wr)} bb/100`, `Against ${bbFmt(ch.before.wr)} before. ${ch.real ? (ch.recent.wr > ch.before.wr ? 'A real step up: very unlikely to be luck' : 'A real drop: very unlikely to be luck') : 'The difference could still be luck'}`, pol(ch.recent.wr)] : null;
+  return `<section class="sec"><div class="sec-h"><h2>Win rate over time</h2></div>
+    <p class="sec-note">Big blinds won per 100 hands, month by month. The shaded band is where your true win rate probably is: the more hands you play, the narrower it gets. Months with fewer than ${MIN_MONTH} hands are left out.</p>
+    ${chart}
+    ${kvHTML([
+      ['Win rate', `${bbFmt(all.wr)} bb/100`, `Probably between ${bbFmt(lo)} and ${bbFmt(hi)}, from ${plural(all.n, 'hand')}`, pol(all.wr)],
+      ['All-in adjusted', `${bbFmt(adj.wr)} bb/100`, 'With every all-in paid out at its odds', pol(adj.wr)],
+      change,
+    ])}</section>`;
+}
+function drawWinrate(host) {
+  const sc = handScope();
+  if (!sc) return;
+  const months = monthlyWinrate(sc.list).filter((m) => m.n >= MIN_MONTH);
+  if (months.length < 2) return;
+  const pts = months.map((m, i) => ({ x: i, y: m.wr })), adj = months.map((m, i) => ({ x: i, y: m.adj }));
+  // the band between months is drawn straight from one month's range to the next
+  const band = (x) => {
+    const i = clamp(Math.floor(x), 0, months.length - 1), j = Math.min(months.length - 1, i + 1), t = clamp(x - i, 0, 1);
+    const at = (m, s) => m.wr + s * Z95 * m.se;
+    return [at(months[i], -1) * (1 - t) + at(months[j], -1) * t, at(months[i], 1) * (1 - t) + at(months[j], 1) * t];
+  };
+  const every = Math.max(1, Math.ceil(months.length / Math.max(2, Math.floor((host.clientWidth - 120) / 52))));
+  lineChart(host, {
+    series: [{ name: 'Win rate', color: 'var(--up)', pts }, { name: 'All-in adjusted', color: 'var(--ink-2)', dash: true, pts: adj }],
+    band, xPad: 0.5, height: 240, endLabels: true,
+    xTicks: months.map((m, i) => ({ v: i, label: (months.length - 1 - i) % every === 0 ? DF.mon.format(monthStart(m.k)) : '' })).filter((t) => t.label),
+    fmtY: (t) => (isZero(t) ? '0' : bbFmt(t, 0)),
+    fmtEnd: (v) => `${bbFmt(v)} bb/100`,
+    aria: `Win rate by month, from ${DF.my.format(monthStart(months[0].k))} to ${DF.my.format(monthStart(months[months.length - 1].k))}. Latest month ${bbFmt(months[months.length - 1].wr)} big blinds per 100 hands.`,
+    tip: (i) => { const m = months[i]; return `<strong class="${m.wr < 0 ? 'tneg' : ''}">${esc(bbFmt(m.wr))} bb/100</strong><span class="t2">${esc(DF.my.format(monthStart(m.k)))}, ${esc(plural(m.n, 'hand'))}</span><span class="t2">Likely ${esc(bbFmt(m.wr - Z95 * m.se))} to ${esc(bbFmt(m.wr + Z95 * m.se))}</span><span class="t2">All-in adjusted ${esc(bbFmt(m.adj))}</span>`; },
+  });
+}
+
+/* ---------- showdown lines: what you win in hands that reach a showdown, and in hands that don't */
+function showdownSeries(list) {
+  let t = 0, a = 0, b = 0, nSd = 0, n = 0;
+  const pt = [{ x: 0, y: 0 }], ps = [{ x: 0, y: 0 }], pn = [{ x: 0, y: 0 }];
+  list.forEach((h) => {
+    if (!(h.bb > 0)) return;
+    const x = h.net / h.bb, f = heroFacts(h);
+    n++; t += x;
+    if (f.sd) { a += x; nSd++; } else b += x;
+    pt.push({ x: n, y: t }); ps.push({ x: n, y: a }); pn.push({ x: n, y: b });
+  });
+  return { pt, ps, pn, t, a, b, n, nSd };
+}
+const bbAmt = (v, dp = 0) => `${bbFmt(v, dp)} bb`;
+function showdownHTML(list) {
+  const S = showdownSeries(list);
+  if (S.n < 50) return '';
+  const hs = handStats(list);
+  return `<section class="sec"><div class="sec-h"><h2>Showdown lines</h2></div>
+    <p class="sec-note">Big blinds won in hands that reached a showdown, and in hands that didn’t. Winning players often make their money without a showdown, by betting so others fold. If that line keeps falling, you may be folding to bets too often or hardly ever bluffing.</p>
+    ${UI.tables.showdown ? tableHTML(['Hands', 'Total', 'At showdown', 'Without'], [[S.n.toLocaleString(LOCALE), bbAmt(S.t), bbAmt(S.a), bbAmt(S.b)]], [0, 1, 2, 3])
+      : `<div class="chart" data-chart="showdown"></div><div class="legend"><span><i style="background:var(--up)"></i>Total</span><span><i style="background:var(--s1)"></i>At showdown</span><span><i style="background:var(--s2)"></i>Without showdown</span></div>`}
+    <div class="chart-ctrl"><button class="mini-btn" data-act="toggle-table" data-id="showdown">${UI.tables.showdown ? ICON.chart + 'Graph' : ICON.table + 'Table'}</button></div>
+    ${kvHTML([
+      ['At showdown', bbAmt(S.a), `${plural(S.nSd, 'hand')}, ${bbFmt((S.a / S.n) * 100)} bb/100 overall`, pol(S.a)],
+      ['Without showdown', bbAmt(S.b), `${plural(S.n - S.nSd, 'hand')}, ${bbFmt((S.b / S.n) * 100)} bb/100 overall`, pol(S.b)],
+      ['Went to showdown', pct(hs.wtsd[1] ? hs.wtsd[0] / hs.wtsd[1] : null), 'Of the flops you saw'],
+    ])}</section>`;
+}
+function drawShowdown(host) {
+  const sc = handScope();
+  if (!sc) return;
+  const S = showdownSeries(sc.list);
+  if (S.n < 50) return;
+  const step = Math.max(1, Math.ceil(S.pt.length / 500));
+  const keep = (pts) => pts.filter((p, i) => i % step === 0 || i === pts.length - 1);
+  const pt = keep(S.pt), ps = keep(S.ps), pn = keep(S.pn);
+  const t0 = (indexTicks(pt[0].x, pt[pt.length - 1].x)[0] || {}).v;
+  lineChart(host, {
+    series: [{ name: 'Total', color: 'var(--up)', pts: pt }, { name: 'Showdown', color: 'var(--s1)', pts: ps }, { name: 'No showdown', color: 'var(--s2)', pts: pn }],
+    xType: 'index', endLabels: true, height: 240, skipFirst: true,
+    fmtX: (v) => (v === t0 ? `${v.toLocaleString(LOCALE)} hands` : v.toLocaleString(LOCALE)),
+    fmtY: (t) => (isZero(t) ? '0' : `${bbFmt(t, 0)}`),
+    fmtEnd: (v) => bbAmt(v),
+    aria: `Over ${plural(S.n, 'hand')} you won ${bbAmt(S.t)}: ${bbAmt(S.a)} at showdown and ${bbAmt(S.b)} without one.`,
+    tip: (i) => `<strong>${esc(bbAmt(pt[i].y))} total</strong><span class="t2">Showdown ${esc(bbAmt(ps[i].y))}</span><span class="t2">No showdown ${esc(bbAmt(pn[i].y))}</span><span class="t2">After hand ${pt[i].x.toLocaleString(LOCALE)}</span>`,
+  });
+}
+
+/* ---------- after a big loss: the half hour after you lose 50 big blinds or more in a hand, against the rest */
+const BIG_LOSS = 50, TILT_WINDOW = 30 * 60000;
+function afterBigLoss(list) {
+  const hands = list.filter((h) => h.bb > 0);
+  const trig = hands.filter((h) => h.net / h.bb <= -BIG_LOSS);
+  const after = new Set();
+  let kept = 0, j = 0;
+  trig.forEach((t) => { // hands are in time order, so each window starts where the last one's search left off
+    while (j < hands.length && hands[j].ms <= t.ms) j++;
+    for (let i = j; i < hands.length && hands[i].ms <= t.ms + TILT_WINDOW; i++) after.add(hands[i].id);
+    if (j < hands.length && hands[j].ms - t.ms <= 5 * 60000) kept++;
+  });
+  const A = hands.filter((h) => after.has(h.id)), O = hands.filter((h) => !after.has(h.id));
+  const pre = (hs) => { let ch = 0, vp = 0, pf = 0; hs.forEach((h) => { const p = heroPreflop(h); if (p.chance) { ch++; if (p.vpip) vp++; if (p.pfr) pf++; } }); return { vpip: ch ? vp / ch : null, pfr: ch ? pf / ch : null }; };
+  return { trig: trig.length, kept, a: { ...rateOf(A), ...pre(A) }, o: { ...rateOf(O), ...pre(O) } };
+}
+function afterLossHTML(list) {
+  const r = afterBigLoss(list);
+  const head = `<section class="sec"><div class="sec-h"><h2>After a big loss</h2></div>`;
+  if (r.trig < 3 || r.a.n < 100) {
+    return `${head}<p class="sec-note">This compares how you play in the half hour after losing ${BIG_LOSS} big blinds or more in a hand with the rest of the time. ${r.trig ? `You’ve had ${plural(r.trig, 'loss', 'losses')} like that, with ${plural(r.a.n, 'hand')} after them.` : 'You haven’t had a loss that big yet.'} It needs at least 3 of them and 100 hands after them to say anything.</p></section>`;
+  }
+  const z = (r.a.wr - r.o.wr) / Math.sqrt(r.a.se * r.a.se + r.o.se * r.o.se || 1);
+  const verdict = z <= -Z95 ? 'You do worse in the half hour after a big loss, and that’s very unlikely to be luck. A short break after a big pot could save you money.'
+    : z >= Z95 ? 'You do better after a big loss, so there’s no sign of tilt in your results.'
+      : 'There’s no clear difference in your results yet: the gap could be luck.';
+  const looser = r.a.vpip != null && r.o.vpip != null && r.a.vpip - r.o.vpip >= 0.05;
+  return `${head}<p class="sec-note">The half hour after you lose ${BIG_LOSS} big blinds or more in a hand, next to the rest of the time. ${esc(verdict)}${looser ? ` You also play more hands then (VPIP ${esc(pct(r.a.vpip))} against ${esc(pct(r.o.vpip))}), which can be a sign of tilt.` : ''}</p>
+    ${kvHTML([
+      ['Half hour after', `${bbFmt(r.a.wr)} bb/100`, `${plural(r.a.n, 'hand')}, VPIP ${pct(r.a.vpip)}, PFR ${pct(r.a.pfr)}`, pol(r.a.wr)],
+      ['The rest of the time', `${bbFmt(r.o.wr)} bb/100`, `${plural(r.o.n, 'hand')}, VPIP ${pct(r.o.vpip)}, PFR ${pct(r.o.pfr)}`, pol(r.o.wr)],
+      ['Big losses', String(r.trig), `Your next hand came within 5 minutes after ${r.kept} of them`],
+    ])}</section>`;
+}
+
+/* ---------- the rake you pay: your share of the rake taken from pots you won */
+function rakeStats(list, rt, map) {
+  let money = 0, bb = 0, n = 0, pots = 0, net = 0;
+  const sessions = new Set();
+  list.forEach((h) => {
+    if (!(h.bb > 0)) return;
+    n++; net += h.net / h.bb;
+    const s = map.get(h.id);
+    if (s) sessions.add(s.id);
+    const r = heroFacts(h).rake;
+    if (r > 0) { pots++; money += r * rt(h); bb += r / h.bb; }
+  });
+  return { money, per100: n ? (bb / n) * 100 : 0, n, pots, sessions: sessions.size, wr: n ? (net / n) * 100 : 0, before: n ? ((net + bb) / n) * 100 : 0, perPot: pots ? money / pots : 0 };
+}
+function rakeHTML(list, rt, map) {
+  const r = rakeStats(list, rt, map);
+  if (!r.n) return '';
+  return `<section class="sec"><div class="sec-h"><h2>Rake you pay</h2></div>
+    <p class="sec-note">The site takes rake from the pots you win. This is your share of it, from your hand histories. Rakeback you log in Bankroll gives some of it back.</p>
+    ${kvHTML([
+      ['Rake paid', money(r.money), `From ${plural(r.pots, 'pot')} you won`],
+      ['Per 100 hands', `${(Math.round(r.per100 * 10) / 10).toFixed(1)} bb`, `${plural(r.n, 'hand')} in all`],
+      ['Per session', r.sessions ? money(r.money / r.sessions) : '—', r.sessions ? `Across ${plural(r.sessions, 'session')}` : ''],
+      ['Win rate before rake', `${bbFmt(r.before)} bb/100`, `After rake it’s ${bbFmt(r.wr)} bb/100`, pol(r.before)],
+    ])}</section>`;
+}
 
 /* ---------- start (last, so every module above has loaded) */
 init();
