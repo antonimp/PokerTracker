@@ -11,6 +11,10 @@ and your sessions are stored only on your phone.
 - Graphs, stats, IRL vs online comparison, results calendar and a luck-or-skill check
 - A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator
 - A study log that sits next to your results month by month
+- A quick review after each session (best decision, biggest mistake, what tilted you), searchable and collected in Stats
+- A move-up planner that uses your buy-in rule to say when to take a shot at the next stake and when to drop back
+- Milestones: gold badges for sessions, hours, profit, streaks, study and more, dated when you got there
+- Poker expenses (training, coaching, travel and so on), with your profit after them
 - Your bankroll split between cash and each site, with rakeback and moves between sites
 - Log any amount in pounds, dollars or euros; totals stay in pounds, using the European Central Bank's daily rate from the day you played (fetched from the free Frankfurter API)
 - Import your own results from CoinPoker and Unibet hand history files: one session per sitting, with hands, buy-ins and times, and duplicates skipped (files are read on your phone and never uploaded)

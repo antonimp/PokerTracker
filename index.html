@@ -550,6 +550,8 @@ svg { flex: none; }
 /* ---------- sheets + dialogs */
 .backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.62); opacity: 0; transition: opacity 0.25s; }
 .backdrop.show { opacity: 1; }
+/* a sheet fading out shouldn't swallow the next tap */
+.backdrop:not(.show), .sheet:not(.show) { pointer-events: none; }
 .sheet {
   position: fixed;
   z-index: 61;
@@ -990,6 +992,32 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .imp-row .samt { font-size: 16px; }
 [data-import-btn]:disabled { opacity: 0.45; }
 
+/* move-up planner */
+.plan { margin: 14px 0 4px; padding: 16px 16px 14px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.plan h3 { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 600; }
+.plan p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.45; }
+.plan.up h3 { color: var(--gold); }
+.plan.down h3 { color: var(--loss); }
+.plan .meter { margin: 14px 0 0; }
+
+/* session reviews */
+.rv-list { margin-top: 4px; }
+.rv-item { display: block; width: 100%; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); }
+.rv-item p { margin: 0; font-size: 16px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-item small { display: block; margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.rv-item small .pos { color: var(--ink); }
+.rv-more { margin-top: 10px; }
+
+/* milestones */
+.ms-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 8px; margin: 16px 0 6px; }
+.ms { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.ms-ring { width: 72px; height: 72px; border-radius: 50%; border: 1.5px solid var(--up); display: flex; flex-direction: column; align-items: center; justify-content: center; background: color-mix(in srgb, var(--up) 7%, transparent); }
+.ms-ring b { font-size: 19px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em; color: var(--gold); }
+.ms-ring.long b { font-size: 15px; }
+.ms-ring small { margin-top: 1px; max-width: 60px; font-size: 10.5px; line-height: 1.15; color: var(--ink-2); }
+.ms-l { margin-top: 8px; font-size: 13.5px; line-height: 1.25; font-weight: 560; }
+.ms-d { margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+
 </style>
 </head>
 <body>
@@ -1005,7 +1033,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.6.1';
+const VERSION = '1.7.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1035,7 +1063,8 @@ const RANGES = [
 const WHERE_FILTERS = [['all', 'IRL & online'], ['live', 'IRL only'], ['online', 'Online only']];
 const FORMAT_FILTERS = [['all', 'All formats'], ['cash', 'Cash games'], ['mtt', 'Tournaments'], ['sng', 'Sit & Gos']];
 const STUDY_KINDS = ['Videos', 'Reading', 'Solver', 'Hand review', 'Coaching', 'Other'];
-const TXN_TYPES = ['deposit', 'withdrawal', 'transfer', 'bonus'];
+const TXN_TYPES = ['deposit', 'withdrawal', 'transfer', 'bonus', 'expense'];
+const EXPENSE_CATS = ['Training', 'Coaching', 'Travel', 'Food and drink', 'Software', 'Other'];
 const NO_FILTERS = () => ({ range: 'all', where: 'all', format: 'all', game: 'all', site: 'all' });
 /** The places you play. Stakes here fill in a new session when you pick the site. */
 const DEFAULT_SITES = [
@@ -1169,6 +1198,8 @@ function defaultDB() {
       backupNagUntil: 0,
       graph: { mode: 'total', x: 'date' },
       breakdown: 'stakes',
+      askReview: true,
+      msSeen: [],
     },
   };
 }
@@ -1211,8 +1242,16 @@ function cleanSession(s, baseCur) {
     currency: typeof s.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : baseCur,
     tags: Array.isArray(s.tags) ? s.tags.map((t) => String(t).trim().slice(0, 30)).filter(Boolean).slice(0, 12) : [],
     notes: String(s.notes || '').slice(0, 4000),
+    review: cleanReview(s.review),
     demo: !!s.demo,
   };
+}
+/** The three quick questions after a session; kept only when at least one has an answer. */
+function cleanReview(r) {
+  if (!r || typeof r !== 'object') return null;
+  const o = {};
+  ['best', 'mistake', 'tilt'].forEach((k) => { const v = String(r[k] || '').trim().slice(0, 500); if (v) o[k] = v; });
+  return Object.keys(o).length ? o : null;
 }
 function cleanTxn(t, baseCur) {
   if (!t || typeof t !== 'object' || !isFinite(Number(t.ms)) || !isFinite(Number(t.amount))) return null;
@@ -1224,6 +1263,8 @@ function cleanTxn(t, baseCur) {
     currency: typeof t.currency === 'string' && /^[A-Z]{3}$/.test(t.currency) ? t.currency : baseCur,
     account: String(t.account || '').slice(0, 80),
     to: t.type === 'transfer' ? String(t.to || '').slice(0, 80) : '',
+    // an expense with no account was paid from outside the bankroll
+    ...(t.type === 'expense' ? { cat: EXPENSE_CATS.includes(t.cat) ? t.cat : 'Other' } : {}),
     ...cleanFx(t),
     note: String(t.note || '').slice(0, 300),
     demo: !!t.demo,
@@ -1313,6 +1354,10 @@ function normalize(d) {
   settings.fxAuto = settings.fxAuto !== false;
   // 1.6 brought the black and gold look: anyone still following the phone's light or dark setting moves to dark once
   if (!(d.settings && Number(d.settings.look) >= 2)) { if (settings.theme === 'system') settings.theme = 'dark'; settings.look = 2; }
+  // data from before milestones: mark what's already earned as seen on first check, rather than announcing it all at once
+  if (d.settings && !Array.isArray(d.settings.msSeen)) settings.msSeen = null;
+  else if (Array.isArray(settings.msSeen)) settings.msSeen = settings.msSeen.map(String).slice(0, 500);
+  settings.askReview = settings.askReview !== false;
   const out = {
     v: 1,
     settings,
@@ -1345,6 +1390,7 @@ function save() {
   try {
     window.localStorage.setItem(STORE_KEY, JSON.stringify(DB));
     STORAGE_OK = true;
+    queueMilestones();
     return true;
   } catch (e) {
     STORAGE_OK = false;
@@ -1705,7 +1751,11 @@ function bankrollCalc() {
   const events = [];
   DB.sessions.forEach((s) => { if (s.startMs >= startMs) events.push({ ms: s.endMs || s.startMs, v: result(s), s }); });
   // moving money between sites doesn't change the bankroll, so it isn't an event here
-  DB.txns.forEach((t) => { if (t.ms >= startMs && t.type !== 'transfer') events.push({ ms: t.ms, v: (t.type === 'withdrawal' ? -1 : 1) * t.amount * rateFor(t), t }); });
+  DB.txns.forEach((t) => {
+    if (t.ms < startMs || t.type === 'transfer') return;
+    if (t.type === 'expense' && !t.account) return; // paid from outside the bankroll
+    events.push({ ms: t.ms, v: (t.type === 'withdrawal' || t.type === 'expense' ? -1 : 1) * t.amount * rateFor(t), t });
+  });
   events.sort((a, b) => a.ms - b.ms);
   let cur = startAmt;
   const firstX = isFinite(startMs) ? startMs : events.length ? events[0].ms - 60000 : Date.now();
@@ -1717,6 +1767,7 @@ function bankrollCalc() {
     deposits: sum(events.filter((e) => e.t && e.t.type === 'deposit').map((e) => e.v)),
     withdrawals: -sum(events.filter((e) => e.t && e.t.type === 'withdrawal').map((e) => e.v)),
     bonuses: sum(events.filter((e) => e.t && e.t.type === 'bonus').map((e) => e.v)),
+    expenses: -sum(events.filter((e) => e.t && e.t.type === 'expense').map((e) => e.v)),
     n: events.length,
   };
 }
@@ -2184,8 +2235,8 @@ function homeHTML() {
   let sub = `${plural(sm.n, 'session')}`;
   if (sm.hours > 0) sub += ` over ${fmtHours(sm.hours)}`;
   if (sm.hourly != null) sub += `, ${money(sm.hourly, { sign: true })} an hour`;
-  const rb = bonusTotal();
-  const rbLine = rb ? ` Plus ${money(rb)} in rakeback and bonuses.` : '';
+  const rb = bonusTotal(), ex = expenseTotal();
+  const rbLine = rb && ex ? ` Plus ${money(rb)} in rakeback and bonuses, minus ${money(ex)} in expenses.` : rb ? ` Plus ${money(rb)} in rakeback and bonuses.` : ex ? ` Minus ${money(ex)} in expenses, ${money(sm.profit - ex, { sign: true })} after them.` : '';
   const streak = sm.streak.len ? `${plural(sm.streak.len, sm.streak.type > 0 ? 'win' : 'loss', sm.streak.type > 0 ? 'wins' : 'losses')} in a row` : 'None';
   const recent = list.slice(-5).reverse();
   const months = monthlySeries(list, 12);
@@ -2305,13 +2356,13 @@ function sessionsHTML() {
   if (v === 'study') return seg + studyHTML();
   if (!DB.sessions.length) return seg + bannersHTML() + emptyHTML();
   if (v === 'calendar') return seg + calendarHTML();
-  return seg + `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, tags or notes" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
+  return seg + `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, notes or reviews" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
     <div id="session-list">${sessionListHTML()}</div>`;
 }
 function sessionListHTML() {
   const q = UI.search.trim().toLowerCase();
   let list = filtered();
-  if (q) list = list.filter((s) => [s.venue, s.game, describe(s), s.notes, s.tags.join(' '), WHERE_NAME[s.where], FORMAT_NAME[s.format]].join(' ').toLowerCase().includes(q));
+  if (q) list = list.filter((s) => [s.venue, s.game, describe(s), s.notes, s.tags.join(' '), WHERE_NAME[s.where], FORMAT_NAME[s.format], ...(s.review ? Object.values(s.review) : [])].join(' ').toLowerCase().includes(q));
   if (!list.length) return q ? `<p class="help" style="margin-top:24px">No sessions match “${esc(UI.search)}”.</p>` : noMatchHTML();
   const groups = new Map();
   list.slice().reverse().forEach((s) => { const k = monthKey(s.startMs); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
@@ -2336,7 +2387,9 @@ function statsHTML() {
     sub: [plural(r.sum.n, 'session'), r.sum.hours ? fmtHours(r.sum.hours) : null, r.sum.hourly != null ? money(r.sum.hourly, { sign: true }) + '/h' : null, pct(r.sum.winRate) + ' won'].filter(Boolean).join(', '),
   }));
   const hist = histogram(list);
-  const rb = bonusTotal();
+  const rb = bonusTotal(), ex = expenseTotal();
+  const netLabel = rb && ex ? 'After rakeback and expenses' : rb ? 'Profit with rakeback' : 'Profit after expenses';
+  const net = sm.profit + (rb || 0) - (ex || 0);
   const ddRange = sm.ddFrom && sm.ddTo ? `${DF.dm.format(sm.ddFrom.startMs)} to ${DF.dm.format(sm.ddTo.startMs)}` : sm.ddTo ? `to ${DF.dm.format(sm.ddTo.startMs)}` : '';
   return `
   <section class="sec" style="margin-top:22px"><div class="sec-h"><h2>Overview</h2></div><p class="sec-note">Profit ${esc(scopePhrase())}.</p>
@@ -2344,7 +2397,8 @@ function statsHTML() {
     ['Profit', money(sm.profit, { sign: true }), null, pol(sm.profit)],
     ['Hourly rate', sm.hourly == null ? '—' : money(sm.hourly, { sign: true }), sm.hourly == null ? 'Add finish times to see it' : `from ${fmtHours(sm.timedHours)}`, sm.hourly == null ? '' : pol(sm.hourly)],
     rb ? ['Rakeback and bonuses', money(rb, { sign: true }), 'Not in these stats', pol(rb)] : null,
-    rb ? ['Profit with rakeback', money(sm.profit + rb, { sign: true }), null, pol(sm.profit + rb)] : null,
+    ex ? ['Poker expenses', money(-ex, { sign: true }), expenseCats(expenseItems()).slice(0, 2).map((c) => c.cat).join(' and '), 'neg'] : null,
+    rb || ex ? [netLabel, money(net, { sign: true }), null, pol(net)] : null,
     ['Sessions', String(sm.n), `${sm.wins} won, ${sm.losses} lost`],
     ['Win rate', pct(sm.winRate), 'Sessions finished up'],
     ['Average session', money(sm.avg, { sign: true }), null, pol(sm.avg)],
@@ -2355,6 +2409,7 @@ function statsHTML() {
     ['Longest losing run', plural(sm.maxL, 'session')],
   ])}</section>
   ${leaksHTML(list)}
+  ${reviewsHTML(list)}
   ${luckHTML(list)}
   ${simHTML(list)}
   <section class="sec"><div class="sec-h"><h2>Breakdown</h2></div>
@@ -2382,7 +2437,9 @@ function statsHTML() {
     ['Worst month', rec.worstMonth && rec.worstMonth[1] < 0 ? money(rec.worstMonth[1], { sign: true }) : '—', rec.worstMonth && rec.worstMonth[1] < 0 ? DF.monY.format(monthStart(rec.worstMonth[0])) : '', 'neg'],
     ['Best day', rec.bestDay && rec.bestDay[1] > 0 ? money(rec.bestDay[1], { sign: true }) : '—', rec.bestDay && rec.bestDay[1] > 0 ? DF.dmy.format(toMs(rec.bestDay[0])) : ''],
     ['Longest session', rec.longest ? fmtDur(hoursOf(rec.longest)) : '—', rec.longest ? `${DF.dm.format(rec.longest.startMs)}, ${rec.longest.venue || WHERE_NAME[rec.longest.where]}` : ''],
-  ])}</section>` : ''}`;
+  ])}</section>` : ''}
+  ${expensesHTML()}
+  ${milestonesHTML()}`;
 }
 function drawHist(host) {
   const hist = histogram(filtered());
@@ -2424,13 +2481,6 @@ function bankrollHTML() {
   const cov = coverage(b.current);
   const st = DB.settings;
   const txns = DB.txns.slice().sort((a, c) => c.ms - a.ms);
-  let coverText = '';
-  if (cov.main) {
-    const s = cov.main.s;
-    const what = cov.main.byBlinds ? `${stakesLabel(s)} (100 big blinds each)` : `a ${moneyTidy(s.buyIns[0], s.currency, false)} game`;
-    coverText = `${cov.main.buyIns >= 0 ? cov.main.buyIns.toFixed(1) : '0'} buy-ins at ${what}, your most played cash game.`;
-  }
-  const maxCash = cov.maxBB ? `${blind(cov.maxBB[0], base())}/${blind(cov.maxBB[1], base())}` : null;
   return `<section class="hero" aria-label="Bankroll">
     <p class="hero-label">Bankroll now</p>
     <p class="hero-value${heroLong(money(b.current))} ${pol(b.current)}">${esc(money(b.current))}</p>
@@ -2442,20 +2492,15 @@ function bankrollHTML() {
     ['From sessions', money(b.profit, { sign: true }), null, pol(b.profit)],
     ['Deposits less withdrawals', money(b.deposits - b.withdrawals, { sign: true }), `In ${money(b.deposits)}, out ${money(b.withdrawals)}`],
     DB.txns.some((t) => t.type === 'bonus') ? ['Rakeback and bonuses', money(b.bonuses, { sign: true }), 'Not in your session results', pol(b.bonuses)] : null,
+    b.expenses > 0 ? ['Expenses from your bankroll', money(-b.expenses, { sign: true }), 'Expenses paid from elsewhere don’t count here', 'neg'] : null,
   ])}
   ${placesHTML()}
-  <section class="sec"><div class="sec-h"><h2>Buy-ins</h2><button class="link-btn" data-act="open-rules">Edit rules</button></div>
-    <p class="sec-note">Your rule: ${plural(cov.cashRule, 'buy-in')} for cash games, ${plural(cov.mttRule, 'buy-in')} for tournaments.</p>
-    ${kvHTML([
-      ['Cash games', maxCash ? `Up to ${maxCash}` : 'Below 1p/2p', maxCash ? `NL${Math.round(cov.maxBB[1] * 100)} or lower fits your rule` : `Needs ${money(cov.cashRule * 2)} for NL2`],
-      ['Tournaments', cov.maxTour > 0 ? `Up to ${money(cov.maxTour, { dp: cov.maxTour < 10 ? 2 : 0 })}` : '—', 'Buy-in that fits your rule'],
-    ])}
-    ${coverText ? `<p class="help" style="margin-top:12px">${esc(UI.hide ? 'Buy-ins are hidden while amounts are hidden.' : 'That’s ' + coverText)}</p>` : ''}
-  </section>
-  <section class="sec"><div class="sec-h"><h2>Deposits, withdrawals and rakeback</h2></div>
-    <p class="sec-note">Money you add to or take out of your bankroll, rakeback you earn, and money you move between sites.</p>
+  ${plannerHTML(b.current, cov)}
+  <section class="sec"><div class="sec-h"><h2>Money in and out</h2></div>
+    <p class="sec-note">Deposits, withdrawals, rakeback, moves between sites, and expenses.</p>
     ${txns.map((t) => `<button class="srow" data-act="edit-txn" data-id="${esc(t.id)}"><span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(t.ms)}</span><span class="sw">${DF.mon.format(t.ms)}</span></span><span class="smain"><span class="stitle"><span class="st-t">${esc(txnLabel(t))}</span>${t.demo ? '<span class="badge">Sample</span>' : ''}</span><span class="ssub">${esc(t.note || DF.dmy.format(t.ms))}</span></span><span class="samt ${t.type === 'transfer' ? 'mute' : pol(txnSigned(t))}">${esc(t.type === 'transfer' ? money(t.amount * rateFor(t)) : money(txnSigned(t) * rateFor(t), { sign: true }))}${t.currency !== base() ? `<small>${esc(t.type === 'transfer' ? money(t.amount, { cur: t.currency }) : money(txnSigned(t), { sign: true, cur: t.currency }))}</small>` : ''}</span></button>`).join('')}
     <button class="btn secondary" style="margin-top:16px" data-act="add-txn">${ICON.plus}Add a deposit, withdrawal or rakeback</button>
+    <button class="btn secondary" data-act="add-expense">${ICON.plus}Log an expense</button>
   </section>`;
 }
 function drawBank(host) {
@@ -2591,6 +2636,7 @@ function openAddMenu() {
       <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played</span></button>
       ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}
       <button class="btn secondary tall" data-act="study-add">Log study time<span class="sub">Videos, reading, solver work or hand reviews</span></button>
+      <button class="btn secondary tall" data-act="add-expense">Log an expense<span class="sub">Training, coaching, travel and other poker costs</span></button>
       <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your results from CoinPoker or Unibet files</span></button>`,
   });
 }
@@ -2621,6 +2667,7 @@ function sessionModel(t = {}) {
     currency: t.currency || (sd.currency && (sd.currency === base() || Number(DB.settings.rates[sd.currency]) > 0) ? sd.currency : base()),
     tags: t.tags || [],
     notes: t.notes || '',
+    review: t.review || null,
     startMs: t.startMs || roundTo15(Date.now() - 3 * HOUR),
     endMs: has('endMs') ? t.endMs : roundTo15(Date.now()),
   };
@@ -2715,7 +2762,8 @@ function sessionFormHTML(m, mode) {
   ${live ? '' : `<details class="more"${m.hands || m.tags.length || m.notes ? ' open' : ''}><summary>More details${ICON.chev}</summary>
     <div class="field" data-show="cash"${tour ? ' hidden' : ''}><label class="lbl" for="f-hands">Hands played</label><input class="in" id="f-hands" data-f="hands" inputmode="numeric" value="${esc(m.hands ?? '')}" placeholder="From the poker client"><p class="help">Adds bb/100 to your stats for cash games.</p></div>
     <div class="field"><label class="lbl" for="f-tags">Tags</label><input class="in" id="f-tags" data-f="tags" value="${esc(m.tags.join(', '))}" autocapitalize="off" placeholder="e.g. bomb pots, deep stack"><div class="chips" data-chips="tags">${tagChipsHTML()}</div><p class="help">Separate tags with commas. Stats can break your results down by tag.</p></div>
-    <div class="field"><label class="lbl" for="f-notes">Notes</label><textarea class="in" id="f-notes" data-f="notes" rows="3" placeholder="Hands to review, how you played, who was there">${esc(m.notes)}</textarea></div></details>`}
+    <div class="field"><label class="lbl" for="f-notes">Notes</label><textarea class="in" id="f-notes" data-f="notes" rows="3" placeholder="Hands to review, how you played, who was there">${esc(m.notes)}</textarea></div></details>
+    <details class="more"${m.review ? ' open' : ''}><summary>Review${ICON.chev}</summary>${reviewFieldsHTML(m.review, 'f')}</details>`}
   ${edit ? `<div class="field"><span class="lbl">Hands from this session</span><div data-session-hands="${esc(m.id)}">${sessionHandsHTML(m.id)}</div></div>` : ''}
   <div class="form-actions">
     ${live ? '<button type="button" class="btn chipred" data-act="live-begin">Start the timer</button>' : `<button type="button" class="btn primary" data-act="save-session">${edit ? 'Save changes' : 'Save session'}</button>`}
@@ -2759,6 +2807,8 @@ function formUpdate(form) {
   }
   if (kind === 'site') { siteFormUpdate(form); return; }
   if (kind === 'txn') { txnFormUpdate(form); return; }
+  if (kind === 'expense') { expenseFormUpdate(form); return; }
+  if (kind === 'review') return;
   if (kind === 'sim') { simSoon(form); return; }
   if (kind === 'study') return;
   const where = segValue(form, 'where'), format = segValue(form, 'format');
@@ -2861,6 +2911,7 @@ function readSessionForm(form) {
     s.tags = [...new Set(q('tags').value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 12);
     s.notes = q('notes').value.trim();
     s.focus = Number(q('focus').value) || null;
+    s.review = readReview(form);
   }
   return { s, errs, game };
 }
@@ -2904,6 +2955,7 @@ function saveSessionForm(form) {
   render();
   toast(id ? 'Changes saved' : `Session saved: ${money(result(clean), { sign: true })}`);
   if (clean.currency !== base() && !clean.fx) syncFx(true);
+  if (!id) maybeAskReview(clean);
 }
 async function deleteSession(id) {
   const s = DB.sessions.find((x) => x.id === id);
@@ -3049,6 +3101,7 @@ function saveCashOut(form) {
   closeAllSheets();
   render();
   toast(`Session saved: ${money(result(s), { sign: true })}`);
+  maybeAskReview(s);
 }
 async function discardLive() {
   const k = await dialog({ title: 'Discard this session?', text: 'The timer and buy-ins for this session will be deleted. Nothing is added to your results.', buttons: [['cancel', 'Keep playing', 'primary'], ['ok', 'Discard', 'danger']] });
@@ -3183,6 +3236,9 @@ function settingsBodyHTML() {
     <div class="set-row"><span>Bankroll rules<small>${st.bankroll.cashBuyIns} buy-ins for cash, ${st.bankroll.mttBuyIns} for tournaments</small></span><button type="button" class="chip" data-act="open-rules">Edit</button></div>
     <div class="set-row"><span>Starting bankroll<small>${st.bankroll.start != null ? money(st.bankroll.start, { mask: false }) : 'Not set'}</small></span><button type="button" class="chip" data-act="open-bankroll-start">Edit</button></div>
   </div>
+  <div class="set-group"><h3>After each session</h3>
+    <div class="set-row"><span>Quick review<small>Three short questions when you save a session: your best decision, biggest mistake and what tilted you.</small></span><button type="button" class="chip" data-act="set-ask-review" aria-pressed="${!!st.askReview}">${st.askReview ? 'On' : 'Off'}</button></div>
+  </div>
   <div class="set-group"><h3>Your data</h3><p class="help">${storageText} If you delete the Home Screen icon, the data goes with it, so back up now and then.</p>
     <button type="button" class="btn primary" data-act="backup">Back up now</button>
     <p class="help" style="text-align:center;margin:6px 0 4px">${st.lastBackupMs ? 'Last backup ' + relDays(st.lastBackupMs) : 'No backups yet'}. Save the file to Files or iCloud Drive.</p>
@@ -3298,6 +3354,7 @@ async function restoreFile(file) {
   });
   if (k === 'replace') {
     DB = incoming;
+    DB.settings.msSeen = null; // milestones in the backup aren't news
     UI.hide = !!DB.settings.hide;
   } else if (k === 'merge') {
     const have = new Set(DB.sessions.map((s) => s.id));
@@ -3312,6 +3369,7 @@ async function restoreFile(file) {
     const haveY = new Set(DB.study.map((x) => x.id));
     DB.study.push(...incoming.study.filter((x) => !haveY.has(x.id)));
     DB.study.sort((a, b) => a.ms - b.ms);
+    DB.settings.msSeen = null;
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
   save();
@@ -3328,11 +3386,12 @@ function csvCell(v) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCSV() {
-  const head = ['date', 'start', 'end', 'hours', 'where', 'format', 'game', 'venue', 'small_blind', 'big_blind', 'buy_ins', 'total_buy_in', 'fee', 'cash_out', 'result', 'currency', `result_${base()}`, 'position', 'players', 'hands', 'focus', 'tags', 'notes', `rate_to_${base()}`];
+  const head = ['date', 'start', 'end', 'hours', 'where', 'format', 'game', 'venue', 'small_blind', 'big_blind', 'buy_ins', 'total_buy_in', 'fee', 'cash_out', 'result', 'currency', `result_${base()}`, 'position', 'players', 'hands', 'focus', 'tags', 'notes', `rate_to_${base()}`, 'best_decision', 'biggest_mistake', 'tilt'];
   const rows = DB.sessions.map((s) => [
     ymd(s.startMs), hhmm(s.startMs), s.endMs ? hhmm(s.endMs) : '', hoursOf(s) ? round2(hoursOf(s)) : '', s.where, s.format, s.game, s.venue,
     s.sb ?? '', s.bb ?? '', s.buyIns.join(' + '), round2(sum(s.buyIns)), s.fee || '', s.cashOut, round2(resultRaw(s)), s.currency, round2(result(s)),
     s.position ?? '', s.entrants ?? '', s.hands ?? '', s.focus ?? '', s.tags.join('; '), s.notes, s.currency === base() ? 1 : round6(rateFor(s)),
+    (s.review && s.review.best) || '', (s.review && s.review.mistake) || '', (s.review && s.review.tilt) || '',
   ]);
   const csv = [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
   shareOrDownload(`stacked-sessions-${ymd(Date.now())}.csv`, '\ufeff' + csv, 'text/csv');
@@ -3421,6 +3480,19 @@ function makeSample() {
     const r = s.cashOut - sum(s.buyIns) - (s.fee || 0);
     s.focus = clamp(Math.round(3.2 + r / 18 + (rf() - 0.5) * 2.2 - (s.tags && s.tags.includes('tilted') ? 1.5 : 0)), 1, 5);
   });
+  // a few quick reviews, from their own random numbers too
+  const rv = mulberry32(31);
+  const REV = {
+    best: ['Folded top pair to the river check-raise', 'Value bet thin on the river and got called by worse', 'Left when I was tired instead of playing on', 'Three-bet light from the button and took it down', 'Stuck to my stop-loss'],
+    mistake: ['Called a river overbet with one pair', 'Played too many hands from early position', 'Chased a draw without the odds', 'Bluffed into a calling station', 'Limped too much in the bomb pots'],
+    tilt: ['Lost a big all-in as a favourite', 'Kept playing after midnight', 'Got annoyed by a slow player', 'Two coolers in a row'],
+  };
+  out.forEach((s) => {
+    if (s.format !== 'cash' || rv() < 0.72) return;
+    const r = s.cashOut - sum(s.buyIns);
+    const pickR = (a) => a[Math.floor(rv() * a.length)];
+    s.review = { best: rv() < 0.7 ? pickR(REV.best) : '', mistake: rv() < 0.75 ? pickR(REV.mistake) : '', tilt: r < 0 && rv() < 0.55 ? pickR(REV.tilt) : '' };
+  });
   return out.map((s) => cleanSession({ ...s, id: uid(), demo: true }, cur));
 }
 function sampleStudy() {
@@ -3449,9 +3521,13 @@ function addSample() {
     { id: uid('t'), ms: first + DAY * 150, type: 'withdrawal', amount: 60, currency: cur, account: 'CoinPoker', note: 'Cashed out to bank', demo: true },
     { id: uid('t'), ms: first + DAY * 40, type: 'transfer', amount: 40, currency: cur, account: 'Cash', to: 'Unibet', note: '', demo: true },
     ...[60, 90, 120, 150, 180].filter((d) => first + DAY * d < Date.now()).map((d, i) => ({ id: uid('t'), ms: first + DAY * d, type: 'bonus', amount: [2.4, 3.1, 1.85, 2.7, 3.35][i], currency: cur, account: 'CoinPoker', note: 'Weekly rakeback', demo: true })),
+    ...[30, 61, 92, 122, 153].filter((d) => first + DAY * d < Date.now()).map((d) => ({ id: uid('t'), ms: first + DAY * d, type: 'expense', cat: 'Training', amount: 9.99, currency: cur, account: '', note: 'Training site, monthly', demo: true })),
+    { id: uid('t'), ms: first + DAY * 45, type: 'expense', cat: 'Food and drink', amount: 6.5, currency: cur, account: 'Cash', note: 'Pizza at the home game', demo: true },
+    { id: uid('t'), ms: first + DAY * 110, type: 'expense', cat: 'Travel', amount: 12.4, currency: cur, account: 'Cash', note: 'Train to the casino', demo: true },
   ].map((t) => cleanTxn(t, cur)));
   DB.study = DB.study.filter((x) => !x.demo).concat(sampleStudy()).sort((a, b) => a.ms - b.ms);
   DB.hands = DB.hands.filter((h) => !h.demo).concat(sampleHands(sessions));
+  DB.settings.msSeen = null; // sample data shouldn't set off milestone alerts
   if (DB.settings.bankroll.start == null) {
     DB.settings.bankroll.start = 150;
     DB.settings.bankroll.startMs = first - DAY;
@@ -3582,7 +3658,7 @@ const ACTIONS = {
     save(); closeAllSheets(); render(); toast('Starting bankroll removed');
   },
   'add-txn': () => openTxn(null),
-  'edit-txn': (el) => openTxn(el.dataset.id),
+  'edit-txn': (el) => { const t = DB.txns.find((x) => x.id === el.dataset.id); if (t && t.type === 'expense') openExpense(t.id); else openTxn(el.dataset.id); },
   'save-txn': (el) => saveTxn(formOf(el)),
   'delete-txn': (el) => deleteTxn(el.dataset.id),
   'set-theme': (el) => { DB.settings.theme = el.dataset.v; save(); applyTheme(); render(); refreshSettings(); },
@@ -3682,9 +3758,10 @@ function init() {
   }
   if (STORAGE_OK && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   setTimeout(() => syncFx(false), 1200);
+  setTimeout(queueMilestones, 1500); // a month that's ended can bring a milestone without any new entry
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview };
 }
 
 /* ---------- hand notes */
@@ -4713,6 +4790,7 @@ function placeBalances() {
     if (t.ms < startMs) return;
     const v = t.amount * rateFor(t);
     if (t.type === 'transfer') { add(placeOfAccount(t.account), -v, t.currency, -t.amount); add(placeOfAccount(t.to), v, t.currency, t.amount); return; }
+    if (t.type === 'expense') { if (t.account) add(placeOfAccount(t.account), -v, t.currency, -t.amount); return; }
     const sg = t.type === 'withdrawal' ? -1 : 1;
     add(placeOfAccount(t.account), sg * v, t.currency, sg * t.amount);
   });
@@ -4749,9 +4827,10 @@ function bonusTotal() {
 function txnLabel(t) {
   const at = t.account ? ', ' + t.account : '';
   if (t.type === 'transfer') return `Moved, ${t.account || 'Cash'} to ${t.to || 'Cash'}`;
+  if (t.type === 'expense') return `${t.cat || 'Other'} expense`;
   return (t.type === 'bonus' ? 'Rakeback' : t.type === 'withdrawal' ? 'Withdrawal' : 'Deposit') + at;
 }
-const txnSigned = (t) => (t.type === 'transfer' ? 0 : t.type === 'withdrawal' ? -t.amount : t.amount);
+const txnSigned = (t) => (t.type === 'transfer' ? 0 : t.type === 'withdrawal' || t.type === 'expense' ? -t.amount : t.amount);
 
 /* ---------- the entry form: deposit, withdrawal, move, rakeback */
 function placeChipsHTML(group, selected) {
@@ -5869,6 +5948,406 @@ Object.assign(ACTIONS, {
     importTexts([ta.value]);
   },
   'import-go': (el) => applyImport(el.closest('form')),
+});
+
+/* ---------- after-session review: three quick questions while the session is fresh */
+const REVIEW_Q = [
+  ['best', 'Best decision you made', 'e.g. Folded top pair to a big river raise'],
+  ['mistake', 'Biggest mistake', 'e.g. Called too light out of position'],
+  ['tilt', 'Anything that tilted you', 'e.g. Lost a big all-in and kept playing tired'],
+];
+function reviewFieldsHTML(r, prefix) {
+  return REVIEW_Q.map(([k, label, ph]) => `<div class="field"><label class="lbl" for="${prefix}-${k}">${esc(label)}</label><textarea class="in" id="${prefix}-${k}" data-f="rv-${k}" rows="2" maxlength="500" placeholder="${esc(ph)}">${esc((r && r[k]) || '')}</textarea></div>`).join('');
+}
+function readReview(form) {
+  const o = {};
+  REVIEW_Q.forEach(([k]) => { const el = form.querySelector(`[data-f="rv-${k}"]`); if (el) o[k] = el.value; });
+  return cleanReview(o);
+}
+function openReview(id) {
+  const s = DB.sessions.find((x) => x.id === id);
+  if (!s) return;
+  openSheet({
+    title: 'Quick review',
+    tall: true,
+    body: `<form class="form" data-form="review" data-id="${esc(s.id)}" novalidate>
+      <p class="help" style="margin:0 0 16px">${esc(s.venue || WHERE_NAME[s.where] + ' game')}, <span class="${pol(result(s))}">${esc(money(result(s), { sign: true }))}</span>. Three quick questions while it’s fresh. Answer any of them, or none.</p>
+      ${reviewFieldsHTML(s.review, 'rv')}
+      <button type="button" class="btn primary" data-act="save-review">Save review</button>
+      <button type="button" class="btn quiet" data-act="close-sheet">Skip</button>
+      <p class="help" style="text-align:center;margin-top:2px"><button type="button" class="link-btn" data-act="review-off">Don’t ask after sessions</button></p></form>`,
+  });
+}
+function saveReview(form) {
+  const s = DB.sessions.find((x) => x.id === form.dataset.id);
+  if (!s) { closeSheet(); return; }
+  s.review = readReview(form);
+  save();
+  closeAllSheets();
+  render();
+  toast(s.review ? 'Review saved' : 'Nothing written, so nothing was saved');
+}
+/** After a new session is saved, ask the three questions, unless they're switched off or already answered. */
+function maybeAskReview(s) {
+  if (!s || !DB.settings.askReview || s.review) return;
+  setTimeout(() => { if (!SHEETS.length) openReview(s.id); }, 350);
+}
+
+/* ---------- in Stats: what you wrote, newest first */
+function reviewsHTML(list) {
+  const rev = list.filter((s) => s.review).slice().reverse();
+  if (!rev.length) return '';
+  const recent = list.slice(-20);
+  const nRev = recent.filter((s) => s.review).length;
+  const group = (k, title) => {
+    const items = rev.filter((s) => s.review[k]);
+    if (!items.length) return '';
+    const all = !!(UI.revAll && UI.revAll[k]);
+    const shown = all ? items : items.slice(0, 3);
+    return `<h3 class="sub-h">${esc(title)}</h3><div class="rv-list">${shown.map((s) => {
+      const r = result(s);
+      return `<button class="rv-item" data-act="edit-session" data-id="${esc(s.id)}"><p>${esc(s.review[k])}</p><small>${esc(DF.dm.format(s.startMs))}, ${esc(s.venue || WHERE_NAME[s.where])}, <span class="${pol(r)}">${esc(money(r, { sign: true }))}</span></small></button>`;
+    }).join('')}</div>${items.length > 3 ? `<button class="link-btn rv-more" data-act="rv-all" data-k="${k}">${all ? 'Show fewer' : `Show all ${items.length}`}</button>` : ''}`;
+  };
+  return `<section class="sec"><div class="sec-h"><h2>Session reviews</h2></div>
+    <p class="sec-note">From the quick questions after each session. ${nRev} of your last ${plural(recent.length, 'session')} ${nRev === 1 ? 'has' : 'have'} one.</p>
+    ${group('mistake', 'Biggest mistakes')}${group('tilt', 'What tilted you')}${group('best', 'Best decisions')}</section>`;
+}
+
+Object.assign(ACTIONS, {
+  'save-review': (el) => { const f = formOf(el); if (f) saveReview(f); },
+  'review-off': () => { DB.settings.askReview = false; save(); closeAllSheets(); render(); toast('Reviews are off. You can turn them back on in Settings.'); },
+  'set-ask-review': () => { DB.settings.askReview = !DB.settings.askReview; save(); refreshSettings(); },
+  'rv-all': (el) => { UI.revAll = { ...(UI.revAll || {}), [el.dataset.k]: !(UI.revAll && UI.revAll[el.dataset.k]) }; render(); },
+});
+
+/* ---------- move-up planner
+   Works from your buy-in rule (Settings, bankroll rules) and the cash game with blinds you play most:
+   below two thirds of the rule, drop down a stake; at the full rule you're rolled for your stake; at five sixths
+   of the rule for the next stake up you can take a shot there, going back if you fall under its two thirds. */
+const nlName = (bb) => { const n = Math.round(bb * 100); return n > 0 && Math.abs(bb * 100 - n) < 1e-6 ? 'NL' + n : null; };
+function plannerGame() {
+  const cash = DB.sessions.filter((s) => s.format === 'cash' && s.bb > 0);
+  if (!cash.length) return null;
+  const recent = cash.filter((s) => s.startMs >= Date.now() - 90 * DAY);
+  const pool = recent.length >= 3 ? recent : cash;
+  const m = new Map();
+  pool.forEach((s) => {
+    const k = `${s.currency}|${s.sb || 0}|${s.bb}`;
+    const e = m.get(k) || { n: 0, h: 0, s };
+    e.n++; e.h += hoursOf(s); e.s = s;
+    m.set(k, e);
+  });
+  const top = [...m.values()].sort((a, b) => b.n - a.n || b.h - a.h)[0];
+  return { sb: top.s.sb, bb: top.s.bb, cur: top.s.currency, where: top.s.where, n: top.n, recent: pool === recent };
+}
+function plannerRules() {
+  const R = clamp(Math.round(Number(DB.settings.bankroll.cashBuyIns) || 30), 1, 1000);
+  const drop = Math.max(1, Math.round((R * 2) / 3));
+  const shot = Math.min(R, Math.max(drop + 1, Math.round((R * 5) / 6)));
+  return { R, drop, shot };
+}
+function planFor(current) {
+  const g = plannerGame();
+  if (!g) return null;
+  const fx = rate(g.cur);
+  if (!(fx > 0)) return null;
+  const { R, drop, shot } = plannerRules();
+  const ladder = NL_LADDER.map(([sb, bb]) => ({ sb, bb }));
+  let i = ladder.findIndex((l) => Math.abs(l.bb - g.bb) < 1e-9);
+  if (i < 0) { ladder.push({ sb: g.sb, bb: g.bb }); ladder.sort((a, b) => a.bb - b.bb); i = ladder.findIndex((l) => l.bb === g.bb); }
+  const lv = (k) => {
+    if (k < 0 || k >= ladder.length) return null;
+    const l = k === i ? { sb: g.sb, bb: g.bb } : ladder[k];
+    const blinds = `${l.sb > 0 ? blind(l.sb, g.cur) + '/' : ''}${blind(l.bb, g.cur)}`;
+    const nl = g.where === 'online' ? nlName(l.bb) : null;
+    return { ...l, k, unit: 100 * l.bb * fx, short: nl || blinds, label: nl ? `${nl} (${blinds})` : blinds };
+  };
+  const cur = lv(i), next = lv(i + 1), prev = lv(i - 1);
+  let topK = -1;
+  ladder.forEach((l, k) => { if (current >= R * 100 * l.bb * fx) topK = k; });
+  const B = current / cur.unit;
+  let state, meter = null;
+  if (B < drop) state = 'down';
+  else if (B < R) { state = 'build'; meter = { from: drop * cur.unit, to: R * cur.unit, label: `${R} buy-ins at ${cur.short}` }; }
+  else if (!next) state = 'top';
+  else if (current < shot * next.unit) { state = 'rolled'; meter = { from: R * cur.unit, to: shot * next.unit, label: `Your shot at ${next.short}` }; }
+  else if (current < R * next.unit) { state = 'shot'; meter = { from: shot * next.unit, to: R * next.unit, label: `Moving up to ${next.short} for good` }; }
+  else state = 'up';
+  return { g, R, drop, shot, cur, next, prev, top: lv(topK), B, state, meter, current };
+}
+function planText(p) {
+  const n1 = (v) => (UI.hide ? '•••' : v.toFixed(1));
+  const m0 = (v) => money(v, { dp: v >= 100 ? 0 : 2 });
+  const { cur, next, prev, R, drop, shot } = p;
+  switch (p.state) {
+    case 'down': return ['Time to move down', `You have ${n1(p.B)} buy-ins for ${cur.label}, and your rule says drop down below ${drop}.${prev ? ` ${prev.label} needs ${m0(R * prev.unit)} for ${R} buy-ins${p.current >= R * prev.unit ? ', which you have' : ''}.` : ''}`];
+    case 'build': return [`Building up at ${cur.short}`, `You have ${n1(p.B)} buy-ins for ${cur.label}. That’s within your rule, and ${m0(R * cur.unit - p.current)} more gets you to ${R}.`];
+    case 'rolled': return [`Rolled for ${cur.short}`, `You have ${n1(p.B)} buy-ins for ${cur.label}. You can take a shot at ${next.label} once your bankroll reaches ${m0(shot * next.unit)}, which is ${shot} of its buy-ins.`];
+    case 'shot': return [`You can take a shot at ${next.short}`, `Your bankroll covers ${n1(p.current / next.unit)} buy-ins at ${next.label}. If it drops below ${m0(drop * next.unit)}, go back to ${cur.short}. At ${m0(R * next.unit)} you’re rolled for ${next.short} for good.`];
+    case 'up': return [`Ready to move up to ${p.top.short}`, `Your bankroll covers ${R} buy-ins at ${p.top.label}${p.top.k > cur.k + 1 ? `, ${p.top.k - cur.k} stakes above ${cur.short}` : ''}.`];
+    default: return [`Rolled for ${cur.short}`, `You have ${n1(p.B)} buy-ins for ${cur.label}, the top of the usual online stakes.`];
+  }
+}
+function plannerHTML(current, cov) {
+  const p = planFor(current);
+  const tour = ['Tournaments', cov.maxTour > 0 ? `Up to ${money(cov.maxTour, { dp: cov.maxTour < 10 ? 2 : 0 })}` : '—', 'Buy-in that fits your rule'];
+  if (!p) {
+    return `<section class="sec"><div class="sec-h"><h2>Move-up planner</h2><button class="link-btn" data-act="open-rules">Edit rule</button></div>
+      <p class="sec-note">Log a cash game with blinds and this tells you when your bankroll is ready for the next stake, using your rule of ${plural(cov.cashRule, 'buy-in')}.</p>
+      ${kvHTML([tour])}</section>`;
+  }
+  const [title, text] = planText(p);
+  const tone = p.state === 'down' ? 'down' : ['shot', 'up'].includes(p.state) ? 'up' : '';
+  let meter = '';
+  if (p.meter) {
+    const f = clamp((p.current - p.meter.from) / (p.meter.to - p.meter.from), 0, 1);
+    meter = `<div class="meter"><div class="meter-top"><span>${esc(p.meter.label)}</span><span>${esc(money(p.current, { dp: 0 }))} of ${esc(money(p.meter.to, { dp: 0 }))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(f * 100).toFixed(1)}%"></div></div></div>`;
+  }
+  const facts = [
+    ['Your game', p.cur.short, p.g.recent ? `Most played lately, ${plural(p.g.n, 'session')}` : `Most played, ${plural(p.g.n, 'session')}`],
+    ['Buy-ins', UI.hide ? '•••' : p.B.toFixed(1), `${money(p.cur.unit)} each, 100 big blinds`],
+    p.next ? [`Shot at ${p.next.short}`, money(p.shot * p.next.unit, { dp: 0 }), `${p.shot} buy-ins there`] : null,
+    ['Drop down below', money(p.drop * p.cur.unit, { dp: 0 }), `${p.drop} buy-ins at ${p.cur.short}`],
+    tour,
+  ];
+  return `<section class="sec"><div class="sec-h"><h2>Move-up planner</h2><button class="link-btn" data-act="open-rules">Edit rule</button></div>
+    <p class="sec-note">Your rule is ${plural(p.R, 'buy-in')} for cash games: take a shot at the next stake with ${p.shot} of its buy-ins, and drop back below ${p.drop}.</p>
+    <div class="plan${tone ? ' ' + tone : ''}"><h3>${esc(title)}</h3><p>${esc(text)}</p>${meter}</div>
+    ${kvHTML(facts)}</section>`;
+}
+
+/* ---------- milestones: earned once, dated by when you first got there, across everything you've logged */
+const kShort = (n) => (n >= 1000 ? (n / 1000).toLocaleString(LOCALE) + 'k' : n.toLocaleString(LOCALE));
+const moneyFace = (n) => (n >= 1000 ? curSym(base()) + kShort(n) : money(n, { dp: 0, mask: false }));
+const intFmt = (v) => Math.max(0, Math.floor(v)).toLocaleString(LOCALE);
+const MS_FAMS = [
+  { k: 'sessions', tiers: [1, 10, 50, 100, 250, 500, 1000], name: (n) => (n === 1 ? 'First session' : `${intFmt(n)} sessions`), face: (n) => [intFmt(n), n === 1 ? 'session' : 'sessions'], fmt: intFmt },
+  { k: 'hours', tiers: [10, 50, 100, 250, 500, 1000], name: (n) => `${intFmt(n)} hours played`, face: (n) => [intFmt(n), 'hours'], fmt: (v) => fmtHours(Math.max(0, v)) },
+  { k: 'profit', money: true, tiers: [50, 100, 250, 500, 1000, 2500, 5000, 10000], name: (n) => `${money(n, { dp: 0, mask: false })} up all time`, face: (n) => [moneyFace(n), 'up'], fmt: (v) => money(Math.max(0, v), { dp: 0 }) },
+  { k: 'win', money: true, tiers: [25, 50, 100, 250, 500, 1000], name: (n) => `A ${money(n, { dp: 0, mask: false })} session`, face: (n) => [moneyFace(n), 'win'], fmt: (v) => money(Math.max(0, v), { dp: 0 }) },
+  { k: 'streak', tiers: [3, 5, 10], name: (n) => `${n} wins in a row`, face: (n) => [String(n), 'in a row'], fmt: intFmt },
+  { k: 'months', tiers: [1, 3, 6, 12, 24], name: (n) => (n === 1 ? 'First winning month' : `${n} winning months`), face: (n) => [String(n), n === 1 ? 'up month' : 'up months'], fmt: intFmt },
+  { k: 'study', tiers: [5, 10, 25, 50, 100], name: (n) => `${n} hours of study`, face: (n) => [String(n), 'study hours'], fmt: (v) => fmtHours(Math.max(0, v)) },
+  { k: 'hands', tiers: [1000, 10000, 50000, 100000, 250000], name: (n) => `${intFmt(n)} hands`, face: (n) => [kShort(n), 'hands'], fmt: intFmt },
+  { k: 'cashes', tiers: [1, 10, 25, 50], name: (n) => (n === 1 ? 'First tournament cash' : `${n} tournament cashes`), face: (n) => [String(n), n === 1 ? 'cash' : 'cashes'], fmt: intFmt },
+  { k: 'tourwin', tiers: [1, 3, 10], name: (n) => (n === 1 ? 'Won a tournament' : `${n} tournament wins`), face: (n) => (n === 1 ? ['1st', 'place'] : [String(n), 'wins']), fmt: intFmt },
+];
+
+/** For each kind of milestone, the running value after each thing you logged: [[ms, value], ...]. */
+function milestoneTracks() {
+  const when = (s) => s.endMs || s.startMs;
+  const ss = DB.sessions.slice().sort((a, b) => when(a) - when(b));
+  const t = {}; MS_FAMS.forEach((f) => { t[f.k] = []; });
+  let hours = 0, profit = 0, best = 0, run = 0, bestRun = 0, hands = 0, cashes = 0, wins = 0;
+  ss.forEach((s, i) => {
+    const ms = when(s), r = result(s);
+    t.sessions.push([ms, i + 1]);
+    hours += hoursOf(s); t.hours.push([ms, hours]);
+    profit += r; t.profit.push([ms, profit]);
+    best = Math.max(best, r); t.win.push([ms, best]);
+    run = r > 0.004 ? run + 1 : 0; bestRun = Math.max(bestRun, run); t.streak.push([ms, bestRun]);
+    if (s.format === 'cash' && s.hands > 0) { hands += s.hands; t.hands.push([ms, hands]); }
+    if (s.format !== 'cash') {
+      if (s.cashOut > 0) { cashes++; t.cashes.push([ms, cashes]); }
+      if (s.position === 1) { wins++; t.tourwin.push([ms, wins]); }
+    }
+  });
+  // a month counts once it's over and finished up
+  const byMonth = new Map();
+  ss.forEach((s) => { const k = monthKey(s.startMs); byMonth.set(k, (byMonth.get(k) || 0) + result(s)); });
+  const nowKey = monthKey(Date.now());
+  let up = 0;
+  [...byMonth.keys()].sort().forEach((k) => { if (k < nowKey && byMonth.get(k) > 0.004) { up++; t.months.push([monthStart(nextMonthKey(k)) - 1, up]); } });
+  let mins = 0;
+  DB.study.slice().sort((a, b) => a.ms - b.ms).forEach((x) => { mins += x.minutes; t.study.push([x.ms, mins / 60]); });
+  return t;
+}
+function milestoneData() {
+  const tracks = milestoneTracks();
+  const out = [];
+  MS_FAMS.forEach((f) => {
+    const tr = tracks[f.k];
+    const cur = tr.length ? tr[tr.length - 1][1] : 0;
+    f.tiers.forEach((tier) => {
+      const hit = tr.find((p) => p[1] >= tier - 1e-9);
+      out.push({ id: `${f.k}:${tier}`, k: f.k, f, tier, done: !!hit, ms: hit ? hit[0] : null, cur, name: f.name(tier) });
+    });
+  });
+  return out;
+}
+function msBadge(m) {
+  const [big, small] = m.f.money && UI.hide ? ['•••', m.f.face(m.tier)[1]] : m.f.face(m.tier);
+  return `<div class="ms"><span class="ms-ring${big.length > 4 ? ' long' : ''}" aria-hidden="true"><b>${esc(big)}</b><small>${esc(small)}</small></span>
+    <span class="ms-l">${esc(m.f.money && UI.hide ? m.f.name(m.tier).replace(/[^\s]*\d[^\s]*/, '•••') : m.name)}</span><span class="ms-d">${esc(DF.dmy.format(m.ms))}</span></div>`;
+}
+function msMeter(m) {
+  const f = clamp(m.cur / m.tier, 0, 1);
+  const name = m.f.money && UI.hide ? m.name.replace(/[^\s]*\d[^\s]*/, '•••') : m.name;
+  return `<div class="meter"><div class="meter-top"><span>${esc(name)}</span><span>${esc(m.f.fmt(m.cur))} of ${esc(m.f.money ? money(m.tier, { dp: 0 }) : m.f.fmt(m.tier))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(f * 100).toFixed(1)}%"></div></div></div>`;
+}
+function milestonesHTML() {
+  if (!DB.sessions.length) return '';
+  const all = milestoneData();
+  const got = all.filter((m) => m.done).sort((a, b) => b.ms - a.ms || b.tier - a.tier);
+  // the next one in each kind you've started, closest first
+  const next = MS_FAMS.map((f) => all.find((m) => m.k === f.k && !m.done)).filter((m) => m && m.cur > 0)
+    .sort((a, b) => b.cur / b.tier - a.cur / a.tier).slice(0, 4);
+  const shown = UI.msAll ? got : got.slice(0, 6);
+  return `<section class="sec" id="milestones"><div class="sec-h"><h2>Milestones</h2>${got.length > 6 ? `<button class="link-btn" data-act="ms-all">${UI.msAll ? 'Show fewer' : `All ${got.length}`}</button>` : ''}</div>
+    <p class="sec-note">${got.length ? `${plural(got.length, 'milestone')} earned, across everything you’ve logged.` : 'Badges for what you’ve done, across everything you’ve logged.'}</p>
+    ${got.length ? `<div class="ms-grid">${shown.map(msBadge).join('')}</div>` : ''}
+    ${next.length ? `<h3 class="sub-h">Next up</h3>${next.map(msMeter).join('')}` : ''}</section>`;
+}
+
+/* ---------- a toast when you earn one; runs after each save */
+let msTimer = null, msQueued = false;
+function queueMilestones() {
+  if (msQueued) return;
+  msQueued = true;
+  setTimeout(() => { msQueued = false; checkMilestones(); }, 0);
+}
+function saveQuiet() { try { window.localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) { /* the next save reports it */ } }
+function checkMilestones() {
+  if (!DB) return;
+  const earned = milestoneData().filter((m) => m.done);
+  const ids = earned.map((m) => m.id);
+  const st = DB.settings;
+  if (!Array.isArray(st.msSeen)) { st.msSeen = ids; saveQuiet(); return; } // first run: what's already earned isn't news
+  const seen = new Set(st.msSeen);
+  const fresh = earned.filter((m) => !seen.has(m.id));
+  if (ids.length !== st.msSeen.length || fresh.length) { st.msSeen = ids; saveQuiet(); }
+  if (!fresh.length) return;
+  clearTimeout(msTimer);
+  msTimer = setTimeout(() => showMilestoneToast(fresh, 0), 900);
+}
+/** Waits for any message already on screen to go, so a milestone never covers something you're reading. */
+function showMilestoneToast(fresh, tries) {
+  const t = $('#toast');
+  if (t && !t.hidden && tries < 30) { msTimer = setTimeout(() => showMilestoneToast(fresh, tries + 1), 600); return; }
+  const top = fresh.slice().sort((a, b) => b.ms - a.ms || b.tier - a.tier)[0];
+  const goTo = { label: fresh.length === 1 ? 'See it' : 'See them', fn: () => { closeAllSheets(); UI.tab = 'stats'; render(); const el = document.getElementById('milestones'); if (el) el.scrollIntoView({ block: 'start' }); } };
+  toast(fresh.length === 1 ? `Milestone: ${top.name}` : `${fresh.length} new milestones, including ${top.name}`, goTo);
+}
+
+Object.assign(ACTIONS, {
+  'ms-all': () => { UI.msAll = !UI.msAll; render(); },
+});
+
+/* ---------- poker expenses: training, coaching, travel and so on
+   They count against your profit in Stats. They only change the bankroll when you say the money came out of it. */
+const EXPENSE_HINT = {
+  Training: 'Training site or course', Coaching: 'Lessons or a session review', Travel: 'Getting to a game',
+  'Food and drink': 'At the table or on the way', Software: 'Apps and tools', Other: '',
+};
+
+/** Expenses in the date range picked at the top. They aren't tied to a game, so other filters hide them. */
+function expenseItems() {
+  const f = UI.filters;
+  if (f.where !== 'all' || f.format !== 'all' || f.game !== 'all' || f.site !== 'all') return null;
+  const from = rangeStart(f.range);
+  const list = DB.txns.filter((t) => t.type === 'expense' && t.ms >= from);
+  return list.length ? list : null;
+}
+function expenseTotal() {
+  const list = expenseItems();
+  return list ? sum(list.map((t) => t.amount * rateFor(t))) : null;
+}
+function expenseCats(list) {
+  const m = new Map();
+  list.forEach((t) => { const e = m.get(t.cat) || { cat: t.cat, v: 0, n: 0 }; e.v += t.amount * rateFor(t); e.n++; m.set(t.cat, e); });
+  return [...m.values()].sort((a, b) => b.v - a.v);
+}
+function expensesHTML() {
+  const list = expenseItems();
+  if (!list) return '';
+  const cats = expenseCats(list);
+  const total = sum(cats.map((c) => c.v));
+  return `<section class="sec"><div class="sec-h"><h2>Expenses</h2><button class="link-btn" data-act="add-expense">Add one</button></div>
+    <p class="sec-note">${esc(money(total))} spent on poker away from the tables ${esc(scopePhrase())}.</p>
+    ${hbarsHTML(cats.map((c) => ({ name: c.cat, value: -c.v, sub: plural(c.n, 'entry', 'entries') })))}</section>`;
+}
+
+/* ---------- the expense form */
+function payChipsHTML(selected) {
+  const opts = [['Not from my bankroll', ''], ['Cash', 'Cash'], ...sitesFor('online').map((x) => [x.name, x.name])];
+  if (selected && !opts.some((o) => siteKey(o[1]) === siteKey(selected))) opts.push([selected, selected]);
+  return opts.map(([label, v]) => `<button type="button" class="chip" data-act="pick-pay" data-v="${esc(v)}" aria-pressed="${siteKey(v) === siteKey(selected)}">${esc(label)}</button>`).join('');
+}
+function openExpense(id) {
+  const t = id ? DB.txns.find((x) => x.id === id && x.type === 'expense') : null;
+  if (id && !t) return;
+  const m = t || { amount: null, ms: Date.now(), currency: base(), cat: 'Training', account: '', note: '' };
+  openSheet({
+    title: t ? 'Edit expense' : 'Log an expense',
+    tall: true,
+    body: `<form class="form" data-form="expense" data-id="${esc(t ? t.id : '')}" novalidate>
+      <p class="help" style="margin:0 0 16px">Money you spend on poker away from the tables. Stats show your profit after it.</p>
+      <div class="field"><label class="lbl" for="e-amt">Amount</label>${moneyInput('e-amt', 'amount', m.amount, m.currency)}</div>
+      ${curFieldHTML(m.currency, t ? '' : ' data-auto="1"', 'e-cur')}
+      <div class="field"><span class="lbl" id="e-cat-l">What for</span>
+        <div class="chips wrap" role="group" aria-labelledby="e-cat-l" data-cats>${EXPENSE_CATS.map((c) => `<button type="button" class="chip" data-act="pick-cat" data-v="${esc(c)}" aria-pressed="${c === m.cat}">${esc(c)}</button>`).join('')}</div>
+        <input type="hidden" data-f="cat" value="${esc(m.cat)}"><p class="help" data-cat-help>${esc(EXPENSE_HINT[m.cat] || '')}</p></div>
+      <div class="field"><span class="lbl" id="e-pay-l">Paid from</span>
+        <div class="chips wrap" role="group" aria-labelledby="e-pay-l" data-pay>${payChipsHTML(m.account)}</div>
+        <input type="hidden" data-f="account" value="${esc(m.account)}">
+        <p class="help">Pick where it came from only if it came out of your poker bankroll. Then your bankroll goes down by this much.</p></div>
+      <div class="field"><label class="lbl" for="e-date">Date</label><input class="in" type="date" id="e-date" data-f="date" value="${ymd(m.ms)}"></div>
+      <div class="field"><label class="lbl" for="e-note">Note</label><input class="in" id="e-note" data-f="note" value="${esc(m.note)}" maxlength="300" placeholder="Optional, e.g. monthly membership"></div>
+      <button type="button" class="btn primary" data-act="save-expense">Save expense</button>
+      ${t ? `<button type="button" class="btn danger" data-act="delete-txn" data-id="${esc(t.id)}">Delete expense</button>` : ''}</form>`,
+  });
+}
+function expenseFormUpdate(form) {
+  const curEl = form.querySelector('[data-f="currency"]');
+  const cur = curEl ? curEl.value : base();
+  form.querySelectorAll('[data-cur-sym]').forEach((el) => { el.textContent = curSym(cur); });
+  updateFxNote(form);
+}
+function saveExpense(form) {
+  const q = (f) => form.querySelector(`[data-f="${f}"]`);
+  const amtEl = q('amount');
+  const n = parseAmount(amtEl.value);
+  const errs = [];
+  if (n == null || !isFinite(n) || n <= 0) errs.push([amtEl, 'Enter an amount, like 15.']);
+  const ms = toMs(q('date').value, hhmm(Date.now()));
+  if (!isFinite(ms)) errs.push([q('date'), 'Pick a date.']);
+  showErrors(form, errs);
+  if (errs.length) return;
+  const id = form.dataset.id;
+  const old = id ? DB.txns.find((x) => x.id === id) : null;
+  const t = lockFx(cleanTxn({ id: id || uid('t'), ms, type: 'expense', amount: round2(n), currency: q('currency').value, cat: q('cat').value, account: q('account').value, note: q('note').value.trim() }, base()), old);
+  if (id) { const i = DB.txns.findIndex((x) => x.id === id); if (i >= 0) DB.txns[i] = t; else DB.txns.push(t); }
+  else DB.txns.push(t);
+  save();
+  closeAllSheets();
+  render();
+  toast(id ? 'Expense saved' : `Expense saved: ${money(t.amount * rateFor(t))}`);
+  if (t.currency !== base() && !t.fx) syncFx(true);
+}
+
+Object.assign(ACTIONS, {
+  'add-expense': () => { closeAllSheets(); openExpense(null); },
+  'save-expense': (el) => { const f = formOf(el); if (f) saveExpense(f); },
+  'pick-cat': (el) => {
+    const f = el.closest('form');
+    f.querySelector('[data-f="cat"]').value = el.dataset.v;
+    f.querySelectorAll('[data-cats] .chip').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    const h = f.querySelector('[data-cat-help]');
+    if (h) h.textContent = EXPENSE_HINT[el.dataset.v] || '';
+  },
+  'pick-pay': (el) => {
+    const f = el.closest('form');
+    f.querySelector('[data-f="account"]').value = el.dataset.v;
+    f.querySelectorAll('[data-pay] .chip').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    // a site you play in dollars or euros brings its currency, until you pick one yourself
+    const seg = f.querySelector('[data-seg="currency"]');
+    if (seg && seg.dataset.auto === '1' && el.dataset.v) {
+      const s = findSite(el.dataset.v);
+      setFormCurrency(f, s && s.currency ? s.currency : base());
+      expenseFormUpdate(f);
+    }
+  },
 });
 
 /* ---------- start (last, so every module above has loaded) */
