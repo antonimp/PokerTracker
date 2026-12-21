@@ -1249,6 +1249,45 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .leak-acts { display: flex; gap: 18px; margin-top: 8px; }
 .leak-acts .link-btn { font-size: 14.5px; }
 
+/* ---------- 2.5: practise your own hands, and the range trainer */
+.mine-story { margin: 12px 0 16px; display: grid; gap: 6px; font-size: 15px; line-height: 1.4; }
+.mine-story > div { display: grid; grid-template-columns: 68px 1fr; gap: 8px; }
+.mine-story dt { color: var(--ink-2); }
+.mine-story dd { margin: 0; }
+.mine-did { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
+.mine-did span { color: var(--ink-2); }
+.mine-missed { text-align: left; }
+.tr-choice.picked { box-shadow: inset 0 0 0 2px var(--ink); }
+.tr .rk { margin-top: 22px; }
+.rk-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; margin-bottom: 12px; font-size: 15px; }
+.rk-val { font-variant-numeric: tabular-nums; }
+.rk-bar { grid-column: 1 / -1; display: block; height: 8px; }
+.rk-bar .rk-all { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--up) 40%, transparent); overflow: hidden; }
+.rk-bar .rk-beat { display: block; height: 8px; background: var(--loss); }
+.og-key i.rk-k-beat { background: var(--loss); }
+.og-key i.rk-k-all { background: color-mix(in srgb, var(--up) 40%, transparent); }
+.rg { margin-top: 16px; }
+.og-c.rg-0 { color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); }
+.og-c.rg-1, .og-key i.rg-1 { background: color-mix(in srgb, var(--up) 20%, transparent); }
+.og-c.rg-2, .og-key i.rg-2 { background: color-mix(in srgb, var(--up) 45%, transparent); }
+.og-c.rg-3, .og-key i.rg-3 { background: var(--up); }
+.og-c.rg-3 { color: #000000; }
+.rt-cards { display: flex; justify-content: space-between; gap: 14px; margin: 8px 0 4px; }
+.rt-cards > div { min-width: 0; }
+.rt-row { display: flex; gap: 5px; margin-top: 6px; }
+.rt-cards .pc.lg { width: 40px; height: 55px; font-size: 19px; border-radius: 6px; }
+.rt-cards .pc.lg .suit { width: 15px; height: 15px; margin-top: 3px; }
+@media (max-width: 370px) { .rt-cards { gap: 10px; } .rt-row { gap: 3px; } .rt-cards .pc.lg { width: 35px; height: 49px; font-size: 17px; } }
+.rt-guess { text-align: center; margin-bottom: 16px; }
+.rt-guess .tr-prompt { display: block; margin: 0; }
+.rt-out { display: block; font-size: 44px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rt-guess input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; touch-action: pan-y; }
+.rt-guess input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--line-strong); }
+.rt-guess input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -12px; border-radius: 50%; background: var(--up); border: 0; }
+.rt-guess input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line-strong); }
+.rt-guess input::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; background: var(--up); border: 0; }
+.rt-scale { position: relative; display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+.rt-mark { position: absolute; top: -31px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
 
 </style>
 </head>
@@ -1265,7 +1304,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '2.4.0';
+const VERSION = '2.5.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1530,11 +1569,11 @@ function cleanReviewItem(x) {
 /** Practice rounds, and the hands you've missed (so they come up again). */
 function cleanDrills(x) {
   const o = x && typeof x === 'object' ? x : {};
-  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
-    .map((r) => ({ id: String(r.id || uid('d')).slice(0, 40), kind: r.kind, ms: Number(r.ms), n: Math.round(Number(r.n)), right: clamp(Math.round(Number(r.right) || 0), 0, Math.round(Number(r.n))), secs: Math.max(0, Math.round(Number(r.secs) || 0)) }))
+  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot', 'mine', 'range'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
+    .map((r) => ({ id: String(r.id || uid('d')).slice(0, 40), kind: r.kind, ms: Number(r.ms), n: Math.round(Number(r.n)), right: clamp(Math.round(Number(r.right) || 0), 0, Math.round(Number(r.n))), secs: Math.max(0, Math.round(Number(r.secs) || 0)), ...(r.kind === 'range' ? { off: clamp(Number(r.off) || 0, 0, 100) } : {}) }))
     .sort((a, b) => a.ms - b.ms).slice(-300);
   const miss = {};
-  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs)\|/.test(k) && k.length < 60 && n > 0) miss[k] = Math.min(9, n); });
+  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs|mine)\|/.test(k) && k.length < 90 && n > 0) miss[k] = Math.min(9, n); });
   return { rounds, miss };
 }
 function cleanLeak(x) {
@@ -4130,7 +4169,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -6110,15 +6149,19 @@ function cashDraft(site, hs) {
   const main = ranked[0][0];
   const byTable = new Map();
   hs.forEach((h) => { if (!byTable.has(h.table)) byTable.set(h.table, []); byTable.get(h.table).push(h); });
+  // chips added at a table: 20 big blinds or more shows as its own rebuy; smaller ones, like an automatic top-up each hand, join the buy-in
   let buyIn = 0;
+  const rebuys = [];
   byTable.forEach((th) => {
     buyIn += th[0].stack;
     for (let i = 1; i < th.length; i++) {
       const add = th[i].stack - (th[i - 1].stack + th[i - 1].net); // more chips than the last hand left you with: a top-up
-      if (add > 0.009) buyIn += add;
+      if (add > 0.009) { if (th[i].bb > 0 && add >= th[i].bb * 20) rebuys.push({ ms: th[i].ms, v: round2(add) }); else buyIn += add; }
     }
   });
   buyIn = round2(buyIn);
+  rebuys.sort((a, b) => a.ms - b.ms);
+  const buyIns = [buyIn, ...rebuys.map((r) => r.v)];
   const net = round2(sum(hs.map((h) => h.net)));
   const dealt = hs.filter((h) => h.dealt).length;
   const tags = [];
@@ -6129,7 +6172,7 @@ function cashDraft(site, hs) {
     site, start, end, net, cur: main.cur, ids: hs.map((h) => h.id), tables: byTable.size, guessed: hs.some((h) => h.guessed), mixed: also.length,
     s: {
       where: 'online', format: 'cash', game: main.game, venue: site, sb: main.sb || null, bb: main.bb || null,
-      buyIns: [buyIn], cashOut: round2(buyIn + net), hands: dealt || null, currency: main.cur,
+      buyIns, cashOut: round2(sum(buyIns) + net), hands: dealt || null, currency: main.cur,
       startMs: toMinute(start), endMs: Math.max(toMinute(end), toMinute(start) + 60000), tags,
       notes: `Imported from ${site} hand histories: ${plural(dealt, 'hand')}${byTable.size > 1 ? ` on ${byTable.size} tables` : ''}.${also.length ? ` Also played at the same time: ${also.join(', ')}.` : ''}`,
     },
@@ -7341,11 +7384,12 @@ function sessionReplayHTML(id) {
 /* ---------- hand replayer: the table after each action, with you at the bottom */
 const STREET_NAME = ['Preflop', 'Flop', 'Turn', 'River'];
 const BOARD_AT = [0, 3, 4, 5];
-function replaySteps(rec) {
+/** inBB: amounts in big blinds whatever the replayer is set to. Each step keeps the number of the action it shows. */
+function replaySteps(rec, inBB = !!UI.replayBB) {
   const pos = positionsOf(rec);
   const who = (s) => (s === rec.me ? 'You' : pos[s] || 'Seat ' + s);
   const verb = (s, you, they) => (s === rec.me ? you : they);
-  const amt = (v) => (UI.replayBB && rec.bb > 0 ? `${bbFmt(v / rec.bb, v / rec.bb < 10 ? 1 : 0).replace('+', '')} bb` : money(v, { cur: rec.cur, mask: true }));
+  const amt = (v) => (inBB && rec.bb > 0 ? `${bbFmt(v / rec.bb, v / rec.bb < 10 ? 1 : 0).replace('+', '')} bb` : money(v, { cur: rec.cur, mask: true }));
   const stack = {}, bet = {}, folded = {};
   rec.seats.forEach(([s, v]) => { stack[s] = v; bet[s] = 0; });
   let pot = 0, board = 0, st = 0;
@@ -7390,6 +7434,7 @@ function replaySteps(rec) {
     else if (k === 'u') { stack[s] = round2(stack[s] + v); bet[s] = round2(Math.max(0, bet[s] - v)); d = `${amt(v)} ${verb(s, 'comes back to you', 'goes back to ' + who(s))}, as nobody called it`; }
     else if (k === 'p' || k === 'd') { stack[s] = round2(stack[s] - v); if (k === 'p') bet[s] = round2(bet[s] + v); else pot += v; d = `${who(s)} ${verb(s, 'post', 'posts')} ${amt(v)}`; }
     snap(d, s);
+    steps[steps.length - 1].act = i;
   }
   // other players' cards turn over once the betting is over: before the run-out of an all-in, or at the showdown
   const revealFrom = steps.length;
@@ -7439,14 +7484,14 @@ function seatPlaces(n) {
   };
   return { big: true, places: rows[Math.min(n, 10)] };
 }
-function replayTableHTML(rec, p) {
+function replayTableHTML(rec, p, inBB = !!UI.replayBB) {
   const pos = positionsOf(rec);
   const seats = rec.seats.map((x) => x[0]).sort((a, b) => a - b);
   const k0 = seats.indexOf(rec.me);
   const order = seats.slice(k0).concat(seats.slice(0, k0));
   const lay = seatPlaces(order.length);
   // chips on the table drop the pennies from 100 up, so bets fit side by side on a small phone; the steps below keep them
-  const amt = (v) => (UI.replayBB && rec.bb > 0 ? `${Math.round((v / rec.bb) * 10) / 10} bb` : money(v, { cur: rec.cur, dp: Math.abs(v) >= 100 ? 0 : undefined }));
+  const amt = (v) => (inBB && rec.bb > 0 ? `${Math.round((v / rec.bb) * 10) / 10} bb` : money(v, { cur: rec.cur, dp: Math.abs(v) >= 100 ? 0 : undefined }));
   const seatsHTML = order.map((s, i) => {
     const pl = lay.places[i] || lay.places[lay.places.length - 1];
     const cards = s === rec.me || p.reveal ? pairsOf(rec.cards[s]) : [];
@@ -8989,10 +9034,12 @@ function openDrill(kind, seat = 'all', from = 'all') {
 function practiseHTML() {
   const card = (act, kind, title, what) => {
     const r = kind ? lastRound(kind) : null;
-    return `<button class="pr-card" data-act="${act}"${kind ? ` data-kind="${kind}"` : ''}><b>${esc(title)}</b><span>${esc(what)}</span>${r ? `<small>Last round: ${r.right} of ${r.n}</small>` : ''}</button>`;
+    return `<button class="pr-card" data-act="${act}"${kind ? ` data-kind="${kind}"` : ''}><b>${esc(title)}</b><span>${esc(what)}</span>${r ? `<small>Last round: ${r.right} of ${r.n}${r.off != null ? `, ${Math.round(r.off)} off on average` : ''}</small>` : ''}</button>`;
   };
   return `<section class="sec pr"><div class="sec-h"><h2>Practise</h2></div>
-    <div class="pr-grid">${card('drill-open', 'open', 'Preflop trainer', 'Raise or fold from each seat, against the opening chart')}
+    <div class="pr-grid">${card('mine-open', 'mine', 'Your own hands', 'Real spots from your imports, stopped at your decision')}
+      ${card('rt-open', 'range', 'Range trainer', 'Guess how often your hand wins against what they could have')}
+      ${card('drill-open', 'open', 'Preflop trainer', 'Raise or fold from each seat, against the opening chart')}
       ${card('drill-open', 'vs', 'Facing a raise', 'Fold, call or 3-bet when someone raises before you')}
       ${card('odds-open', '', 'Odds calculator', 'Each hand’s chance to win, before or after the flop')}
       ${card('drill-open', 'pot', 'Pot odds drills', 'What a call needs, how often outs hit, and when to call')}</div></section>`;
@@ -9386,6 +9433,578 @@ function openHandLeak(key) {
   openHandList(c.idsTitle, hands, `${esc(plural(hands.length, 'hand'))}, newest first. Tap one to replay it, or add it to your review list.`);
 }
 Object.assign(ACTIONS, { 'hl-hands': (el) => openHandLeak(el.dataset.k) });
+
+/* ---------- what an opponent is likely to hold: a rough model of a typical low-stakes player, from their seat and each
+   thing they did in this one hand. It never looks at who they are or how they've played before.
+   Before the flop it starts from the charts, loosened a little; after it, every bet, check, call or raise makes some
+   kinds of hand more likely than others (ACT_W). A range is a list of [card, card, weight]. */
+const HAND_KINDS = ['Two pair or better', 'Top pair or overpair', 'Smaller pair', 'Draw', 'Nothing'];
+const ACT_W = { // chance a typical player does this with: two pair+, top pair, smaller pair, draw, nothing
+  small: [0.7, 0.9, 0.5, 0.6, 0.4], // a bet under 45% of the pot
+  mid: [0.9, 0.85, 0.25, 0.6, 0.25], // 45 to 90%
+  big: [1, 0.55, 0.1, 0.45, 0.18], // more than 90%
+  check: [0.3, 0.4, 0.85, 0.5, 0.8],
+  call: [0.65, 1, 0.65, 0.8, 0.07],
+  callBig: [0.7, 0.9, 0.35, 0.55, 0.03],
+  raise: [1, 0.3, 0.05, 0.3, 0.04],
+};
+const RIVER_CALLS = [1, 0.92, 0.5, 0, 0.04]; // chance they call a two-thirds pot bet on the river
+const sizeKey = (s) => (s < 0.45 ? 'small' : s <= 0.9 ? 'mid' : 'big');
+const PRE_SETS = {
+  call: 'JJ-22, AQs-A2s, KQs-K9s, QJs-Q9s, JTs, J9s, T9s, T8s, 98s, 87s, 76s, 65s, AQo-ATo, KQo, KJo, QJo',
+  tb: 'TT+, AJs+, KQs, AQo+, A5s, A4s',
+  callTb: 'QQ-66, AQs-ATs, KQs-KTs, QJs, QTs, JTs, T9s, 98s, AQo, KQo',
+  jam: 'JJ+, AQs+, AKo',
+  iso: '77+, A9s+, KTs+, QTs+, JTs, ATo+, KJo+, QJo',
+  limp: '99-22, AJs-A2s, KJs-K5s, QJs-Q7s, JTs-J7s, T9s-T7s, 98s, 97s, 87s, 86s, 76s, 75s, 65s, 54s, AJo-A5o, KQo-K9o, QJo-Q9o, JTo, J9o, T9o, 98o',
+  strong: 'QQ+, AKs, AKo',
+  raises: '99+, AQs+, AQo+',
+};
+const PRE_CACHE = {};
+const preSet = (k) => PRE_CACHE[k] || (PRE_CACHE[k] = expandRange(PRE_SETS[k]));
+const classOf = (a, b) => { const x = a >> 2, y = b >> 2, hi = Math.max(x, y), lo = Math.min(x, y); return hi === lo ? EQ_RANKS[hi] + EQ_RANKS[lo] : EQ_RANKS[hi] + EQ_RANKS[lo] + ((a & 3) === (b & 3) ? 's' : 'o'); };
+/** How likely each starting hand is for a role before the flop: 1 for the core of the range, less at its edges. */
+function preWeights(role, seat, from) {
+  const w = {};
+  const put = (set, v) => set.forEach((c) => { w[c] = Math.max(w[c] || 0, v); });
+  const vs = from ? vsChart(seat, from) : null;
+  if (role === 'open') put(OPEN_SEATS.includes(seat) ? chartSet(seat) : preSet('iso'), 1);
+  else if (role === 'iso') put(preSet('iso'), 1);
+  else if (role === 'call') {
+    if (vs && vs.call.size) put(vs.call, 1);
+    put(preSet('call'), vs && vs.call.size ? 0.5 : 1);
+    put(preSet('raises'), 0.35); // the best hands usually raise instead
+    preSet('strong').forEach((c) => { w[c] = 0.15; });
+  } else if (role === 'tb') { put(vs ? vs.tb : preSet('tb'), 0.6); put(preSet('tb'), 0.6); put(preSet('strong'), 1); }
+  else if (role === 'callTb') { put(preSet('callTb'), 1); preSet('strong').forEach((c) => { w[c] = 0.3; }); }
+  else if (role === 'jam') { put(preSet('jam'), 0.6); put(preSet('strong'), 1); }
+  else if (role === 'limp') { put(preSet('limp'), 1); put(preSet('raises'), 0.1); }
+  else { // checked in the big blind: any two cards, without most of the hands that raise
+    for (let i = 0; i < 13; i++) for (let j = 0; j <= i; j++) { if (i === j) w[EQ_RANKS[i] + EQ_RANKS[i]] = 1; else { w[EQ_RANKS[i] + EQ_RANKS[j] + 's'] = 1; w[EQ_RANKS[i] + EQ_RANKS[j] + 'o'] = 1; } }
+    preSet('raises').forEach((c) => { w[c] = 0.15; });
+  }
+  return w;
+}
+/** A starting range as card pairs, leaving out cards that are already showing. */
+function rangeOf(w, dead = []) {
+  const no = new Set(dead), out = [];
+  for (let a = 0; a < 52; a++) {
+    if (no.has(a)) continue;
+    for (let b = 0; b < a; b++) { if (no.has(b)) continue; const v = w[classOf(a, b)]; if (v > 0) out.push([a, b, v]); }
+  }
+  return out;
+}
+/** What two cards amount to on this board: an index into HAND_KINDS. Only what your own cards add counts. */
+function comboKind(a, b, board) {
+  const ra = a >> 2, rb = b >> 2, n = board.length;
+  let top = -1, ca = 0, cb = 0;
+  for (const c of board) { const r = c >> 2; if (r > top) top = r; if (r === ra) ca++; if (r === rb) cb++; }
+  const cards = [a, b, ...board], hs = evalHand(cards, n + 2);
+  if ((hs >> 20) >= 4 && (n < 5 || hs > evalHand(board, 5))) return 0;
+  if (ra === rb) { if (ca >= 1) return 0; return ra > top ? 1 : 2; }
+  if (ca >= 2 || cb >= 2 || (ca && cb)) return 0;
+  if ((ca && ra === top) || (cb && rb === top)) return 1;
+  if (ca || cb) return 2;
+  return n < 5 && earlyStrength([a, b], board) === 'draw' ? 3 : 4;
+}
+/** The range after one action on this board. */
+function narrow(range, board, key) {
+  const t = ACT_W[key];
+  return range.map(([a, b, w]) => [a, b, w * t[comboKind(a, b, board)]]).filter((x) => x[2] > 1e-6);
+}
+const withoutCards = (range, dead) => { const no = new Set(dead); return range.filter(([a, b]) => !no.has(a) && !no.has(b)); };
+/** Your chance to win against a range (a tie counts half): every card on the turn and river, 300 run-outs on the flop.
+ *  Also how often you're ahead right now, and what the range is made of. */
+function rangeEquity(hole, board, range0) {
+  const range = withoutCards(range0, [...hole, ...board]);
+  const total = sum(range.map((x) => x[2]));
+  if (!(total > 0)) return null;
+  const n = board.length;
+  // right now
+  const mine = evalHand([...hole, ...board], n + 2);
+  const kinds = HAND_KINDS.map(() => ({ w: 0, beats: 0 }));
+  let ahead = 0;
+  range.forEach(([a, b, w]) => {
+    const s = evalHand([a, b, ...board], n + 2), k = kinds[comboKind(a, b, board)];
+    k.w += w / total;
+    if (s > mine) k.beats += w / total; else ahead += (s < mine ? w : w / 2) / total;
+  });
+  if (n === 5) return { eq: ahead, ahead, kinds, exact: true };
+  const used = new Set([...hole, ...board]), deck = [];
+  for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
+  let runs;
+  if (n === 4) runs = deck.map((c) => [c]);
+  else {
+    const rnd = mulberry32(strHash([...hole, ...board].join(',')) || 1);
+    runs = Array.from({ length: 300 }, () => { const i = Math.floor(rnd() * deck.length); let j = Math.floor(rnd() * (deck.length - 1)); if (j >= i) j++; return [deck[i], deck[j]]; });
+  }
+  let won = 0, seen = 0;
+  const me = new Int32Array(7), op = new Int32Array(7);
+  me[0] = hole[0]; me[1] = hole[1];
+  board.forEach((c, i) => { me[2 + i] = op[2 + i] = c; });
+  runs.forEach((run) => {
+    run.forEach((c, i) => { me[2 + n + i] = op[2 + n + i] = c; });
+    const s0 = evalHand(me, 7);
+    for (const [a, b, w] of range) {
+      if (run.includes(a) || run.includes(b)) continue;
+      op[0] = a; op[1] = b;
+      const s = evalHand(op, 7);
+      won += s0 > s ? w : s0 === s ? w / 2 : 0; seen += w;
+    }
+  });
+  return { eq: seen ? won / seen : ahead, ahead, kinds, exact: n === 4 };
+}
+/** Bet two-thirds of the pot or check, on the river: how often they fold, how often you win when called, and what each earns
+ *  in pots. Checking is worth your share of the pot; raises and later bets are left out. With no pair, how often your own river
+ *  bluffs have been folded to (own: { n, folds }) counts as well as the model, and outweighs it as the bluffs add up. */
+function riverBetValue(hole, board, range0, frac = 2 / 3, own = null) {
+  const range = withoutCards(range0, [...hole, ...board]);
+  const mine = evalHand([...hole, ...board], 7);
+  let tot = 0, called = 0, winCalled = 0, win = 0;
+  range.forEach(([a, b, w]) => {
+    const s = evalHand([a, b, ...board], 7), v = mine > s ? 1 : mine === s ? 0.5 : 0, c = w * RIVER_CALLS[comboKind(a, b, board)];
+    tot += w; win += w * v; called += c; winCalled += c * v;
+  });
+  if (!(tot > 0)) return null;
+  let fold = 1 - called / tot;
+  const bluff = comboKind(hole[0], hole[1], board) === 4;
+  if (bluff && own && own.n) fold = (own.folds + 12 * fold) / (own.n + 12);
+  const eqCalled = called ? winCalled / called : 0, eq = win / tot;
+  return { fold, eqCalled, eq, bet: fold + (1 - fold) * (eqCalled * (1 + 2 * frac) - frac), check: eq, frac, bluff };
+}
+
+/* ---------- showing a range */
+/** What they're likely to have, by kind of hand; the filled part of each bar is the share that beats you now. */
+function rangeKindsHTML(r, board) {
+  const max = Math.max(0.01, ...r.kinds.map((k) => k.w));
+  const rows = r.kinds.map((k, i) => [k, i]).filter(([k, i]) => k.w >= 0.005 && !(i === 3 && board.length === 5));
+  return `<div class="rk"><p class="set-sub">What they’re likely to have</p>${rows.map(([k, i]) => {
+    const beat = k.beats / k.w;
+    return `<div class="rk-row"><span class="rk-name">${HAND_KINDS[i]}</span><span class="rk-val">${pctInt(k.w)}%</span>
+      <span class="rk-bar" role="img" aria-label="${pctInt(beat)}% of these beat you now"><i class="rk-all" style="width:${((k.w / max) * 100).toFixed(1)}%"><i class="rk-beat" style="width:${(beat * 100).toFixed(1)}%"></i></i></span></div>`;
+  }).join('')}<div class="og-key"><span><i class="rk-k-beat"></i>Beats you now</span><span><i class="rk-k-all"></i>You’re ahead</span></div></div>`;
+}
+function rangeGridHTML(range0, dead) {
+  const cls = {};
+  withoutCards(range0, dead).forEach(([a, b, w]) => { const c = classOf(a, b); cls[c] = (cls[c] || 0) + w; });
+  const lvl = (c) => (cls[c] || 0) / combosOf(c), max = Math.max(1e-9, ...Object.keys(cls).map(lvl));
+  let cells = '';
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) {
+    const a = EQ_RANKS[12 - i], b = EQ_RANKS[12 - j], c = i === j ? a + b : i < j ? a + b + 's' : b + a + 'o';
+    const x = lvl(c) / max, k = x >= 0.6 ? 3 : x >= 0.25 ? 2 : x >= 0.04 ? 1 : 0;
+    cells += `<span class="og-c rg-${k}" role="img" aria-label="${c}: ${['unlikely', 'possible', 'likely', 'very likely'][k]}">${c}</span>`;
+  }
+  return `<details class="more rg"><summary>See the hands${ICON.chev}</summary><div class="hg og" role="group" aria-label="Their likely hands, 13 by 13">${cells}</div>
+    <div class="og-key"><span><i class="rg-3"></i>Very likely</span><span><i class="rg-2"></i>Likely</span><span><i class="rg-1"></i>Possible</span></div></details>`;
+}
+const RANGE_NOTE = 'Their hands are an estimate of how a typical low-stakes player gets here, from their seat and each bet. A particular opponent can be very different.';
+
+/* ---------- practise your own hands: a real spot from your imports, stopped at your decision. You choose, then see the
+   maths, what you did at the time and how it ended. Hands behind your leaks come up most, and spots you miss come back.
+   Marked right or wrong only where the numbers are clear; close spots count for nothing either way. */
+const MINE_N = 10;
+const MINE_FILTERS = [['mix', 'A mix'], ['leaks', 'Your leaks'], ['pre', 'Before the flop'], ['ft', 'Flop and turn'], ['river', 'River']];
+/** Which spots a leak finder finding is about. */
+const LEAK_SPOT = { rbluff: (s) => s.t === 'bet', rvalue: (s) => s.t === 'bet', rcall: (s) => s.t === 'face' && s.st === 3, air: (s) => s.t === 'early', limp: (s) => s.t === 'rfi', loose: (s) => s.t === 'rfi', tight: (s) => s.t === 'rfi', callwide: (s) => s.t === 'vs' };
+
+/** Every decision of yours in a hand that makes a question. i is the action's place in the hand.
+ *  After the flop, only pots with one opponent left: with more, the numbers would be guesses. */
+function heroSpots(rec) {
+  const me = rec.me, hole = cardsOf(rec.cards[me] || ''), board = cardsOf(rec.b1 || '');
+  if (rec.game !== "No-Limit Hold'em" || rec.bomb || rec.b2 || hole.length !== 2 || hole.includes(-1) || board.includes(-1) || !(rec.bb > 0) || rec.seats.length < 3) return [];
+  const f = heroFacts(rec), cls = handClass(rec), pos = positionsOf(rec), seat = POS_GROUP[pos[me]];
+  const left = {}, street = {}, inHand = new Set(rec.seats.map((x) => x[0])), out = [];
+  rec.seats.forEach(([s, v]) => { left[s] = v; });
+  let st = 0, top = 0, pot = rec.splash > 0 ? rec.splash : 0, preDone = false, allIn = false;
+  rec.acts.forEach(([s0, s, k, amt, all], i) => {
+    if (s0 !== st) { st = s0; Object.keys(street).forEach((x) => { street[x] = 0; }); top = 0; }
+    const cur = street[s] || 0, forced = k === 'p' || k === 'd' || k === 'u';
+    if (s === me && !forced) {
+      if (st === 0) {
+        if (!preDone && f.stackBB >= 40) {
+          if (f.rfiChance && OPEN_SEATS.includes(seat)) {
+            const chart = chartSet(seat).has(cls);
+            // trash that every seat folds teaches nothing, unless you played it
+            if (openEdge().includes(cls) || f.rfi !== chart || f.limp) out.push({ t: 'rfi', i, st, seat, c: cls, ans: chart ? 'r' : 'f', did: f.rfi ? 'r' : f.limp ? 'l' : 'f' });
+          } else if (f.vsOpen && !allIn && vsChart(seat, POS_GROUP[f.vsOpenFrom])) {
+            const from = POS_GROUP[f.vsOpenFrom], ans = vsAnswer(seat, from, cls);
+            if (ans !== 'f' || f.vsOpen !== 'f' || vsEdge(seat).includes(cls)) out.push({ t: 'vs', i, st, seat, from, c: cls, ans, did: f.vsOpen });
+          }
+        }
+        preDone = true;
+      } else if (inHand.size === 2 && board.length >= st + 2 && pot > 0) {
+        const v = [...inHand].find((x) => x !== me), owe = round2(top - cur), stack = left[me], eff = Math.min(stack, left[v]);
+        const after = k === 'r' ? amt : k === 'f' || k === 'x' ? cur : cur + amt;
+        const did = k === 'f' ? 'f' : k === 'x' ? 'x' : after > top + 1e-9 ? (owe > 0.001 ? 'r' : 'b') : 'c';
+        if (owe > 0.001) {
+          const call = Math.min(owe, stack); // short of the bet: the rest of it goes back to them
+          out.push({ t: 'face', i, st, v, did, call: call / rec.bb, pot: (pot - (owe - call)) / rec.bb, allin: call >= stack - 0.001 || left[v] <= 0.001 });
+        } else if (eff > pot * 0.25) {
+          const add = after - cur;
+          if (st === 3) out.push({ t: 'bet', i, st, v, did, pot: pot / rec.bb, size: did === 'b' ? add / pot : null, frac: Math.min(2 / 3, eff / pot) });
+          else if (earlyStrength(hole, board.slice(0, st + 2)) === 'air') out.push({ t: 'early', i, st, v, did, pot: pot / rec.bb, size: did === 'b' ? add / pot : null });
+        }
+      }
+    }
+    let after = cur;
+    if (k === 'p' || k === 'c' || k === 'b' || k === 'A') after = cur + amt; else if (k === 'r') after = amt; else if (k === 'u') after = cur - amt;
+    const add = k === 'd' ? amt : after - cur;
+    if (st === 0 && !forced && (all || k === 'A')) allIn = true;
+    pot += add; left[s] = round2((left[s] || 0) - add); street[s] = after; top = Math.max(top, after);
+    if (k === 'f') inHand.delete(s);
+  });
+  return out;
+}
+/** What the player in seat v is likely to hold just before action number i, from what they've done in this hand. */
+function likelyRange(rec, v, i) {
+  const hole = cardsOf(rec.cards[rec.me]), board = cardsOf(rec.b1 || ''), pos = positionsOf(rec);
+  const seatV = POS_GROUP[pos[v]];
+  let raises = 0, limps = 0, opener = null, role = 'bb', from = null;
+  const street = {};
+  let st = 0, top = 0, pot = 0, range = null;
+  const start = () => { range = rangeOf(preWeights(role, seatV, from), hole); };
+  for (let j = 0; j < i; j++) {
+    const [s0, s, k, amt] = rec.acts[j];
+    if (s0 !== st) { st = s0; Object.keys(street).forEach((x) => { street[x] = 0; }); top = 0; }
+    const cur = street[s] || 0, forced = k === 'p' || k === 'd' || k === 'u';
+    let after = cur;
+    if (k === 'p' || k === 'c' || k === 'b' || k === 'A') after = cur + amt; else if (k === 'r') after = amt; else if (k === 'u') after = cur - amt;
+    const raise = !forced && after > top + 1e-9;
+    if (st === 0 && !forced) {
+      if (raise) {
+        raises++;
+        if (s === v) { role = raises === 1 ? (limps ? 'iso' : 'open') : raises === 2 ? 'tb' : 'jam'; from = raises === 2 && opener != null ? POS_GROUP[pos[opener]] : null; }
+        if (raises === 1) opener = s;
+      } else if (k === 'c' || k === 'A') {
+        if (raises === 0) limps++;
+        if (s === v) { const limped = role === 'limp'; role = raises === 0 || (limped && raises === 1) ? 'limp' : raises === 1 ? 'call' : raises === 2 ? 'callTb' : 'jam'; from = raises === 1 ? POS_GROUP[pos[opener]] : null; }
+      }
+    } else if (st > 0 && s === v && !forced && k !== 'f') {
+      if (!range) start();
+      const b = board.slice(0, st + 2), owe = top - cur;
+      const key = k === 'x' ? 'check' : raise ? (owe > 0.001 ? 'raise' : sizeKey((after - cur) / pot)) : owe / Math.max(pot - owe, 0.001) > 0.9 ? 'callBig' : 'call';
+      const next = narrow(withoutCards(range, b), b, key);
+      if (next.length) range = next;
+    }
+    pot += k === 'd' ? amt : after - cur; street[s] = after; top = Math.max(top, after);
+  }
+  if (!range) start();
+  return withoutCards(range, board.slice(0, rec.acts[i][0] + 2));
+}
+const bbT = (v) => `${Math.round(v * 10) / 10} bb`;
+const DID_WORD = { f: 'folded', c: 'called', r: 'raised', x: 'checked', b: 'bet', l: 'just called' };
+/** The numbers behind a spot, and which answers they support: ok (right), close (either way), or none (yours to judge). */
+function solveSpot(rec, s, own = null) {
+  if (s.sol) return s.sol;
+  const hole = cardsOf(rec.cards[rec.me]), board = cardsOf(rec.b1 || '').slice(0, s.st + 2);
+  let o;
+  if (s.t === 'rfi' || s.t === 'vs') {
+    const act = s.ans === 'r' ? (s.t === 'rfi' ? 'raises' : '3-bets') : s.ans === 'c' ? 'calls with' : 'folds';
+    o = { ok: [s.ans], close: [], why: `The chart ${act} ${s.c} ${seatIn(s.seat)}${s.t === 'vs' ? ` against a raise from ${seatWords(s.from)}` : ''}.` };
+  } else {
+    const range = likelyRange(rec, s.v, s.i), r = rangeEquity(hole, board, range);
+    if (!r) return (s.sol = { ok: [], close: ['f', 'c', 'r', 'x', 'b'], none: true, why: 'There’s no good estimate for this one.' });
+    o = { range, r, board };
+    if (s.t === 'face') {
+      const need = s.call / (s.pot + s.call), gap = r.eq - need, clear = s.st === 3 || s.allin ? 0.06 : 0.09;
+      o.need = need;
+      const base = `Calling costs ${bbT(s.call)} to win a pot of ${bbT(s.pot + s.call)}, so you need to win ${pctInt(need)}%. Against their likely hands you win about ${pctInt(r.eq)}%.`;
+      const later = s.st < 3 && !s.allin ? ' This leaves out bets still to come.' : '';
+      if (gap >= clear) {
+        const strong = r.eq >= 0.72;
+        o.ok = strong ? ['c', 'r'] : ['c']; o.close = strong ? [] : ['r'];
+        o.why = `${base} ${strong && !s.allin ? 'That’s enough to call, and strong enough to raise.' : 'That’s enough to call.'}${later}`;
+      } else if (gap <= -clear) { o.ok = ['f']; o.close = ['r']; o.why = `${base} That’s not enough, so fold. A raise here would be a bluff: it only works if they fold.${later}`; if (s.allin) o.why = `${base} That’s not enough, so fold.`; }
+      else { o.ok = []; o.close = ['f', 'c', 'r']; o.why = `${base} That’s close enough that neither is a mistake.${later}`; }
+    } else if (s.t === 'bet') {
+      const v = riverBetValue(hole, board, range, s.frac, own);
+      o.v = v;
+      const size = s.frac > 0.6 ? 'two-thirds of the pot' : `your last ${bbT(s.frac * s.pot)}`, d = (v.bet - v.check) * s.pot;
+      const base = `If you bet ${size}, they fold about ${pctInt(v.fold)}% of the time, and you win ${pctInt(v.eqCalled)}% when they call. If it’s checked down, you win ${pctInt(v.eq)}%.`;
+      const mine = own && own.n >= 12 ? ` Your own river bluffs got folds ${own.folds} times out of ${own.n}, and that’s counted here.` : '';
+      if (v.bluff && v.bet > v.check && !mine) { o.ok = []; o.close = ['x', 'b']; o.none = true; o.why = `${base} This would be a bluff, so it all depends on how often this player folds: it pays by itself above ${pctInt(s.frac / (1 + s.frac))}%. There aren’t enough of your own bluffs yet to say.`; }
+      else if (Math.abs(v.bet - v.check) < 0.1) { o.ok = []; o.close = ['x', 'b']; o.why = `${base} The two are worth about the same.`; }
+      else if (d > 0) { o.ok = ['b']; o.close = []; o.why = `${base} Betting earns about ${bbT(d)} more.`; }
+      else { o.ok = ['x']; o.close = []; o.why = `${base} Checking is worth about ${bbT(-d)} more.`; }
+      if (v.bluff && mine) o.why += mine;
+    } else {
+      o.ok = []; o.close = ['x', 'b']; o.none = true;
+      o.why = `You have no pair and no draw. A two-thirds pot bet needs them to fold 40% of the time to pay by itself. About ${pctInt(r.kinds[4].w)}% of their likely hands have nothing, and you win ${pctInt(r.eq)}% if every card comes out. There’s no clear answer: it depends how often this player folds.`;
+    }
+  }
+  return (s.sol = o);
+}
+
+/* ---------- picking questions */
+const spotKey = (s) => `mine|${s.id}|${s.i}`;
+function minePool() {
+  const map = linkedHands();
+  const list = (HANDS || []).filter((h) => map.has(h.id) && h.game === "No-Limit Hold'em");
+  const spots = list.flatMap((h) => heroSpots(h).map((s) => ({ ...s, id: h.id })));
+  const byHand = new Map();
+  spots.forEach((s) => { if (!byHand.has(s.id)) byHand.set(s.id, []); byHand.get(s.id).push(s); });
+  const leaks = handLeaks(list).filter((c) => !c.good && LEAK_SPOT[c.key.split('|')[0]]).map((c) => {
+    const fits = LEAK_SPOT[c.key.split('|')[0]];
+    return { title: c.title, spots: c.ids.flatMap((id) => (byHand.get(id) || []).filter(fits)) };
+  }).filter((l) => l.spots.length);
+  leaks.forEach((l) => l.spots.forEach((s) => { if (!s.leak) s.leak = l.title; }));
+  const bl = list.map((h) => heroFacts(h).rvBet).filter((x) => x && x.str === 'weak');
+  return { own: { n: bl.length, folds: bl.filter((x) => x.folds).length }, hands: list.length, recs: new Map(list.map((h) => [h.id, h])), spots, leaks, byKey: new Map(spots.map((s) => [spotKey(s), s])) };
+}
+const mineFits = (f) => (s) => (f === 'pre' ? s.st === 0 : f === 'ft' ? s.st === 1 || s.st === 2 : f === 'river' ? s.st === 3 : f === 'leaks' ? !!s.leak : true);
+function minePick(m) {
+  const fresh = (s) => !m.seen.has(s.id) && mineFits(m.filter)(s) && !(s.t === 'early' && m.judge >= 2);
+  const r = drnd();
+  if (r < 0.2) {
+    const back = Object.keys(DB.drills.miss).map((k) => m.pool.byKey.get(k)).filter((s) => s && fresh(s));
+    if (back.length) return dpick(back);
+  }
+  if (r < 0.65 || m.filter === 'leaks') {
+    const lk = m.pool.leaks.map((l) => l.spots.filter(fresh)).filter((x) => x.length);
+    if (lk.length) return dpick(dpick(lk));
+  }
+  const groups = [['rfi', 0.15], ['vs', 0.15], ['face', 0.4], ['bet', 0.22], ['early', 0.08]].map(([t, w]) => [m.pool.spots.filter((s) => s.t === t && fresh(s)), w]).filter(([a]) => a.length);
+  if (!groups.length) return null;
+  let x = drnd() * sum(groups.map(([, w]) => w));
+  for (const [a, w] of groups) { x -= w; if (x <= 0) return dpick(a); }
+  return dpick(groups[groups.length - 1][0]);
+}
+function mineStart(filter = 'mix', pool = null) {
+  const m = { filter, pool: pool || minePool(), seen: new Set(), judge: 0, i: 0, right: 0, close: 0, wrong: 0, picked: null, start: Date.now(), missed: [], logged: false, finished: false };
+  UI.mine = m;
+  m.q = minePick(m);
+  return m;
+}
+function mineGrade(sol, v) { return sol.ok.includes(v) ? 'right' : sol.close.includes(v) ? 'close' : 'wrong'; }
+function mineAnswer(v) {
+  const m = UI.mine;
+  if (!m || !m.q || m.picked != null) return;
+  const s = m.q, sol = solveSpot(m.pool.recs.get(s.id), s, m.pool.own), g = mineGrade(sol, v);
+  m.picked = v; m.grade = g; m[g]++; m.seen.add(s.id);
+  if (s.t === 'early') m.judge++;
+  const miss = DB.drills.miss, k = spotKey(s);
+  if (g === 'wrong') { miss[k] = Math.min(9, (miss[k] || 0) + 1); m.missed.push(s); } else if (g === 'right' && miss[k]) { miss[k]--; if (!miss[k]) delete miss[k]; }
+  m.last = m.i + 1 >= MINE_N || !minePick(m);
+  if (m.last && m.right + m.wrong > 0) {
+    DB.drills.rounds.push({ id: uid('d'), kind: 'mine', ms: Date.now(), n: m.right + m.wrong, right: m.right, secs: Math.round((Date.now() - m.start) / 1000) });
+    DB.drills.rounds = DB.drills.rounds.slice(-300);
+  }
+  save();
+}
+function mineNext() { const m = UI.mine; if (!m || m.picked == null) return; if (m.last) { m.finished = true; return; } m.i++; m.picked = null; m.q = minePick(m); }
+
+/* ---------- on screen */
+/** The hand so far, a line per street, in big blinds. Folds before the flop are left out. */
+function spotStory(rec, s) {
+  const steps = replaySteps(rec, true), k = steps.findIndex((x) => x.act === s.i);
+  const lines = [[], [], [], []];
+  steps.slice(1, k).forEach((x) => {
+    if (x.act == null) return; // cards coming out: they're on the table
+    const kind = rec.acts[x.act][2];
+    if (x.street === 0 && kind === 'f') return;
+    lines[x.street].push(x.desc.replace(/^You/, 'you'));
+  });
+  const out = lines.map((l, st) => [STREET_NAME[st], l.join(', ')]).filter(([, t], st) => t && st <= s.st);
+  if (!lines[0].length && s.st > 0) out.unshift(['Preflop', 'you get to the flop without a bet']);
+  return { lines: out.map(([n, t]) => [n, capFirst(t)]), step: steps[k - 1] };
+}
+function mineChoices(s) {
+  if (s.t === 'rfi') return [['f', 'Fold'], ['r', 'Raise']];
+  if (s.t === 'vs') return [['f', 'Fold'], ['c', 'Call'], ['r', '3-bet']];
+  if (s.t === 'face') return s.allin ? [['f', 'Fold'], ['c', 'Call']] : [['f', 'Fold'], ['c', 'Call'], ['r', 'Raise']];
+  return [['x', 'Check'], ['b', 'Bet']];
+}
+function mineDid(rec, s) {
+  const net = rec.net / rec.bb;
+  const did = s.t === 'vs' && s.did === 'r' ? '3-bet' : s.did === 'b' && s.size ? `bet ${pctInt(s.size)}% of the pot` : DID_WORD[s.did];
+  if (s.did === 'f' && Math.abs(net) < 0.05) return 'At the table you folded.';
+  return `At the table you ${did}. You ${Math.abs(net) < 0.05 ? 'broke even on' : net > 0 ? `won ${bbT(net)} in` : `lost ${bbT(-net)} in`} the hand.`;
+}
+function mineBodyHTML() {
+  const m = UI.mine;
+  const chips = `<div class="chips" role="group" aria-label="Which spots">${MINE_FILTERS.filter(([k]) => k !== 'leaks' || m.pool.leaks.length).map(([k, t]) => `<button type="button" class="chip" data-act="mine-filter" data-v="${k}" aria-pressed="${m.filter === k}">${esc(t)}</button>`).join('')}</div>`;
+  if (!m.q) {
+    return `${m.pool.spots.length ? chips : ''}<p class="page-empty">${m.pool.spots.length ? 'No spots of this kind in your hands yet. Try another one above.' : 'This uses your own No-Limit Hold’em hands. Import some hand histories and your spots show up here.'}</p>
+      ${m.pool.spots.length ? '' : '<button type="button" class="btn primary" data-act="import-open">Import hand histories</button>'}`;
+  }
+  const s = m.q, rec = m.pool.recs.get(s.id), story = spotStory(rec, s), done = m.picked != null, sol = done ? solveSpot(rec, s, m.pool.own) : null;
+  const ask = s.t === 'face' ? `It’s ${bbT(s.call)} to call${s.allin ? ', all in' : ''}. What do you do?` : s.t === 'rfi' ? `You’re ${seatIn(s.seat)} and everyone before you has folded. What do you do?` : s.t === 'vs' ? `You’re ${seatIn(s.seat)}. What do you do?` : 'What do you do?';
+  const btns = mineChoices(s).map(([v, t]) => {
+    const g = done ? mineGrade(sol, v) : '';
+    const cls = !done ? '' : g === 'right' ? ' right' : v === m.picked ? (g === 'wrong' ? ' wrong' : ' picked') : ' dim';
+    return `<button type="button" class="btn secondary tr-choice${cls}" data-act="mine-answer" data-v="${v}"${done ? ' aria-disabled="true"' : ''}>${esc(t)}</button>`;
+  }).join('');
+  const word = !done ? '' : m.grade === 'right' ? 'Right.' : m.grade === 'wrong' ? 'Not this time.' : sol.none ? 'Your call.' : 'Close one.';
+  const after = done ? `<div class="tr-feedback ${m.grade === 'right' ? 'ok' : m.grade === 'wrong' ? 'no' : ''}" role="status"><strong>${word}</strong> ${esc(sol.why)}</div>
+      <p class="mine-did">${esc(mineDid(rec, s))}${s.leak ? ` <span>From a leak: ${esc(s.leak.charAt(0).toLowerCase() + s.leak.slice(1))}.</span>` : ''}</p>
+      <button type="button" class="btn primary" data-act="mine-next">${m.last ? 'See how you did' : 'Next'}</button>
+      ${sol.r ? rangeKindsHTML(sol.r, sol.board) + rangeGridHTML(sol.range, []) + `<p class="help">${esc(RANGE_NOTE)}</p>` : ''}
+      <button type="button" class="btn secondary" data-act="replay" data-id="${esc(rec.id)}">Replay the whole hand</button>` : '';
+  return `${chips}
+    <div class="tr-progress" aria-label="Question ${m.i + 1} of ${MINE_N}"><span style="width:${((m.i + (done ? 1 : 0)) / MINE_N) * 100}%"></span></div>
+    <p class="tr-count">Question ${m.i + 1} of ${MINE_N}<span>${m.right} right</span></p>
+    ${replayTableHTML(rec, story.step, true)}
+    ${story.lines.length ? `<dl class="mine-story">${story.lines.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${descHTML(t)}</dd></div>`).join('')}</dl>` : ''}
+    <p class="tr-prompt">${esc(ask)}</p>
+    <div class="tr-choices n${mineChoices(s).length}">${btns}</div>${after}`;
+}
+function mineSummaryHTML() {
+  const m = UI.mine, n = m.right + m.wrong, mins = drillMinutes(m);
+  return `<div class="tr-done"><p class="tr-score">${m.right} <small>of ${n}</small></p>
+    <p class="help">${n ? 'Spots with a clear answer.' : 'No spot in this round had a clear answer.'}${m.close ? ` ${m.close === 1 ? 'One more was' : `${m.close} more were`} close, or yours to judge.` : ''}</p>
+    ${m.missed.length ? `<p class="set-sub">Missed</p><div class="hh-list mine-missed">${m.missed.map((s) => handRowHTML(m.pool.recs.get(s.id), handRater(linkedHands()), m.missed.map((x) => x.id))).join('')}</div><p class="help">Tap a hand to replay it. Spots you miss come up again until you get them right.</p>` : ''}
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="mine-again">Practise again</button>
+      ${m.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="mine-log">Add ${esc(plural(mins, 'minute'))} to your study log</button>`}</div></div>`;
+}
+function refreshMine(top = false) {
+  const host = document.getElementById('mine');
+  if (!host || !UI.mine) return;
+  host.innerHTML = UI.mine.finished ? mineSummaryHTML() : mineBodyHTML();
+  if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
+}
+function openMine() {
+  mineStart();
+  openSheet({ title: 'Your own hands', tall: true, body: `<div id="mine" class="tr">${mineBodyHTML()}</div>` });
+}
+function logPractice(d, note) {
+  const mins = drillMinutes(d);
+  DB.study.push(cleanStudy({ id: uid('y'), ms: Date.now(), minutes: mins, kind: 'Drills', note }));
+  DB.study.sort((a, b) => a.ms - b.ms);
+  d.logged = true; save(); render();
+  toast(`${plural(mins, 'minute')} added to your study log`);
+}
+Object.assign(ACTIONS, {
+  'mine-open': () => openMine(),
+  'mine-filter': (el) => { mineStart(el.dataset.v, UI.mine.pool); refreshMine(true); },
+  'mine-answer': (el) => { mineAnswer(el.dataset.v); refreshMine(); },
+  'mine-next': () => { mineNext(); refreshMine(true); if (UI.mine.finished) render(); },
+  'mine-again': () => { mineStart(UI.mine.filter, UI.mine.pool); refreshMine(true); },
+  'mine-log': () => { const m = UI.mine; if (m.logged) return; logPractice(m, `Your own hands: ${m.right} of ${m.right + m.wrong} right.`); refreshMine(); },
+});
+
+/* ---------- range trainer: a hand, a board and how your opponent has played it. Guess how often you win against
+   everything they could have, then see the answer, what they're likely to hold, and whether a call pays. */
+const RT_N = 10, RT_CLOSE = 10;
+const RT_STREETS = [['all', 'Every street'], ['1', 'Flop'], ['2', 'Turn'], ['3', 'River']];
+const oppName = (seat) => (seat === 'Early' ? 'The early player' : 'The ' + seat.toLowerCase());
+const half = (v) => Math.max(0.5, Math.round(v * 2) / 2);
+/** A made-up hand against one opponent that ends with them betting. Null when the cards didn't make a sensible story. */
+function rangeTry(street) {
+  // the big blind rarely bets into a raiser on the flop, so those hands start on the turn
+  const kind = dpick(street === 1 ? ['defend', 'defend', 'tb'] : ['defend', 'defend', 'opened', 'opened', 'tb']);
+  const seat = dpick(['Early', 'Hijack', 'Cutoff', 'Button', 'Button']);
+  const opp = kind === 'defend' ? seat : 'Big blind', you = kind === 'defend' ? 'Big blind' : seat;
+  const role = kind === 'defend' ? 'open' : kind === 'opened' ? 'call' : 'tb';
+  const mineSet = kind === 'defend' ? [...vsChart('Big blind', seat).call] : kind === 'opened' ? [...chartSet(seat)] : [...preSet('callTb')].filter((c) => chartSet(seat).has(c));
+  const deck = Array.from({ length: 52 }, (_, i) => i);
+  const hole = dealClass(dpick(mineSet)).map(cardInt);
+  const rest = deck.filter((c) => !hole.includes(c));
+  const board = Array.from({ length: 5 }, () => rest.splice(Math.floor(drnd() * rest.length), 1)[0]);
+  let range = rangeOf(preWeights(role, opp, kind === 'defend' ? null : seat), hole);
+  let pot = kind === 'tb' ? 22.5 : 5.5; // opens are 2.5 bb and 3-bets 11, with the small blind folding
+  const who = oppName(opp);
+  const lines = [['Preflop', kind === 'defend' ? `${who} raises to 2.5 bb, you call in the big blind` : kind === 'opened' ? `You raise to 2.5 bb from ${seatWords(seat)}, the big blind calls` : `You raise to 2.5 bb from ${seatWords(seat)}, the big blind 3-bets to 11 bb, you call`]];
+  for (let st = 1; st <= street; st++) {
+    const b = board.slice(0, st + 2), last = st === street, mine = comboKind(hole[0], hole[1], b);
+    const act = last ? 'bet' : kind === 'opened' ? (st === street - 1 ? 'x' : dpick(['you', 'you', 'x'])) : dpick(['bet', 'bet', 'x']);
+    range = withoutCards(range, b);
+    if (act === 'x') { range = narrow(range, b, 'check'); lines.push([STREET_NAME[st], 'You both check']); continue; }
+    if (!last && mine === 4) return null; // you wouldn't put money in with nothing and carry on
+    const frac = dpick([0.33, 0.5, 0.67, 0.75, 1]), bet = half(pot * frac);
+    if (act === 'you') { range = narrow(range, b, bet / pot > 0.9 ? 'callBig' : 'call'); lines.push([STREET_NAME[st], `You bet ${bbT(bet)}, ${who.toLowerCase()} calls`]); pot += 2 * bet; continue; }
+    range = narrow(range, b, sizeKey(bet / pot));
+    if (last) { lines.push([STREET_NAME[st], `${who} bets ${bbT(bet)} into ${bbT(pot)}`]); return { hole, board: b, range, lines, pot, bet, who, street }; }
+    lines.push([STREET_NAME[st], `${who} bets ${bbT(bet)}, you call`]); pot += 2 * bet;
+  }
+  return null;
+}
+function rangeQuestion(street) {
+  let q = null;
+  for (let t = 0; t < 60; t++) {
+    const st = street === 'all' ? dpick([1, 2, 2, 3, 3]) : Number(street);
+    const x = rangeTry(st);
+    if (!x) continue;
+    x.r = rangeEquity(x.hole, x.board, x.range);
+    if (!x.r) continue;
+    q = x;
+    if (x.r.eq >= 0.1 && x.r.eq <= 0.93) break; // skip hands that nearly always or never win
+  }
+  if (q) { q.need = q.bet / (q.pot + 2 * q.bet); q.ans = pctInt(q.r.eq); }
+  return q;
+}
+function rtStart(street = 'all') {
+  UI.rt = { street, i: 0, right: 0, guess: 50, done: false, start: Date.now(), offs: [], finished: false, logged: false, q: rangeQuestion(street) };
+  return UI.rt;
+}
+function rtAnswer(v) {
+  const d = UI.rt;
+  if (!d || d.done) return;
+  d.guess = clamp(Math.round(v), 0, 100); d.done = true;
+  const off = d.guess - d.q.ans;
+  d.offs.push(off);
+  if (Math.abs(off) <= RT_CLOSE) d.right++;
+  if (d.i + 1 >= RT_N) {
+    DB.drills.rounds.push({ id: uid('d'), kind: 'range', ms: Date.now(), n: RT_N, right: d.right, secs: Math.round((Date.now() - d.start) / 1000), off: Math.round(avg(d.offs.map(Math.abs)) * 10) / 10 });
+    DB.drills.rounds = DB.drills.rounds.slice(-300);
+  }
+  save();
+}
+function rtNext() { const d = UI.rt; if (!d || !d.done) return; if (d.i + 1 >= RT_N) { d.finished = true; return; } d.i++; d.done = false; d.guess = 50; d.q = rangeQuestion(d.street); }
+function rtBodyHTML() {
+  const d = UI.rt, q = d.q;
+  const cards = (cs) => cs.map((c) => cardHTML(EQ_RANKS[c >> 2] + EQ_SUITS[c & 3], 'lg')).join('');
+  let after = '';
+  if (d.done) {
+    const off = d.guess - q.ans, n = Math.abs(off), pays = q.r.eq - q.need;
+    const word = n <= 4 ? 'Spot on.' : n <= RT_CLOSE ? 'Close enough.' : off > 0 ? 'Too high.' : 'Too low.';
+    const now = q.street < 3 && Math.abs(q.r.ahead - q.r.eq) >= 0.04 ? ` You’re ahead ${pctInt(q.r.ahead)}% of the time right now; the cards to come change it.` : '';
+    after = `<div class="tr-feedback ${n <= RT_CLOSE ? 'ok' : 'no'}" role="status"><strong>${word}</strong> You win about ${q.ans}% of the time; you said ${d.guess}%.${now} Calling ${bbT(q.bet)} needs ${pctInt(q.need)}%, so ${Math.abs(pays) < 0.05 ? 'it’s close' : pays > 0 ? 'a call pays' : 'a call loses money'}${q.street < 3 ? ', before any later bets' : ''}.</div>
+      <button type="button" class="btn primary" data-act="rt-next">${d.i + 1 >= RT_N ? 'See how you did' : 'Next'}</button>
+      ${rangeKindsHTML(q.r, q.board)}${rangeGridHTML(q.range, [])}<p class="help">${esc(RANGE_NOTE)}</p>`;
+  }
+  return `<div class="chips" role="group" aria-label="Street">${RT_STREETS.map(([k, t]) => `<button type="button" class="chip" data-act="rt-street" data-v="${k}" aria-pressed="${d.street === k}">${t}</button>`).join('')}</div>
+    <div class="tr-progress" aria-label="Question ${d.i + 1} of ${RT_N}"><span style="width:${((d.i + (d.done ? 1 : 0)) / RT_N) * 100}%"></span></div>
+    <p class="tr-count">Question ${d.i + 1} of ${RT_N}<span>${d.right} within ${RT_CLOSE} points</span></p>
+    <div class="rt-cards"><div><span class="lbl">You</span><span class="rt-row">${cards(q.hole)}</span></div><div><span class="lbl">Board</span><span class="rt-row">${cards(q.board)}</span></div></div>
+    <dl class="mine-story">${q.lines.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>
+    <div class="rt-guess"><label class="tr-prompt" for="rt-in">How often does your hand win?</label>
+      <output class="rt-out" for="rt-in">${d.guess}%</output>
+      <input type="range" id="rt-in" min="0" max="100" step="1" value="${d.guess}" data-rt aria-valuetext="${d.guess}%"${d.done ? ' disabled' : ''}>
+      <div class="rt-scale" aria-hidden="true">${d.done ? `<span class="rt-mark" style="left:${q.ans}%"></span>` : ''}<span>Never</span><span>Always</span></div></div>
+    ${d.done ? after : '<button type="button" class="btn primary" data-act="rt-check">Check</button>'}`;
+}
+function rtSummaryHTML() {
+  const d = UI.rt, mean = avg(d.offs), miss = avg(d.offs.map(Math.abs));
+  const lean = Math.abs(mean) < 4 ? 'You don’t lean high or low.' : mean > 0 ? `You lean ${Math.round(mean)} points too high: your hand wins less often than you think, so be readier to fold.` : `You lean ${Math.round(-mean)} points too low: your hand wins more often than you think, so be readier to call.`;
+  return `<div class="tr-done"><p class="tr-score">${d.right} <small>of ${RT_N}</small></p>
+    <p class="help">Within ${RT_CLOSE} points. You were ${Math.round(miss)} points off on average. ${lean}</p>
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="rt-again">Practise again</button>
+      ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="rt-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+}
+function refreshRt(top = false) {
+  const host = document.getElementById('rt');
+  if (!host || !UI.rt) return;
+  host.innerHTML = UI.rt.finished ? rtSummaryHTML() : rtBodyHTML();
+  if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
+}
+function openRangeTrainer() {
+  rtStart();
+  const sh = openSheet({ title: 'Range trainer', tall: true, body: `<p class="help" style="margin:0 0 10px">Think about every hand they could play this way, then guess how often yours wins.</p><div id="rt" class="tr">${rtBodyHTML()}</div>` });
+  sh.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-rt]')) return;
+    UI.rt.guess = Number(e.target.value);
+    e.target.setAttribute('aria-valuetext', UI.rt.guess + '%');
+    sh.querySelector('.rt-out').textContent = UI.rt.guess + '%';
+  });
+}
+Object.assign(ACTIONS, {
+  'rt-open': () => openRangeTrainer(),
+  'rt-street': (el) => { rtStart(el.dataset.v); refreshRt(true); },
+  'rt-check': () => { rtAnswer(UI.rt.guess); refreshRt(); },
+  'rt-next': () => { rtNext(); refreshRt(true); if (UI.rt.finished) render(); },
+  'rt-again': () => { rtStart(UI.rt.street); refreshRt(true); },
+  'rt-log': () => { const d = UI.rt; if (d.logged) return; logPractice(d, `Range trainer: ${d.right} of ${RT_N} within ${RT_CLOSE} points.`); refreshRt(); },
+});
 
 /* ---------- start (last, so every module above has loaded) */
 init();

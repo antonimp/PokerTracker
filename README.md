@@ -18,7 +18,7 @@ and your sessions are stored only on your phone.
 - Poker expenses (training, coaching, travel and so on), with your profit after them
 - Your bankroll split between cash and each site, with rakeback and moves between sites
 - Log any amount in pounds, dollars or euros; totals stay in pounds, using the European Central Bank's daily rate from the day you played (fetched from the free Frankfurter API)
-- Import your own results from CoinPoker and Unibet hand history files: one session per sitting, with hands, buy-ins and times, and duplicates skipped (files are read on your phone and never uploaded)
+- Import your own results from CoinPoker and Unibet hand history files: one session per sitting, with hands, buy-ins and times, and duplicates skipped (files are read on your phone and never uploaded). Topping up by 20 big blinds or more shows as its own rebuy
 - Hand stats (in Stats › Hands): your win rate month by month with the range it's probably in, 3-bet, c-bet, fold to 3-bet and showdown stats next to a usual range, showdown lines, how you play after a big loss, and the rake you pay
 - Your opens next to a common 6-max opening chart, seat by seat: a 13 by 13 grid of where you both open, where you fold what the chart opens and where you open what it folds, with the hands behind each square
 - A review list: flag a hand in the replayer, write what to look at, then mark it reviewed and the time goes in your study log
@@ -27,6 +27,8 @@ and your sessions are stored only on your phone.
 - More hand stats: steals and what you do in the blinds against them, your usual open, 3-bet and c-bet sizes and how each size does, where you win and lose (by how far each hand went), your win rate by stack depth, and your win rate at each stake with the range it's probably in
 - Search your hands by your cards (AK, QQ+, T9s), seat, result, showdown or all in, and pot size; tap one to replay it
 - Facing a raise: what you did when one player raised first and nobody called (3-bet, call or fold), next to a common 6-max chart, seat by seat
+- Your own hands (Improve › Practise): real spots from your imports, stopped at your decision. Choose, then see the price of a call, how often you'd win against a typical player's likely hands, what you did and how it ended. Spots behind your leaks come up most, and only clear ones are marked right or wrong
+- Range trainer (Improve › Practise): see a hand, a board and how your opponent bet, and guess how often you win. It shows what they're likely to hold, whether a call pays, and whether you lean too high or too low. Likely hands are an estimate of a typical low-stakes player, not a solver
 - Practise, under Improve › Practise: a preflop trainer and a facing-a-raise trainer against the charts, an odds calculator for up to four hands (exact once the flop is out), and pot odds drills. Hands you miss come back more often, and a finished round can go in your study log
 - Copied hands: the Unibet phone app only copies one hand at a time, so one tap adds each copied hand to a pile that's kept until you import it in one go
 - Imported hands are kept for your own analysis: results by seat with VPIP and PFR, a starting-hand grid, an all-in luck graph that compares what you won with what your all-ins were worth, your biggest hands, and a hand replayer. Other players appear only as seats, never by name
