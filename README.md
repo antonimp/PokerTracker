@@ -9,6 +9,9 @@ and your sessions are stored only on your phone.
 - Live session timer with rebuys, a session loss limit and break reminders
 - Your sites and venues (Home game, CoinPoker, Unibet to start) with their own stakes, so you can filter and compare results site by site
 - Graphs, stats, IRL vs online comparison, results calendar and a luck-or-skill check
+- A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator
+- A study log that sits next to your results month by month
+- Your bankroll split between cash and each site, with rakeback and moves between sites
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
 
 ## Put it on your iPhone

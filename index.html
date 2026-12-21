@@ -54,6 +54,7 @@ html[data-theme="light"] {
   --tip-ink-2: #A3ACC0;
   --tip-loss: #FF7B6E;
   --band: rgba(18, 24, 38, 0.09);
+  --quiet: rgba(18, 24, 38, 0.22);
   --warn-bg: #FFF3D1;
   --warn-icon: #B97C00;
   --bar-bg: rgba(246, 247, 249, 0.94);
@@ -85,6 +86,7 @@ html[data-theme="dark"] {
   --tip-ink-2: #586174;
   --tip-loss: #B42318;
   --band: rgba(242, 238, 230, 0.10);
+  --quiet: rgba(242, 238, 230, 0.24);
   --warn-bg: #2F2A1C;
   --warn-icon: #FBB315;
   --bar-bg: rgba(15, 24, 48, 0.94);
@@ -914,6 +916,39 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .vs.sites tbody th { color: var(--ink); font-weight: 620; font-size: 15px; line-height: 1.25; }
 .vs.sites tbody th small { display: block; color: var(--ink-2); font-size: 12.5px; font-weight: 500; }
 
+/* ---------- focus rating */
+.rate { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.rate button { height: 46px; border-radius: 10px; background: var(--seg); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rate button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); }
+.rate-ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; font-weight: 560; color: var(--ink-2); }
+.rate-ends + .help { margin-top: 2px; }
+
+/* ---------- where your money is */
+.places { margin-top: 12px; border-top: 1px solid var(--line); }
+.place { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pl-name { min-width: 0; font-size: 17px; font-weight: 620; }
+.pl-name small, .pl-amt small { display: block; font-size: 13px; font-weight: 450; color: var(--ink-2); }
+.pl-amt { flex: none; text-align: right; font-size: 19px; font-weight: 740; font-stretch: 84%; font-variant-numeric: tabular-nums; }
+.samt.mute { color: var(--ink-2); font-weight: 600; }
+
+/* ---------- leak finder */
+.leak { padding: 14px 0 13px; border-top: 1px solid var(--line); }
+.leak:first-of-type { margin-top: 10px; }
+.leak-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.leak h3 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 700; }
+.leak p { margin: 5px 0 0; font-size: 15px; color: var(--ink-2); }
+.lk-badge { flex: none; margin-top: 1px; padding: 3px 8px; border-radius: 7px; background: var(--seg); color: var(--ink-2); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+.lk-badge.strong { background: var(--loss-wash); color: var(--loss); }
+.leak.good .lk-badge.strong { background: var(--gain-wash); color: var(--ink); }
+.leak-none { margin: 12px 0 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 15.5px; }
+
+/* ---------- variance simulator */
+.sim-form { margin-top: 16px; }
+.sim-form .row2 { align-items: end; margin-bottom: 18px; }
+.signed { display: grid; grid-template-columns: 1fr 44px; gap: 6px; }
+.sign-btn { height: 48px; border-radius: 10px; background: var(--seg); font-size: 20px; font-weight: 600; }
+.chart .ln.quiet { stroke-width: 1.1; }
+
 </style>
 </head>
 <body>
@@ -929,7 +964,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -951,6 +986,8 @@ const RANGES = [
 ];
 const WHERE_FILTERS = [['all', 'IRL & online'], ['live', 'IRL only'], ['online', 'Online only']];
 const FORMAT_FILTERS = [['all', 'All formats'], ['cash', 'Cash games'], ['mtt', 'Tournaments'], ['sng', 'Sit & Gos']];
+const STUDY_KINDS = ['Videos', 'Reading', 'Solver', 'Hand review', 'Coaching', 'Other'];
+const TXN_TYPES = ['deposit', 'withdrawal', 'transfer', 'bonus'];
 const NO_FILTERS = () => ({ range: 'all', where: 'all', format: 'all', game: 'all', site: 'all' });
 /** The places you play. Stakes here fill in a new session when you pick the site. */
 const DEFAULT_SITES = [
@@ -1049,6 +1086,7 @@ const UI = {
   shareAmounts: null,
   shareFile: null,
   shareUrl: null,
+  sim: null,
 };
 
 function defaultDB() {
@@ -1057,6 +1095,7 @@ function defaultDB() {
     sessions: [],
     txns: [],
     hands: [],
+    study: [],
     live: null,
     settings: {
       currency: 'GBP',
@@ -1068,8 +1107,8 @@ function defaultDB() {
         live: { format: 'cash', game: "No-Limit Hold'em", venue: 'Home game', sb: null, bb: null, buyIn: 10 },
         online: { format: 'cash', game: "No-Limit Hold'em", venue: 'CoinPoker', sb: 0.1, bb: 0.25, buyIn: 25 },
       },
-      bankroll: { start: null, startMs: null, cashBuyIns: 30, mttBuyIns: 100, demo: false },
-      goals: { profit: null, hours: null, lossLimit: null, sessionLimit: null, sessionHours: null },
+      bankroll: { start: null, startMs: null, place: 'Cash', cashBuyIns: 30, mttBuyIns: 100, demo: false },
+      goals: { profit: null, hours: null, lossLimit: null, sessionLimit: null, sessionHours: null, study: null },
       customGames: [],
       sites: DEFAULT_SITES.map((x) => ({ ...x })),
       compare: 'where',
@@ -1114,6 +1153,7 @@ function cleanSession(s, baseCur) {
     position: numOrNull(s.position),
     entrants: numOrNull(s.entrants),
     hands: numOrNull(s.hands),
+    focus: [1, 2, 3, 4, 5].includes(Number(s.focus)) ? Number(s.focus) : null,
     currency: typeof s.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : baseCur,
     tags: Array.isArray(s.tags) ? s.tags.map((t) => String(t).trim().slice(0, 30)).filter(Boolean).slice(0, 12) : [],
     notes: String(s.notes || '').slice(0, 4000),
@@ -1125,12 +1165,26 @@ function cleanTxn(t, baseCur) {
   return {
     id: String(t.id || uid('t')),
     ms: Number(t.ms),
-    type: t.type === 'withdrawal' ? 'withdrawal' : 'deposit',
+    type: TXN_TYPES.includes(t.type) ? t.type : 'deposit',
     amount: Math.abs(Number(t.amount)),
     currency: typeof t.currency === 'string' && /^[A-Z]{3}$/.test(t.currency) ? t.currency : baseCur,
-    account: String(t.account || '').slice(0, 60),
+    account: String(t.account || '').slice(0, 80),
+    to: t.type === 'transfer' ? String(t.to || '').slice(0, 80) : '',
     note: String(t.note || '').slice(0, 300),
     demo: !!t.demo,
+  };
+}
+function cleanStudy(x) {
+  if (!x || typeof x !== 'object' || !isFinite(Number(x.ms))) return null;
+  const minutes = Math.round(Number(x.minutes));
+  if (!(minutes > 0)) return null;
+  return {
+    id: String(x.id || uid('y')),
+    ms: Number(x.ms),
+    minutes: Math.min(minutes, 24 * 60),
+    kind: STUDY_KINDS.includes(x.kind) ? x.kind : 'Other',
+    note: String(x.note || '').slice(0, 300),
+    demo: !!x.demo,
   };
 }
 function cleanLive(l, baseCur) {
@@ -1197,6 +1251,7 @@ function normalize(d) {
     sessions: Array.isArray(d.sessions) ? d.sessions.map((s) => cleanSession(s, settings.currency)).filter(Boolean) : [],
     txns: Array.isArray(d.txns) ? d.txns.map((t) => cleanTxn(t, settings.currency)).filter(Boolean) : [],
     hands: Array.isArray(d.hands) ? d.hands.map(cleanHand).filter(Boolean) : [],
+    study: Array.isArray(d.study) ? d.study.map(cleanStudy).filter(Boolean).sort((a, b) => a.ms - b.ms) : [],
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
@@ -1440,9 +1495,10 @@ function tourneyStats(list) {
 /* ---------- breakdowns */
 const DIMENSIONS = [
   ['stakes', 'Stakes'], ['venue', 'Site'], ['game', 'Game'], ['format', 'Format'], ['where', 'IRL or online'],
-  ['weekday', 'Day'], ['tod', 'Time of day'], ['length', 'Length'], ['tags', 'Tags'],
+  ['weekday', 'Day'], ['tod', 'Time of day'], ['length', 'Length'], ['focus', 'Focus'], ['tags', 'Tags'],
 ];
-const ORDERED_DIMS = new Set(['stakes', 'format', 'where', 'weekday', 'tod', 'length']);
+const ORDERED_DIMS = new Set(['stakes', 'format', 'where', 'weekday', 'tod', 'length', 'focus']);
+const FOCUS_LABEL = { 1: '1, tilted', 2: '2', 3: '3', 4: '4', 5: '5, sharp' };
 function groupKeys(s, dim) {
   switch (dim) {
     case 'stakes': return [stakesInfo(s)];
@@ -1465,6 +1521,8 @@ function groupKeys(s, dim) {
       const b = h < 1 ? 0 : h < 2 ? 1 : h < 4 ? 2 : h < 6 ? 3 : 4;
       return [{ key: 'l' + b, label: ['Under 1 hour', '1 to 2 hours', '2 to 4 hours', '4 to 6 hours', '6 hours or more'][b], order: b }];
     }
+    case 'focus':
+      return s.focus ? [{ key: 'f' + s.focus, label: FOCUS_LABEL[s.focus], order: s.focus }] : [{ key: 'none', label: 'Not rated', order: 9 }];
     case 'tags':
       return s.tags.length ? s.tags.map((t) => ({ key: t.toLowerCase(), label: t })) : [{ key: '—', label: 'No tags', order: 1e9 }];
     default: return [{ key: '?', label: '?' }];
@@ -1570,7 +1628,8 @@ function bankrollCalc() {
   const startAmt = br.start != null ? Number(br.start) : 0;
   const events = [];
   DB.sessions.forEach((s) => { if (s.startMs >= startMs) events.push({ ms: s.endMs || s.startMs, v: result(s), s }); });
-  DB.txns.forEach((t) => { if (t.ms >= startMs) events.push({ ms: t.ms, v: (t.type === 'withdrawal' ? -1 : 1) * t.amount * rate(t.currency), t }); });
+  // moving money between sites doesn't change the bankroll, so it isn't an event here
+  DB.txns.forEach((t) => { if (t.ms >= startMs && t.type !== 'transfer') events.push({ ms: t.ms, v: (t.type === 'withdrawal' ? -1 : 1) * t.amount * rate(t.currency), t }); });
   events.sort((a, b) => a.ms - b.ms);
   let cur = startAmt;
   const firstX = isFinite(startMs) ? startMs : events.length ? events[0].ms - 60000 : Date.now();
@@ -1579,8 +1638,9 @@ function bankrollCalc() {
   return {
     hasStart: br.start != null, start: startAmt, startMs: br.startMs, current: cur, pts,
     profit: sum(events.filter((e) => e.s).map((e) => e.v)),
-    deposits: sum(events.filter((e) => e.t && e.v > 0).map((e) => e.v)),
-    withdrawals: -sum(events.filter((e) => e.t && e.v < 0).map((e) => e.v)),
+    deposits: sum(events.filter((e) => e.t && e.t.type === 'deposit').map((e) => e.v)),
+    withdrawals: -sum(events.filter((e) => e.t && e.t.type === 'withdrawal').map((e) => e.v)),
+    bonuses: sum(events.filter((e) => e.t && e.t.type === 'bonus').map((e) => e.v)),
     n: events.length,
   };
 }
@@ -1676,6 +1736,7 @@ function lineChart(host, cfg) {
   const H = cfg.height || 220;
   const series = cfg.series.filter((s) => s.pts.length);
   if (!series.length) { host.innerHTML = ''; return; }
+  const live = series.filter((s) => !s.quiet); // quiet lines sit behind and don't get dots or tooltips
   const xs = series[0].pts.map((p) => p.x);
   let xmin = xs[0], xmax = xs[xs.length - 1];
   if (xmax - xmin < 1e-9) { xmin -= 1; xmax += 1; }
@@ -1719,12 +1780,13 @@ function lineChart(host, cfg) {
     const last = s.pts[s.pts.length - 1];
     g += `<circle class="dot ${pol(last.y)}" cx="${sx(last.x).toFixed(1)}" cy="${sy(last.y).toFixed(1)}" r="4.5"/>`;
   } else {
-    series.forEach((s) => {
+    series.filter((s) => s.quiet).forEach((s) => { g += `<path class="ln quiet" d="${P(s.pts)}" style="stroke:${s.color}"/>`; });
+    live.forEach((s) => {
       if (cfg.wash) g += `<path d="${A(s.pts)}" style="fill:${s.color};opacity:0.1"/>`;
       g += `<path class="ln" d="${P(s.pts)}" style="stroke:${s.color}"/>`;
     });
     if (cfg.endLabels) {
-      const labs = series.map((s) => {
+      const labs = live.map((s) => {
         const p = s.pts[s.pts.length - 1];
         return { s, x: sx(p.x), y: sy(p.y), ly: sy(p.y), v: p.y };
       }).sort((a, b) => a.y - b.y);
@@ -1738,13 +1800,13 @@ function lineChart(host, cfg) {
         g += `<text class="elab2" x="${lx}" y="${l.ly + 14}">${esc(money(l.v, { sign: true, dp: 0 }))}</text>`;
       });
     } else {
-      series.forEach((s) => {
+      live.forEach((s) => {
         const p = s.pts[s.pts.length - 1];
         g += `<circle class="dot" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="4.5" style="fill:${s.color}"/>`;
       });
     }
   }
-  g += `<g class="xh" style="display:none"><line class="cross" x1="0" x2="0" y1="${M.t - 8}" y2="${H - M.b}"/>${series.map(() => '<circle class="xdot" r="5"/>').join('')}</g>`;
+  g += `<g class="xh" style="display:none"><line class="cross" x1="0" x2="0" y1="${M.t - 8}" y2="${H - M.b}"/>${live.map(() => '<circle class="xdot" r="5"/>').join('')}</g>`;
   g += `<rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
   host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(cfg.aria || '')}"><defs>${defs}</defs>${g}</svg><div class="tip" hidden></div>`;
 
@@ -1768,7 +1830,7 @@ function lineChart(host, cfg) {
     xh.style.display = '';
     cross.setAttribute('x1', x); cross.setAttribute('x2', x);
     let top = H;
-    series.forEach((s, j) => {
+    live.forEach((s, j) => {
       const p = s.pts[i];
       const cy = sy(p.y);
       top = Math.min(top, cy);
@@ -1808,7 +1870,7 @@ function columnChart(host, cfg) {
   const vals = items.map((d) => d.value);
   const nt = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 3);
   const labs = nt.ticks.map((t) => cfg.fmtY(t, nt.step));
-  const M = { t: 22, r: 20, b: 28, l: gutter(labs) };
+  const M = { t: 22, r: 20, b: 28, l: Math.max(cfg.minLeft || 0, gutter(labs)) };
   const iw = W - M.l - M.r, ih = H - M.t - M.b;
   const sy = (v) => M.t + (1 - (v - nt.lo) / (nt.hi - nt.lo)) * ih;
   const band = iw / items.length;
@@ -1934,7 +1996,7 @@ function railHTML() {
   const title = { home: 'Stacked', sessions: 'Sessions', stats: 'Stats', bankroll: 'Bankroll' }[t];
   const f = UI.filters;
   const pill = (key, label, on) => `<button class="pill${on ? ' on' : ''}" data-act="filter" data-key="${key}" aria-haspopup="dialog">${esc(label)}${ICON.chev}</button>`;
-  const filters = t === 'bankroll' || (t === 'sessions' && UI.sessView === 'hands') ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
+  const filters = t === 'bankroll' || (t === 'sessions' && (UI.sessView === 'hands' || UI.sessView === 'study')) ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
     ${pill('range', RANGES.find((r) => r[0] === f.range)[1], f.range !== 'all')}
     ${pill('where', WHERE_FILTERS.find((r) => r[0] === f.where)[1], f.where !== 'all')}
     ${pill('site', f.site === 'all' ? 'All sites' : siteLabel(f.site), f.site !== 'all')}
@@ -1973,6 +2035,8 @@ function mountCharts() {
       else if (kind === 'hist') drawHist(h);
       else if (kind === 'bank') drawBank(h);
       else if (kind === 'luck') drawLuck(h);
+      else if (kind === 'sim') drawSim(h);
+      else if (kind === 'study-h' || kind === 'study-p') drawStudy(h, kind);
     } catch (e) { console.error(e); h.innerHTML = '<p class="help">This chart could not be drawn.</p>'; }
   });
 }
@@ -2042,6 +2106,8 @@ function homeHTML() {
   let sub = `${plural(sm.n, 'session')}`;
   if (sm.hours > 0) sub += ` over ${fmtHours(sm.hours)}`;
   if (sm.hourly != null) sub += `, ${money(sm.hourly, { sign: true })} an hour`;
+  const rb = bonusTotal();
+  const rbLine = rb ? ` Plus ${money(rb)} in rakeback and bonuses.` : '';
   const streak = sm.streak.len ? `${plural(sm.streak.len, sm.streak.type > 0 ? 'win' : 'loss', sm.streak.type > 0 ? 'wins' : 'losses')} in a row` : 'None';
   const recent = list.slice(-5).reverse();
   const months = monthlySeries(list, 12);
@@ -2050,7 +2116,7 @@ function homeHTML() {
   <section class="hero" aria-label="Results">
     <div class="hero-top"><p class="hero-label">Profit ${esc(scopePhrase())}</p><button class="mini-btn" data-act="open-share" aria-label="Share your graph as an image">${ICON.share}Share</button></div>
     <p class="hero-value ${pol(sm.profit)}">${esc(money(sm.profit, { sign: true }))}</p>
-    <p class="hero-sub">${esc(sub)}.</p>
+    <p class="hero-sub">${esc(sub)}.${esc(rbLine)}</p>
   </section>
   ${UI.tables.cum ? cumTableHTML(list) : `<div class="chart" data-chart="cum" aria-label="Cumulative results graph"></div>${gs.mode === 'split' ? `<div class="legend"><span><i style="background:var(--s1)"></i>IRL</span><span><i style="background:var(--s2)"></i>Online</span></div>` : ''}`}
   <div class="chart-ctrl">
@@ -2085,6 +2151,11 @@ function goalsHTML() {
   if (g.hours > 0) {
     const p = clamp(ms.hours / g.hours, 0, 1);
     items.push(`<div class="meter"><div class="meter-top"><span>Hours goal</span><span>${esc(fmtHours(ms.hours))} of ${esc(fmtHours(g.hours))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(p * 100).toFixed(1)}%"></div></div></div>`);
+  }
+  if (g.study > 0) {
+    const mins = studyMinutesThisMonth();
+    const p = clamp(mins / 60 / g.study, 0, 1);
+    items.push(`<div class="meter"><div class="meter-top"><span>Study goal</span><span>${esc(fmtStudy(mins))} of ${esc(fmtHours(g.study))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(p * 100).toFixed(1)}%"></div></div></div>`);
   }
   if (g.lossLimit > 0) {
     const used = ms.profit < 0 ? clamp(-ms.profit / g.lossLimit, 0, 1) : 0;
@@ -2151,8 +2222,9 @@ function drawMonths(host) {
 /* ---------- sessions */
 function sessionsHTML() {
   const v = UI.sessView;
-  const seg = `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('sess-view', 'list', 'List', v)}${segBtn('sess-view', 'calendar', 'Calendar', v)}${segBtn('sess-view', 'hands', 'Hands', v)}</div>`;
+  const seg = `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('sess-view', 'list', 'List', v)}${segBtn('sess-view', 'calendar', 'Calendar', v)}${segBtn('sess-view', 'hands', 'Hands', v)}${segBtn('sess-view', 'study', 'Study', v)}</div>`;
   if (v === 'hands') return seg + handsHTML();
+  if (v === 'study') return seg + studyHTML();
   if (!DB.sessions.length) return seg + bannersHTML() + emptyHTML();
   if (v === 'calendar') return seg + calendarHTML();
   return seg + `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, tags or notes" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
@@ -2186,12 +2258,15 @@ function statsHTML() {
     sub: [plural(r.sum.n, 'session'), r.sum.hours ? fmtHours(r.sum.hours) : null, r.sum.hourly != null ? money(r.sum.hourly, { sign: true }) + '/h' : null, pct(r.sum.winRate) + ' won'].filter(Boolean).join(', '),
   }));
   const hist = histogram(list);
+  const rb = bonusTotal();
   const ddRange = sm.ddFrom && sm.ddTo ? `${DF.dm.format(sm.ddFrom.startMs)} to ${DF.dm.format(sm.ddTo.startMs)}` : sm.ddTo ? `to ${DF.dm.format(sm.ddTo.startMs)}` : '';
   return `
   <section class="sec" style="margin-top:22px"><div class="sec-h"><h2>Overview</h2></div><p class="sec-note">Profit ${esc(scopePhrase())}.</p>
   ${kvHTML([
     ['Profit', money(sm.profit, { sign: true }), null, pol(sm.profit)],
     ['Hourly rate', sm.hourly == null ? '—' : money(sm.hourly, { sign: true }), sm.hourly == null ? 'Add finish times to see it' : `from ${fmtHours(sm.timedHours)}`, sm.hourly == null ? '' : pol(sm.hourly)],
+    rb ? ['Rakeback and bonuses', money(rb, { sign: true }), 'Not in these stats', pol(rb)] : null,
+    rb ? ['Profit with rakeback', money(sm.profit + rb, { sign: true }), null, pol(sm.profit + rb)] : null,
     ['Sessions', String(sm.n), `${sm.wins} won, ${sm.losses} lost`],
     ['Win rate', pct(sm.winRate), 'Sessions finished up'],
     ['Average session', money(sm.avg, { sign: true }), null, pol(sm.avg)],
@@ -2201,7 +2276,9 @@ function statsHTML() {
     ['Longest winning run', plural(sm.maxW, 'session')],
     ['Longest losing run', plural(sm.maxL, 'session')],
   ])}</section>
+  ${leaksHTML(list)}
   ${luckHTML(list)}
+  ${simHTML(list)}
   <section class="sec"><div class="sec-h"><h2>Breakdown</h2></div>
     <div class="chips" role="group" aria-label="Break down by">${DIMENSIONS.map(([k, label]) => `<button class="chip" data-act="dim" data-v="${k}" aria-pressed="${dim === k}">${esc(label)}</button>`).join('')}</div>
     ${hbarsHTML(rows)}</section>
@@ -2281,12 +2358,14 @@ function bankrollHTML() {
     <p class="hero-value ${pol(b.current)}">${esc(money(b.current))}</p>
     <p class="hero-sub">${b.hasStart ? `Started with ${esc(money(b.start))}${b.startMs ? ' on ' + esc(DF.dmy.format(b.startMs)) : ''}. ` : 'Add a starting amount to count money you had before your first session. '}<button class="link-btn" data-act="open-bankroll-start">${b.hasStart ? 'Change' : 'Set starting bankroll'}</button></p>
   </section>
-  ${b.n ? (UI.tables.bank ? tableHTML(['Date', 'What', 'Change', 'Bankroll'], b.pts.slice(1).map((p) => [DF.dmy.format(p.x), p.e.s ? (p.e.s.venue || 'Session') : (p.e.t.type === 'deposit' ? 'Deposit' : 'Withdrawal'), { t: money(p.e.v, { sign: true }), cls: pol(p.e.v) }, money(p.y)]).reverse(), [2, 3]) : '<div class="chart" data-chart="bank"></div>') : ''}
+  ${b.n ? (UI.tables.bank ? tableHTML(['Date', 'What', 'Change', 'Bankroll'], b.pts.slice(1).map((p) => [DF.dmy.format(p.x), p.e.s ? (p.e.s.venue || 'Session') : txnLabel(p.e.t), { t: money(p.e.v, { sign: true }), cls: pol(p.e.v) }, money(p.y)]).reverse(), [2, 3]) : '<div class="chart" data-chart="bank"></div>') : ''}
   ${b.n ? `<div class="chart-ctrl"><button class="mini-btn" data-act="toggle-table" data-id="bank">${UI.tables.bank ? ICON.chart + 'Graph' : ICON.table + 'Table'}</button></div>` : ''}
   ${kvHTML([
     ['From sessions', money(b.profit, { sign: true }), null, pol(b.profit)],
     ['Deposits less withdrawals', money(b.deposits - b.withdrawals, { sign: true }), `In ${money(b.deposits)}, out ${money(b.withdrawals)}`],
+    DB.txns.some((t) => t.type === 'bonus') ? ['Rakeback and bonuses', money(b.bonuses, { sign: true }), 'Not in your session results', pol(b.bonuses)] : null,
   ])}
+  ${placesHTML()}
   <section class="sec"><div class="sec-h"><h2>Buy-ins</h2><button class="link-btn" data-act="open-rules">Edit rules</button></div>
     <p class="sec-note">Your rule: ${plural(cov.cashRule, 'buy-in')} for cash games, ${plural(cov.mttRule, 'buy-in')} for tournaments.</p>
     ${kvHTML([
@@ -2295,10 +2374,10 @@ function bankrollHTML() {
     ])}
     ${coverText ? `<p class="help" style="margin-top:12px">${esc(UI.hide ? 'Buy-ins are hidden while amounts are hidden.' : 'That’s ' + coverText)}</p>` : ''}
   </section>
-  <section class="sec"><div class="sec-h"><h2>Deposits and withdrawals</h2></div>
-    <p class="sec-note">Money you add to or take out of your poker bankroll, like topping up an online account or cashing out to your bank.</p>
-    ${txns.map((t) => `<button class="srow" data-act="edit-txn" data-id="${esc(t.id)}"><span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(t.ms)}</span><span class="sw">${DF.mon.format(t.ms)}</span></span><span class="smain"><span class="stitle"><span class="st-t">${t.type === 'deposit' ? 'Deposit' : 'Withdrawal'}${t.account ? ', ' + esc(t.account) : ''}</span>${t.demo ? '<span class="badge">Sample</span>' : ''}</span><span class="ssub">${esc(t.note || DF.dmy.format(t.ms))}</span></span><span class="samt ${t.type === 'deposit' ? 'pos' : 'neg'}">${esc(money((t.type === 'deposit' ? 1 : -1) * t.amount, { sign: true, cur: t.currency }))}</span></button>`).join('')}
-    <button class="btn secondary" style="margin-top:16px" data-act="add-txn">${ICON.plus}Add a deposit or withdrawal</button>
+  <section class="sec"><div class="sec-h"><h2>Deposits, withdrawals and rakeback</h2></div>
+    <p class="sec-note">Money you add to or take out of your bankroll, rakeback you earn, and money you move between sites.</p>
+    ${txns.map((t) => `<button class="srow" data-act="edit-txn" data-id="${esc(t.id)}"><span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(t.ms)}</span><span class="sw">${DF.mon.format(t.ms)}</span></span><span class="smain"><span class="stitle"><span class="st-t">${esc(txnLabel(t))}</span>${t.demo ? '<span class="badge">Sample</span>' : ''}</span><span class="ssub">${esc(t.note || DF.dmy.format(t.ms))}</span></span><span class="samt ${t.type === 'transfer' ? 'mute' : pol(txnSigned(t))}">${esc(t.type === 'transfer' ? money(t.amount, { cur: t.currency }) : money(txnSigned(t), { sign: true, cur: t.currency }))}</span></button>`).join('')}
+    <button class="btn secondary" style="margin-top:16px" data-act="add-txn">${ICON.plus}Add a deposit, withdrawal or rakeback</button>
   </section>`;
 }
 function drawBank(host) {
@@ -2310,7 +2389,7 @@ function drawBank(host) {
     tip: (i) => {
       const p = b.pts[i];
       if (!p.e) return `<strong>${esc(money(p.y))}</strong><span class="t2">Starting bankroll</span>`;
-      const what = p.e.s ? (p.e.s.venue || 'Session') : p.e.t.type === 'deposit' ? 'Deposit' : 'Withdrawal';
+      const what = p.e.s ? (p.e.s.venue || 'Session') : txnLabel(p.e.t);
       return `<strong>${esc(money(p.y))}</strong><span class="t2">${esc(DF.wdm.format(p.x))}</span><span class="t2">${esc(what)}: <span class="${p.e.v < -0.004 ? 'tneg' : ''}">${esc(money(p.e.v, { sign: true }))}</span></span>`;
     },
   });
@@ -2432,7 +2511,8 @@ function openAddMenu() {
     body: `<p class="help" style="margin:0 0 14px">Both work for IRL and online games. You choose which on the next screen.</p>
       <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Track it as you play, with a timer and rebuys</span></button>
       <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played</span></button>
-      ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}`,
+      ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}
+      <button class="btn secondary tall" data-act="study-add">Log study time<span class="sub">Videos, reading, solver work or hand reviews</span></button>`,
   });
 }
 
@@ -2458,6 +2538,7 @@ function sessionModel(t = {}) {
     position: t.position ?? null,
     entrants: t.entrants ?? null,
     hands: t.hands ?? null,
+    focus: t.focus ?? null,
     currency: t.currency || (sd.currency && (sd.currency === base() || Number(DB.settings.rates[sd.currency]) > 0) ? sd.currency : base()),
     tags: t.tags || [],
     notes: t.notes || '',
@@ -2503,6 +2584,13 @@ function tagChipsHTML() {
   return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
     .map(([t]) => `<button type="button" class="chip" data-act="pick-tag" data-v="${esc(t)}">${ICON.plus}${esc(t)}</button>`).join('');
 }
+function focusHTML(v) {
+  return `<div class="field"><span class="lbl" id="f-focus-l">Focus</span>
+    <div class="rate" role="group" aria-labelledby="f-focus-l">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-act="rate" data-v="${n}" aria-pressed="${v === n}" aria-label="${n}${n === 1 ? ', tilted' : n === 5 ? ', sharp' : ''}">${n}</button>`).join('')}</div>
+    <div class="rate-ends" aria-hidden="true"><span>Tilted</span><span>Sharp</span></div>
+    <p class="help">Optional. Stats and the leak finder show how your results change with it.</p>
+    <input type="hidden" data-f="focus" value="${v || ''}"></div>`;
+}
 function rebuyRow(v, cur) {
   return `<div class="rb">${moneyInput('', 'rebuy', v, cur, 'aria-label="Rebuy amount"')}<button type="button" class="rb-x" data-act="rb-remove" aria-label="Remove this rebuy">${ICON.close}</button></div>`;
 }
@@ -2546,6 +2634,7 @@ function sessionFormHTML(m, mode) {
       <div class="field"><label class="lbl" for="f-end">Finished</label><input class="in" type="time" id="f-end" data-f="end" value="${m.endMs ? hhmm(m.endMs) : ''}"></div></div>
     <p class="help" data-dur style="margin:6px 0 18px"></p>`}
   ${curs.length > 1 ? `<div class="field"><label class="lbl" for="f-cur">Currency</label><select class="in" id="f-cur" data-f="currency"${auto}>${curs.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(cur)}">`}
+  ${live ? '' : focusHTML(m.focus)}
   ${live ? '' : `<details class="more"${m.hands || m.tags.length || m.notes ? ' open' : ''}><summary>More details${ICON.chev}</summary>
     <div class="field" data-show="cash"${tour ? ' hidden' : ''}><label class="lbl" for="f-hands">Hands played</label><input class="in" id="f-hands" data-f="hands" inputmode="numeric" value="${esc(m.hands ?? '')}" placeholder="From the poker client"><p class="help">Adds bb/100 to your stats for cash games.</p></div>
     <div class="field"><label class="lbl" for="f-tags">Tags</label><input class="in" id="f-tags" data-f="tags" value="${esc(m.tags.join(', '))}" autocapitalize="off" placeholder="e.g. bomb pots, deep stack"><div class="chips" data-chips="tags">${tagChipsHTML()}</div><p class="help">Separate tags with commas. Stats can break your results down by tag.</p></div>
@@ -2588,11 +2677,9 @@ function formUpdate(form) {
     return;
   }
   if (kind === 'site') { siteFormUpdate(form); return; }
-  if (kind === 'txn') {
-    const type = segValue(form, 'type');
-    form.querySelectorAll('[data-lbl-dep]').forEach((el) => { el.textContent = type === 'withdrawal' ? el.dataset.lblWd : el.dataset.lblDep; });
-    return;
-  }
+  if (kind === 'txn') { txnFormUpdate(form); return; }
+  if (kind === 'sim') { simSoon(form); return; }
+  if (kind === 'study') return;
   const where = segValue(form, 'where'), format = segValue(form, 'format');
   if (!where || !format) return;
   const tour = format !== 'cash';
@@ -2687,6 +2774,7 @@ function readSessionForm(form) {
     s.endMs = t.endMs;
     s.tags = [...new Set(q('tags').value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 12);
     s.notes = q('notes').value.trim();
+    s.focus = Number(q('focus').value) || null;
   }
   return { s, errs, game };
 }
@@ -2822,6 +2910,7 @@ function cashOutHTML() {
     <div class="result-preview"><span>Result</span><strong class="amt" data-result data-total="${totalIn}">—</strong></div>
     <div class="field"><label class="lbl" for="c-end">Finished at</label><input class="in" type="time" id="c-end" data-f="end" value="${hhmm(Date.now())}"></div>
     ${tour ? '' : '<div class="field"><label class="lbl" for="c-hands">Hands played</label><input class="in" id="c-hands" data-f="hands" inputmode="numeric" placeholder="Optional, from the poker client"></div>'}
+    ${focusHTML(null)}
     <div class="field"><label class="lbl" for="c-tags">Tags</label><input class="in" id="c-tags" data-f="tags" autocapitalize="off" placeholder="Optional, e.g. bomb pots"><div class="chips" data-chips="tags">${tagChipsHTML()}</div></div>
     <button type="button" class="btn primary" data-act="live-save">Save session</button></form>`;
 }
@@ -2864,7 +2953,8 @@ function saveCashOut(form) {
     endMs = e;
   }
   const tags = [...new Set(q('tags').value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 12);
-  const s = cleanSession({ ...L, id: L.id || uid(), endMs, buyIns: L.buyIns.map((b) => b.amt), cashOut: round2(co), position, entrants, hands, tags, notes: L.notes || '', demo: false }, base());
+  const focus = Number(q('focus').value) || null;
+  const s = cleanSession({ ...L, id: L.id || uid(), endMs, buyIns: L.buyIns.map((b) => b.amt), cashOut: round2(co), position, entrants, hands, focus, tags, notes: L.notes || '', demo: false }, base());
   DB.sessions.push(s);
   DB.live = null;
   save();
@@ -2891,6 +2981,7 @@ function openBankrollStart() {
       <p class="help" style="margin:0 0 16px">Your bankroll is the money you keep for poker. Results and deposits from this date on are added to it.</p>
       <div class="field"><label class="lbl" for="b-amt">Amount</label>${moneyInput('b-amt', 'amount', br.start, base())}</div>
       <div class="field"><label class="lbl" for="b-date">From</label><input class="in" type="date" id="b-date" data-f="date" value="${br.startMs ? ymd(br.startMs) : ''}"><p class="help">Leave blank to count every session you’ve logged.</p></div>
+      ${placeFieldHTML('place', 'Where it is', br.place || 'Cash')}
       <button type="button" class="btn primary" data-act="save-bankroll-start">Save starting bankroll</button>
       ${br.start != null ? '<button type="button" class="btn danger" data-act="clear-bankroll-start">Remove starting bankroll</button>' : ''}</form>`,
   });
@@ -2902,52 +2993,12 @@ function saveBankrollStart(form) {
   const d = form.querySelector('[data-f="date"]').value;
   DB.settings.bankroll.start = round2(n);
   DB.settings.bankroll.startMs = d ? toMs(d, '00:00') : null;
+  DB.settings.bankroll.place = form.querySelector('[data-f="place"]').value || 'Cash';
   DB.settings.bankroll.demo = false;
   save();
   closeAllSheets();
   render();
   toast('Starting bankroll saved');
-}
-function openTxn(id) {
-  const t = id ? DB.txns.find((x) => x.id === id) : null;
-  const m = t || { type: 'deposit', amount: null, ms: Date.now(), currency: base(), account: '', note: '' };
-  const accounts = [];
-  [...sitesFor('online').map((x) => x.name), ...DB.txns.map((x) => x.account), ...DB.sessions.filter((s) => s.where === 'online').map((s) => s.venue)]
-    .forEach((a) => { if (siteKey(a) && !accounts.some((b) => siteKey(b) === siteKey(a))) accounts.push(a.trim()); });
-  accounts.splice(6);
-  const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
-  openSheet({
-    title: t ? 'Edit deposit or withdrawal' : 'Deposit or withdrawal',
-    tall: true,
-    body: `<form class="form" data-form="txn" data-id="${esc(t ? t.id : '')}" novalidate>
-      <div class="field">${segHTML('type', [['deposit', 'Deposit'], ['withdrawal', 'Withdrawal']], m.type)}<p class="help" data-lbl-dep="Money added to your bankroll, like topping up an online account." data-lbl-wd="Money taken out of your bankroll, like cashing out to your bank.">${m.type === 'withdrawal' ? 'Money taken out of your bankroll, like cashing out to your bank.' : 'Money added to your bankroll, like topping up an online account.'}</p></div>
-      <div class="field"><label class="lbl" for="t-amt">Amount</label>${moneyInput('t-amt', 'amount', m.amount, m.currency)}</div>
-      ${curs.length > 1 ? `<div class="field"><label class="lbl" for="t-cur">Currency</label><select class="in" id="t-cur" data-f="currency">${curs.map((c) => `<option${c === m.currency ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(m.currency)}">`}
-      <div class="field"><label class="lbl" for="t-date">Date</label><input class="in" type="date" id="t-date" data-f="date" value="${ymd(m.ms)}"></div>
-      <div class="field"><label class="lbl" for="t-acc">Account or site</label><input class="in" id="t-acc" data-f="account" value="${esc(m.account)}" autocapitalize="words" maxlength="60" placeholder="Optional, e.g. CoinPoker"><div class="chips">${accounts.map((a) => `<button type="button" class="chip" data-act="pick-account" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>
-      <div class="field"><label class="lbl" for="t-note">Note</label><input class="in" id="t-note" data-f="note" value="${esc(m.note)}" maxlength="300" placeholder="Optional"></div>
-      <button type="button" class="btn primary" data-act="save-txn">Save</button>
-      ${t ? `<button type="button" class="btn danger" data-act="delete-txn" data-id="${esc(t.id)}">Delete</button>` : ''}</form>`,
-  });
-}
-function saveTxn(form) {
-  const q = (f) => form.querySelector(`[data-f="${f}"]`);
-  const amtEl = q('amount');
-  const n = parseAmount(amtEl.value);
-  const errs = [];
-  if (n == null || !isFinite(n) || n <= 0) errs.push([amtEl, 'Enter an amount, like 50.']);
-  const ms = toMs(q('date').value, hhmm(Date.now()));
-  if (!isFinite(ms)) errs.push([q('date'), 'Pick a date.']);
-  showErrors(form, errs);
-  if (errs.length) return;
-  const id = form.dataset.id;
-  const t = cleanTxn({ id: id || uid('t'), ms, type: segValue(form, 'type'), amount: round2(n), currency: q('currency').value, account: q('account').value.trim(), note: q('note').value.trim() }, base());
-  if (id) { const i = DB.txns.findIndex((x) => x.id === id); if (i >= 0) DB.txns[i] = t; else DB.txns.push(t); }
-  else DB.txns.push(t);
-  save();
-  closeAllSheets();
-  render();
-  toast(t.type === 'deposit' ? 'Deposit saved' : 'Withdrawal saved');
 }
 async function deleteTxn(id) {
   const k = await dialog({ title: 'Delete this entry?', buttons: [['cancel', 'Keep it'], ['ok', 'Delete', 'danger']] });
@@ -2966,6 +3017,7 @@ function openGoals() {
       <p class="help" style="margin:0 0 16px">These reset at the start of each month. Leave a box blank to turn it off.</p>
       <div class="field"><label class="lbl" for="g-p">Monthly profit goal</label>${moneyInput('g-p', 'profit', g.profit, base())}</div>
       <div class="field"><label class="lbl" for="g-h">Monthly hours goal</label><input class="in" id="g-h" data-f="hours" inputmode="decimal" value="${esc(g.hours ?? '')}" placeholder="e.g. 20"></div>
+      <div class="field"><label class="lbl" for="g-st">Monthly study goal, in hours</label><input class="in" id="g-st" data-f="study" inputmode="decimal" value="${esc(g.study ?? '')}" placeholder="e.g. 8"></div>
       <div class="field"><label class="lbl" for="g-l">Monthly loss limit</label>${moneyInput('g-l', 'lossLimit', g.lossLimit, base())}<p class="help">Once you’re down this much in a month, you’ll see a warning on Home and before you start a live session.</p></div>
       <p class="set-sub" style="margin-top:26px">Session alerts</p>
       <div class="field"><label class="lbl" for="g-sl">Most you’ll buy in for in one session</label>${moneyInput('g-sl', 'sessionLimit', g.sessionLimit, base())}<p class="help">During a live session, you’ll be asked to confirm any rebuy that takes you past this.</p></div>
@@ -2982,7 +3034,7 @@ function saveGoals(form) {
     if (!isFinite(n) || n <= 0) { errs.push([el, 'Enter a number above 0, or leave it blank.']); return null; }
     return round2(n);
   };
-  const g = { profit: val('profit'), hours: val('hours'), lossLimit: val('lossLimit'), sessionLimit: val('sessionLimit'), sessionHours: val('sessionHours') };
+  const g = { profit: val('profit'), hours: val('hours'), study: val('study'), lossLimit: val('lossLimit'), sessionLimit: val('sessionLimit'), sessionHours: val('sessionHours') };
   showErrors(form, errs);
   if (errs.length) return;
   DB.settings.goals = g;
@@ -3176,6 +3228,9 @@ async function restoreFile(file) {
     const haveH = new Set(DB.hands.map((h) => h.id));
     DB.hands.push(...incoming.hands.filter((h) => !haveH.has(h.id)));
     incoming.settings.sites.forEach((x) => { if (!findSite(x.name)) DB.settings.sites.push(x); });
+    const haveY = new Set(DB.study.map((x) => x.id));
+    DB.study.push(...incoming.study.filter((x) => !haveY.has(x.id)));
+    DB.study.sort((a, b) => a.ms - b.ms);
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
   save();
@@ -3192,11 +3247,11 @@ function csvCell(v) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCSV() {
-  const head = ['date', 'start', 'end', 'hours', 'where', 'format', 'game', 'venue', 'small_blind', 'big_blind', 'buy_ins', 'total_buy_in', 'fee', 'cash_out', 'result', 'currency', `result_${base()}`, 'position', 'players', 'hands', 'tags', 'notes'];
+  const head = ['date', 'start', 'end', 'hours', 'where', 'format', 'game', 'venue', 'small_blind', 'big_blind', 'buy_ins', 'total_buy_in', 'fee', 'cash_out', 'result', 'currency', `result_${base()}`, 'position', 'players', 'hands', 'focus', 'tags', 'notes'];
   const rows = DB.sessions.map((s) => [
     ymd(s.startMs), hhmm(s.startMs), s.endMs ? hhmm(s.endMs) : '', hoursOf(s) ? round2(hoursOf(s)) : '', s.where, s.format, s.game, s.venue,
     s.sb ?? '', s.bb ?? '', s.buyIns.join(' + '), round2(sum(s.buyIns)), s.fee || '', s.cashOut, round2(resultRaw(s)), s.currency, round2(result(s)),
-    s.position ?? '', s.entrants ?? '', s.hands ?? '', s.tags.join('; '), s.notes,
+    s.position ?? '', s.entrants ?? '', s.hands ?? '', s.focus ?? '', s.tags.join('; '), s.notes,
   ]);
   const csv = [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
   shareOrDownload(`stacked-sessions-${ymd(Date.now())}.csv`, '\ufeff' + csv, 'text/csv');
@@ -3278,7 +3333,28 @@ function makeSample() {
       out.push({ startMs: start, endMs: start + (itm ? 3.5 + rnd() * 2 : 0.5 + rnd() * 2) * HOUR, where: 'online', format: 'mtt', game: "No-Limit Hold'em", venue: 'CoinPoker', buyIns: [5], fee: 0.5, cashOut: prize, position, entrants, currency: cur, tags: [] });
     }
   }
+  // focus ratings come from their own random numbers, so the results above stay the same
+  const rf = mulberry32(7);
+  out.forEach((s) => {
+    if (rf() < 0.3) return;
+    const r = s.cashOut - sum(s.buyIns) - (s.fee || 0);
+    s.focus = clamp(Math.round(3.2 + r / 18 + (rf() - 0.5) * 2.2 - (s.tags && s.tags.includes('tilted') ? 1.5 : 0)), 1, 5);
+  });
   return out.map((s) => cleanSession({ ...s, id: uid(), demo: true }, cur));
+}
+function sampleStudy() {
+  const rnd = mulberry32(99);
+  const out = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const notes = { Videos: ['3-bet pots in position', 'Playing the turn as the caller', 'Bomb pot strategy'], Reading: ['Modern Poker Theory, chapter on ranges', 'Notes on river bluffs'], Solver: ['Single-raised pots, button vs big blind', 'Flop c-bet sizes'], 'Hand review': ['Went over last week’s big pots', 'Reviewed hands marked for review'], Coaching: ['Session review with a friend'], Other: ['Pot odds and outs drills'] };
+  for (let back = 170; back >= 1; back -= 1) {
+    if (rnd() > (back < 80 ? 0.2 : 0.09)) continue;
+    const kind = STUDY_KINDS[Math.floor(rnd() * rnd() * STUDY_KINDS.length)];
+    const ms = today.getTime() - back * DAY + 18 * HOUR;
+    out.push(cleanStudy({ id: uid('y'), ms, minutes: [20, 30, 45, 60, 75, 90][Math.floor(rnd() * 6)], kind, note: notes[kind][Math.floor(rnd() * notes[kind].length)], demo: true }));
+  }
+  return out;
 }
 function addSample() {
   if (DB.sessions.some((s) => !s.demo)) { toast('Sample data can only be added before you log your own sessions.'); return; }
@@ -3290,7 +3366,10 @@ function addSample() {
     { id: uid('t'), ms: first + DAY * 2, type: 'deposit', amount: 100, currency: cur, account: 'CoinPoker', note: 'First deposit', demo: true },
     { id: uid('t'), ms: first + DAY * 70, type: 'deposit', amount: 50, currency: cur, account: 'CoinPoker', note: '', demo: true },
     { id: uid('t'), ms: first + DAY * 150, type: 'withdrawal', amount: 60, currency: cur, account: 'CoinPoker', note: 'Cashed out to bank', demo: true },
-  ]);
+    { id: uid('t'), ms: first + DAY * 40, type: 'transfer', amount: 40, currency: cur, account: 'Cash', to: 'Unibet', note: '', demo: true },
+    ...[60, 90, 120, 150, 180].filter((d) => first + DAY * d < Date.now()).map((d, i) => ({ id: uid('t'), ms: first + DAY * d, type: 'bonus', amount: [2.4, 3.1, 1.85, 2.7, 3.35][i], currency: cur, account: 'CoinPoker', note: 'Weekly rakeback', demo: true })),
+  ].map((t) => cleanTxn(t, cur)));
+  DB.study = DB.study.filter((x) => !x.demo).concat(sampleStudy()).sort((a, b) => a.ms - b.ms);
   DB.hands = DB.hands.filter((h) => !h.demo).concat(sampleHands(sessions));
   if (DB.settings.bankroll.start == null) {
     DB.settings.bankroll.start = 150;
@@ -3319,6 +3398,7 @@ function removeSample() {
   DB.sessions = DB.sessions.filter((s) => !s.demo);
   DB.txns = DB.txns.filter((t) => !t.demo);
   DB.hands = DB.hands.filter((h) => !h.demo);
+  DB.study = DB.study.filter((x) => !x.demo);
   if (DB.settings.bankroll.demo) { DB.settings.bankroll.start = null; DB.settings.bankroll.startMs = null; DB.settings.bankroll.demo = false; }
   save();
   closeAllSheets();
@@ -3502,6 +3582,7 @@ document.addEventListener('change', (e) => {
   const form = t.closest('form');
   if (form) formUpdate(form);
 });
+document.addEventListener('submit', (e) => e.preventDefault());
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('.chart')) $$('.chart').forEach((h) => h._hide && h._hide());
 }, true);
@@ -3530,7 +3611,7 @@ function init() {
   if (STORAGE_OK && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc() };
 }
 
 /* ---------- hand notes */
@@ -4528,6 +4609,607 @@ Object.assign(ACTIONS, {
   'save-site': (el) => { const f = formOf(el); if (f) saveSite(f); },
   'delete-site': (el) => deleteSite(el.dataset.k),
   'site-default': (el) => { const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', String(on)); el.textContent = on ? 'On' : 'Off'; },
+});
+
+/* ---------- where your money is: cash and each online site
+   Every session result, deposit, withdrawal and bit of rakeback belongs to one place. Moves shift money
+   between places without changing the bankroll, so the places always add up to the bankroll. */
+const CASH = 'cash';
+function placeOfAccount(name) {
+  const k = siteKey(name);
+  if (!k || k === CASH) return CASH;
+  const s = findSite(name);
+  if (s) return s.where === 'online' ? siteKey(s.name) : CASH;
+  // a site you've removed but still have online sessions at
+  if (DB.sessions.some((x) => x.where === 'online' && siteKey(x.venue) === k)) return k;
+  return CASH;
+}
+const placeOfSession = (s) => (s.where === 'online' ? siteKey(s.venue) || 'online' : CASH);
+const placeLabel = (key) => (key === CASH ? 'Cash' : key === 'online' ? 'Online, no site' : siteLabel(key));
+
+function placeBalances() {
+  const br = DB.settings.bankroll;
+  const startMs = br.start != null && br.startMs ? br.startMs : -Infinity;
+  const m = new Map();
+  const entry = (key) => { let e = m.get(key); if (!e) m.set(key, (e = { key, v: 0, curs: new Map() })); return e; };
+  const add = (key, v, cur, native) => { const e = entry(key); e.v += v; e.curs.set(cur, (e.curs.get(cur) || 0) + native); };
+  if (br.start != null) add(placeOfAccount(br.place), Number(br.start), base(), Number(br.start));
+  DB.sessions.forEach((s) => { if (s.startMs >= startMs) add(placeOfSession(s), result(s), s.currency, resultRaw(s)); });
+  DB.txns.forEach((t) => {
+    if (t.ms < startMs) return;
+    const v = t.amount * rate(t.currency);
+    if (t.type === 'transfer') { add(placeOfAccount(t.account), -v, t.currency, -t.amount); add(placeOfAccount(t.to), v, t.currency, t.amount); return; }
+    const sg = t.type === 'withdrawal' ? -1 : 1;
+    add(placeOfAccount(t.account), sg * v, t.currency, sg * t.amount);
+  });
+  entry(CASH);
+  sitesFor('online').forEach((x) => entry(siteKey(x.name)));
+  const order = [CASH, ...sitesFor('online').map((x) => siteKey(x.name))];
+  const rank = (k) => { const i = order.indexOf(k); return i < 0 ? 99 : i; };
+  return [...m.values()].sort((a, b) => rank(a.key) - rank(b.key)).map((e) => {
+    const curs = [...e.curs.keys()];
+    const own = curs.length === 1 && curs[0] !== base() ? { cur: curs[0], v: e.curs.get(curs[0]) } : null;
+    return { key: e.key, v: e.v, own, label: placeLabel(e.key) };
+  });
+}
+function placesHTML() {
+  if (!DB.sessions.length && !DB.txns.length && DB.settings.bankroll.start == null) return '';
+  const rows = placeBalances();
+  const neg = rows.some((r) => r.v < -0.004);
+  return `<section class="sec"><div class="sec-h"><h2>Where your money is</h2><button class="link-btn" data-act="add-move">Move money</button></div>
+    <p class="sec-note">Your bankroll split between cash and each site. It adds up to your bankroll.</p>
+    <div class="places">${rows.map((r) => `<div class="place"><span class="pl-name">${esc(r.label)}${r.key === CASH ? '<small>For IRL games, and money not on a site</small>' : ''}</span>
+      <span class="pl-amt ${pol(r.v)}">${esc(r.own ? money(r.own.v, { cur: r.own.cur }) : money(r.v))}${r.own ? `<small>${esc(money(r.v))}</small>` : ''}</span></div>`).join('')}</div>
+    ${neg ? '<p class="help" style="margin-top:10px">A balance below zero usually means a deposit, or a move to that site, hasn’t been logged yet.</p>' : ''}
+  </section>`;
+}
+
+/* ---------- rakeback and bonuses: in the bankroll, not in session stats */
+function bonusTotal() {
+  const f = UI.filters;
+  if (f.where === 'live' || f.format !== 'all' || f.game !== 'all') return null;
+  const from = rangeStart(f.range);
+  const list = DB.txns.filter((t) => t.type === 'bonus' && t.ms >= from && (f.site === 'all' || placeOfAccount(t.account) === f.site));
+  return list.length ? sum(list.map((t) => t.amount * rate(t.currency))) : null;
+}
+function txnLabel(t) {
+  const at = t.account ? ', ' + t.account : '';
+  if (t.type === 'transfer') return `Moved, ${t.account || 'Cash'} to ${t.to || 'Cash'}`;
+  return (t.type === 'bonus' ? 'Rakeback' : t.type === 'withdrawal' ? 'Withdrawal' : 'Deposit') + at;
+}
+const txnSigned = (t) => (t.type === 'transfer' ? 0 : t.type === 'withdrawal' ? -t.amount : t.amount);
+
+/* ---------- the entry form: deposit, withdrawal, move, rakeback */
+function placeChipsHTML(group, selected) {
+  const key = siteKey(selected) || CASH;
+  const opts = [['Cash', CASH], ...sitesFor('online').map((x) => [x.name, siteKey(x.name)])];
+  if (!opts.some((o) => o[1] === key)) opts.push([String(selected).trim(), key]); // an older entry's own wording
+  return opts.map(([label, k]) => `<button type="button" class="chip" data-act="pick-place" data-g="${group}" data-v="${esc(label)}" aria-pressed="${k === key}">${esc(label)}</button>`).join('');
+}
+function placeFieldHTML(group, label, selected, hidden = false) {
+  return `<div class="field" data-place-field="${group}"${hidden ? ' hidden' : ''}><span class="lbl" id="pl-${group}">${esc(label)}</span>
+    <div class="chips wrap" role="group" aria-labelledby="pl-${group}" data-place="${group}">${placeChipsHTML(group, selected)}</div>
+    <input type="hidden" data-f="${group}" value="${esc(selected || 'Cash')}"></div>`;
+}
+const TXN_HELP = {
+  deposit: ['Deposited to', 'Money added to your bankroll, like topping up a site from your bank.'],
+  withdrawal: ['Taken out of', 'Money taken out of your bankroll, like cashing out to your bank.'],
+  transfer: ['From', 'Money moved between sites, or between a site and cash. Your bankroll stays the same.'],
+  bonus: ['From', 'Rakeback, cashback or a bonus. It adds to your bankroll without changing your session results.'],
+};
+function openTxn(id, type = 'deposit') {
+  const t = id ? DB.txns.find((x) => x.id === id) : null;
+  if (id && !t) return;
+  const site = defaultSiteName('online') || 'Cash';
+  const m = t || { type, amount: null, ms: Date.now(), currency: base(), account: type === 'transfer' ? 'Cash' : site, to: site === 'Cash' ? '' : site, note: '' };
+  const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
+  if (!curs.includes(m.currency)) curs.push(m.currency);
+  const help = TXN_HELP[m.type];
+  openSheet({
+    title: t ? 'Edit entry' : 'Money in or out',
+    tall: true,
+    body: `<form class="form" data-form="txn" data-id="${esc(t ? t.id : '')}" data-last-type="${m.type}" novalidate>
+      <div class="field">${segHTML('type', [['deposit', 'Deposit'], ['withdrawal', 'Withdrawal'], ['transfer', 'Move'], ['bonus', 'Rakeback']], m.type)}<p class="help" data-txn-help>${esc(help[1])}</p></div>
+      <div class="field"><label class="lbl" for="t-amt">Amount</label>${moneyInput('t-amt', 'amount', m.amount, m.currency)}</div>
+      ${curs.length > 1 ? `<div class="field"><label class="lbl" for="t-cur">Currency</label><select class="in" id="t-cur" data-f="currency">${curs.map((c) => `<option${c === m.currency ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(m.currency)}">`}
+      ${placeFieldHTML('account', help[0], m.account || 'Cash')}
+      ${placeFieldHTML('to', 'To', m.to || (placeOfAccount(m.account) === CASH ? site : 'Cash'), m.type !== 'transfer')}
+      <div class="field"><label class="lbl" for="t-date">Date</label><input class="in" type="date" id="t-date" data-f="date" value="${ymd(m.ms)}"></div>
+      <div class="field"><label class="lbl" for="t-note">Note</label><input class="in" id="t-note" data-f="note" value="${esc(m.note)}" maxlength="300" placeholder="Optional"></div>
+      <button type="button" class="btn primary" data-act="save-txn">Save</button>
+      ${t ? `<button type="button" class="btn danger" data-act="delete-txn" data-id="${esc(t.id)}">Delete</button>` : ''}</form>`,
+  });
+}
+function txnFormUpdate(form) {
+  const type = segValue(form, 'type') || 'deposit';
+  // rakeback comes from a site, so switching to it moves the choice off cash
+  if (type !== form.dataset.lastType && form.dataset.lastType && type === 'bonus') {
+    const acc = form.querySelector('[data-f="account"]'), site = defaultSiteName('online');
+    if (acc && site && placeOfAccount(acc.value) === CASH) {
+      const chip = form.querySelector(`[data-place="account"] .chip[data-v="${CSS.escape(site)}"]`);
+      if (chip) ACTIONS['pick-place'](chip);
+    }
+  }
+  form.dataset.lastType = type;
+  const [lbl, help] = TXN_HELP[type];
+  const h = form.querySelector('[data-txn-help]');
+  if (h) h.textContent = help;
+  const l = form.querySelector('#pl-account');
+  if (l) l.textContent = lbl;
+  const to = form.querySelector('[data-place-field="to"]');
+  if (to) to.hidden = type !== 'transfer';
+  const curEl = form.querySelector('[data-f="currency"]');
+  const cur = curEl ? curEl.value : base();
+  form.querySelectorAll('[data-cur-sym]').forEach((el) => { el.textContent = curSym(cur); });
+}
+function saveTxn(form) {
+  const q = (f) => form.querySelector(`[data-f="${f}"]`);
+  const amtEl = q('amount');
+  const n = parseAmount(amtEl.value);
+  const errs = [];
+  if (n == null || !isFinite(n) || n <= 0) errs.push([amtEl, 'Enter an amount, like 50.']);
+  const ms = toMs(q('date').value, hhmm(Date.now()));
+  if (!isFinite(ms)) errs.push([q('date'), 'Pick a date.']);
+  const type = segValue(form, 'type');
+  const account = q('account').value, to = q('to').value;
+  if (type === 'transfer' && placeOfAccount(account) === placeOfAccount(to)) errs.push([form.querySelector('[data-place="to"]'), 'Pick somewhere different to move it to.']);
+  showErrors(form, errs);
+  if (errs.length) return;
+  const id = form.dataset.id;
+  const t = cleanTxn({ id: id || uid('t'), ms, type, amount: round2(n), currency: q('currency').value, account, to, note: q('note').value.trim() }, base());
+  if (id) { const i = DB.txns.findIndex((x) => x.id === id); if (i >= 0) DB.txns[i] = t; else DB.txns.push(t); }
+  else DB.txns.push(t);
+  save();
+  closeAllSheets();
+  render();
+  toast({ deposit: 'Deposit saved', withdrawal: 'Withdrawal saved', transfer: 'Move saved', bonus: 'Rakeback saved' }[t.type]);
+}
+
+Object.assign(ACTIONS, {
+  'add-move': () => openTxn(null, 'transfer'),
+  'pick-place': (el) => {
+    const f = el.closest('form'), g = el.dataset.g;
+    f.querySelector(`[data-f="${g}"]`).value = el.dataset.v;
+    f.querySelectorAll(`[data-place="${g}"] .chip`).forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    const host = el.closest('.field');
+    if (host && host.classList.contains('has-err')) { host.classList.remove('has-err'); const e = host.querySelector('.err'); if (e) e.remove(); }
+  },
+});
+
+/* ---------- study log: time spent getting better, next to results */
+const fmtStudy = (min) => (min > 0 ? fmtDur(min / 60) : '0 min');
+function studyMinutesThisMonth() {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  return sum(DB.study.filter((x) => x.ms >= from).map((x) => x.minutes));
+}
+/** Months from your first study or session (up to a year back) to now, with study time, hours played and profit. */
+function studyMonths() {
+  const end = monthKey(Date.now());
+  const firsts = [DB.study[0], DB.sessions[0]].filter(Boolean).map((x) => monthKey(x.ms ?? x.startMs));
+  let key = firsts.length ? firsts.sort()[0] : end;
+  const [ey, em] = end.split('-').map(Number);
+  const back = new Date(ey, em - 12, 1);
+  const floor = back.getFullYear() + '-' + pad(back.getMonth() + 1);
+  if (key < floor) key = floor;
+  const out = [];
+  for (let k = key; k <= end; k = nextMonthKey(k)) out.push({ key: k, minutes: 0, hours: 0, profit: 0, n: 0 });
+  const at = new Map(out.map((m) => [m.key, m]));
+  DB.study.forEach((x) => { const m = at.get(monthKey(x.ms)); if (m) m.minutes += x.minutes; });
+  DB.sessions.forEach((s) => { const m = at.get(monthKey(s.startMs)); if (m) { m.hours += hoursOf(s); m.profit += result(s); m.n++; } });
+  return out;
+}
+function studyRow(x) {
+  return `<button class="srow" data-act="study-edit" data-id="${esc(x.id)}">
+    <span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(x.ms)}</span><span class="sw">${DF.wd.format(x.ms)}</span></span>
+    <span class="smain"><span class="stitle"><span class="st-t">${esc(x.kind)}</span>${x.demo ? '<span class="badge">Sample</span>' : ''}</span>
+      <span class="ssub">${esc(x.note || DF.dmy.format(x.ms))}</span></span>
+    <span class="samt">${esc(fmtStudy(x.minutes))}</span></button>`;
+}
+function studyHTML() {
+  const add = `<button class="btn secondary" style="margin:16px 0 4px" data-act="study-add">${ICON.plus}Log study time</button>`;
+  if (!DB.study.length) {
+    return `${add}<section class="empty" style="padding-top:18px"><h2>No study logged yet</h2>
+      <p>Log the time you spend getting better, like training videos, books, solver work or going over hands. You’ll see it next to your results month by month.</p></section>`;
+  }
+  const month = studyMinutesThisMonth();
+  const total = sum(DB.study.map((x) => x.minutes));
+  const g = Number(DB.settings.goals.study);
+  const months = studyMonths();
+  const kinds = STUDY_KINDS.map((k) => ({ k, m: sum(DB.study.filter((x) => x.kind === k).map((x) => x.minutes)) })).filter((x) => x.m > 0).sort((a, b) => b.m - a.m);
+  const groups = new Map();
+  DB.study.slice().sort((a, b) => b.ms - a.ms).forEach((x) => { const k = monthKey(x.ms); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  let log = '';
+  for (const [k, arr] of groups) {
+    log += `<div class="month-head"><h2>${esc(DF.my.format(monthStart(k)))}</h2><div class="mh-r"><strong>${esc(fmtStudy(sum(arr.map((x) => x.minutes))))}</strong><span>${plural(arr.length, 'entry', 'entries')}</span></div></div>`;
+    log += arr.map(studyRow).join('');
+  }
+  const tableRows = months.slice().reverse().map((m) => [DF.monY.format(monthStart(m.key)), m.minutes ? fmtStudy(m.minutes) : '—', m.hours ? fmtHours(m.hours) : m.n ? plural(m.n, 'session') : '—', m.n ? { t: money(m.profit, { sign: true }), cls: pol(m.profit) } : '—']);
+  return `<section class="hero" aria-label="Study">
+      <p class="hero-label">Study this month</p>
+      <p class="hero-value">${esc(fmtStudy(month))}</p>
+      <p class="hero-sub">${esc(fmtStudy(total))} in total, over ${plural(DB.study.length, 'entry', 'entries')}.</p></section>
+    ${g > 0 ? `<div class="meter"><div class="meter-top"><span>Study goal for ${esc(DF.my.format(Date.now()))}</span><span>${esc(fmtStudy(month))} of ${esc(fmtHours(g))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(clamp(month / 60 / g, 0, 1) * 100).toFixed(1)}%"></div></div></div>` : ''}
+    ${add}
+    <section class="sec"><div class="sec-h"><h2>Study and results</h2><button class="mini-btn" data-act="toggle-table" data-id="study">${UI.tables.study ? ICON.chart + 'Charts' : ICON.table + 'Table'}</button></div>
+      <p class="sec-note">Time studied next to how you did, month by month.</p>
+      ${UI.tables.study ? tableHTML(['Month', 'Studied', 'Played', 'Profit'], tableRows, [1, 2, 3])
+    : `<h3 class="sub-h">Hours studied</h3><div class="chart" data-chart="study-h"></div><h3 class="sub-h">Profit</h3><div class="chart" data-chart="study-p"></div>`}
+    </section>
+    <section class="sec"><div class="sec-h"><h2>What you studied</h2></div>
+      ${kinds.map((x) => `<div class="meter"><div class="meter-top"><span>${esc(x.k)}</span><span>${esc(fmtStudy(x.m))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${((x.m / kinds[0].m) * 100).toFixed(1)}%"></div></div></div>`).join('')}
+      ${g > 0 ? '' : '<p class="help" style="margin-top:10px">You can set a monthly study goal in <button class="link-btn" data-act="open-goals">Goals</button>.</p>'}
+    </section>
+    <section class="sec"><div class="sec-h"><h2>Log</h2></div>${log}</section>`;
+}
+function drawStudy(host, kind) {
+  const months = studyMonths();
+  // both charts share one left edge so the months line up
+  const tickLabels = (vals, fmt) => { const nt = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 3); return nt.ticks.map((t) => fmt(t, nt.step)); };
+  const hFmt = (t) => (t === 0 ? '0' : Number.isInteger(t) ? t + ' h' : '');
+  const minLeft = Math.max(gutter(tickLabels(months.map((m) => m.minutes / 60), hFmt)), gutter(tickLabels(months.map((m) => m.profit), fmtTick)));
+  const multiYear = new Set(months.map((m) => m.key.slice(0, 4))).size > 1;
+  const tick = (m) => (m.key.endsWith('-01') && multiYear ? m.key.slice(0, 4) : DF.mon.format(monthStart(m.key)));
+  if (kind === 'study-h') {
+    columnChart(host, {
+      items: months.map((m) => ({ value: m.minutes / 60, tick: tick(m), m })),
+      height: 150, minLeft,
+      fmtY: hFmt,
+      fmtV: (v) => fmtHours(v),
+      aria: 'Hours studied by month: ' + months.map((m) => `${DF.monY.format(monthStart(m.key))} ${fmtStudy(m.minutes)}`).join(', '),
+      tip: (i) => { const m = months[i]; return `<strong>${esc(fmtStudy(m.minutes))}</strong><span class="t2">${esc(DF.my.format(monthStart(m.key)))}</span><span class="t2">Studied</span>`; },
+    });
+    return;
+  }
+  columnChart(host, {
+    items: months.map((m) => ({ value: m.profit, tick: tick(m), m })),
+    height: 150, minLeft,
+    fmtY: (t, step) => fmtTick(t, step), fmtV: (v) => money(v, { sign: true, dp: 0 }),
+    aria: 'Profit by month: ' + months.map((m) => `${DF.monY.format(monthStart(m.key))} ${money(m.profit, { sign: true })}`).join(', '),
+    tip: (i) => { const m = months[i]; return `<strong class="${m.profit < -0.004 ? 'tneg' : ''}">${esc(money(m.profit, { sign: true }))}</strong><span class="t2">${esc(DF.my.format(monthStart(m.key)))}</span><span class="t2">${m.n ? plural(m.n, 'session') + (m.hours ? ', ' + fmtHours(m.hours) : '') : 'No sessions'}</span>`; },
+  });
+}
+
+/* form */
+const STUDY_QUICK = [15, 30, 45, 60, 90, 120];
+function openStudy(id) {
+  const x = id ? DB.study.find((y) => y.id === id) : null;
+  if (id && !x) return;
+  const m = x || { kind: 'Videos', minutes: null, ms: Date.now(), note: '' };
+  openSheet({
+    title: x ? 'Edit study time' : 'Log study time',
+    tall: true,
+    body: `<form class="form" data-form="study" data-id="${esc(x ? x.id : '')}" novalidate>
+      <div class="field"><span class="lbl" id="y-kind-l">What you did</span>
+        <div class="chips wrap" role="group" aria-labelledby="y-kind-l" data-kinds>${STUDY_KINDS.map((k) => `<button type="button" class="chip" data-act="pick-kind" data-v="${esc(k)}" aria-pressed="${k === m.kind}">${esc(k)}</button>`).join('')}</div>
+        <input type="hidden" data-f="kind" value="${esc(m.kind)}"></div>
+      <div class="field"><label class="lbl" for="y-min">How long, in minutes</label><input class="in" id="y-min" data-f="minutes" inputmode="numeric" value="${esc(m.minutes ?? '')}" placeholder="e.g. 45">
+        <div class="chips wrap">${STUDY_QUICK.map((v) => `<button type="button" class="chip" data-act="pick-min" data-v="${v}">${esc(fmtStudy(v))}</button>`).join('')}</div></div>
+      <div class="field"><label class="lbl" for="y-date">Date</label><input class="in" type="date" id="y-date" data-f="date" value="${ymd(m.ms)}"></div>
+      <div class="field"><label class="lbl" for="y-note">Note</label><input class="in" id="y-note" data-f="note" value="${esc(m.note)}" maxlength="300" placeholder="Optional, e.g. a video on 3-bet pots"></div>
+      <button type="button" class="btn primary" data-act="study-save">${x ? 'Save changes' : 'Save study time'}</button>
+      ${x ? `<button type="button" class="btn danger" data-act="study-delete" data-id="${esc(x.id)}">Delete</button>` : ''}</form>`,
+  });
+}
+function saveStudy(form) {
+  const q = (f) => form.querySelector(`[data-f="${f}"]`);
+  const errs = [];
+  const n = parseAmount(q('minutes').value);
+  if (n == null || !Number.isInteger(n) || n <= 0 || n > 1440) errs.push([q('minutes'), 'Enter the minutes as a whole number, like 45.']);
+  const ms = toMs(q('date').value, '12:00');
+  if (!isFinite(ms)) errs.push([q('date'), 'Pick a date.']);
+  showErrors(form, errs);
+  if (errs.length) return;
+  const id = form.dataset.id;
+  const x = cleanStudy({ id: id || uid('y'), ms, minutes: n, kind: q('kind').value, note: q('note').value.trim() });
+  if (id) { const i = DB.study.findIndex((y) => y.id === id); if (i >= 0) DB.study[i] = x; else DB.study.push(x); }
+  else DB.study.push(x);
+  DB.study.sort((a, b) => a.ms - b.ms);
+  save();
+  closeAllSheets();
+  if (!id) { UI.tab = 'sessions'; UI.sessView = 'study'; }
+  render();
+  toast(id ? 'Changes saved' : `Study saved: ${fmtStudy(x.minutes)}`);
+}
+async function deleteStudy(id) {
+  const x = DB.study.find((y) => y.id === id);
+  if (!x) return;
+  const k = await dialog({ title: 'Delete this study time?', text: `${DF.dmy.format(x.ms)}, ${x.kind}, ${fmtStudy(x.minutes)}.`, buttons: [['cancel', 'Keep it'], ['ok', 'Delete', 'danger']] });
+  if (k !== 'ok') return;
+  DB.study = DB.study.filter((y) => y.id !== id);
+  save();
+  closeAllSheets();
+  render();
+  toast('Study time deleted', { label: 'Undo', fn: () => { DB.study.push(x); DB.study.sort((a, b) => a.ms - b.ms); save(); render(); } });
+}
+
+Object.assign(ACTIONS, {
+  'study-add': () => { closeAllSheets(); openStudy(null); },
+  'study-edit': (el) => openStudy(el.dataset.id),
+  'study-save': (el) => { const f = formOf(el); if (f) saveStudy(f); },
+  'study-delete': (el) => deleteStudy(el.dataset.id),
+  'pick-kind': (el) => {
+    const f = el.closest('form');
+    f.querySelector('[data-f="kind"]').value = el.dataset.v;
+    f.querySelectorAll('[data-kinds] .chip').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+  },
+  'pick-min': (el) => {
+    const i = el.closest('form').querySelector('[data-f="minutes"]');
+    i.value = el.dataset.v;
+    const host = i.closest('.field');
+    if (host.classList.contains('has-err')) { host.classList.remove('has-err'); const e = host.querySelector('.err'); if (e) e.remove(); }
+  },
+  'rate': (el) => {
+    const f = el.closest('form'), i = f.querySelector('[data-f="focus"]');
+    const on = el.getAttribute('aria-pressed') !== 'true';
+    i.value = on ? el.dataset.v : '';
+    el.closest('.rate').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(on && b === el)));
+  },
+});
+
+/* ---------- leak finder
+   For each way of splitting your sessions (site, stakes, day, focus...), compare one group with everything
+   else. A leak is a group that loses money and does worse than your other sessions, with a t-score of at
+   most -1.3 on the difference (Welch's test on results per session). Session length is compared per hour,
+   because longer sessions swing more. Overlapping groups are shown once. */
+const LEAK_MIN_SESSIONS = 20, LEAK_MIN_GROUP = 5;
+function meanVar(arr) {
+  const n = arr.length, m = sum(arr) / n;
+  return { n, m, v: n > 1 ? sum(arr.map((x) => (x - m) ** 2)) / (n - 1) : 0 };
+}
+function leakCandidates(list) {
+  const f = UI.filters;
+  const out = [];
+  const perSession = (dim, key, label, order, base, inSet) => {
+    const g = base.filter((s) => inSet.has(s)), r = base.filter((s) => !inSet.has(s));
+    if (g.length < LEAK_MIN_GROUP || r.length < LEAK_MIN_GROUP) return;
+    const a = meanVar(g.map(result)), b = meanVar(r.map(result));
+    const se = Math.sqrt(a.v / a.n + b.v / b.n);
+    if (!(se > 0)) return;
+    out.push({ dim, key, label, order, set: inSet, n: a.n, total: sum(g.map(result)), m: a.m, rest: b.m, t: (a.m - b.m) / se, gain: (a.m - b.m) * a.n });
+  };
+  const dims = ['venue', 'stakes', 'game', 'format', 'where', 'weekday', 'tod', 'tags'].filter((d) => !(d === 'venue' && f.site !== 'all')
+    && !(d === 'format' && f.format !== 'all') && !(d === 'game' && f.game !== 'all') && !(d === 'where' && (f.where !== 'all' || f.site !== 'all')));
+  dims.forEach((dim) => {
+    const groups = new Map();
+    list.forEach((s) => groupKeys(s, dim).forEach((k) => {
+      if (dim === 'tags' && k.key === '—') return;
+      let e = groups.get(k.key);
+      if (!e) groups.set(k.key, (e = { key: k.key, label: k.label, order: k.order, set: new Set() }));
+      e.set.add(s);
+    }));
+    if (groups.size < 2 && dim !== 'tags') return;
+    groups.forEach((e) => perSession(dim, e.key, e.label, e.order, list, e.set));
+  });
+  // focus, among sessions you rated
+  const rated = list.filter((s) => s.focus);
+  [['low', '1 or 2', (v) => v <= 2], ['mid', '3', (v) => v === 3], ['high', '4 or 5', (v) => v >= 4]].forEach(([key, label, fn]) => {
+    perSession('focus', key, label, 0, rated, new Set(rated.filter((s) => fn(s.focus))));
+  });
+  // straight after a losing session (within 36 hours), against straight after a winning one
+  const after = [], lossy = new Set();
+  for (let i = 1; i < list.length; i++) {
+    const p = list[i - 1], s = list[i];
+    if (s.startMs - (p.endMs || p.startMs) > 36 * HOUR) continue;
+    after.push(s);
+    if (result(p) < -0.004) lossy.add(s);
+  }
+  perSession('after', 'loss', 'after a loss', 0, after, lossy);
+  // session length, per hour
+  const timed = list.filter((s) => hoursOf(s) > 0);
+  const H = sum(timed.map(hoursOf));
+  if (timed.length >= 2 * LEAK_MIN_GROUP && H > 0) {
+    const w = sum(timed.map(result)) / H;
+    const vh = sum(timed.map((s) => (result(s) - w * hoursOf(s)) ** 2)) / H * (timed.length / (timed.length - 1));
+    const groups = new Map();
+    timed.forEach((s) => { const k = groupKeys(s, 'length')[0]; let e = groups.get(k.key); if (!e) groups.set(k.key, (e = { ...k, set: new Set() })); e.set.add(s); });
+    if (groups.size >= 2) groups.forEach((e) => {
+      const g = timed.filter((s) => e.set.has(s)), r = timed.filter((s) => !e.set.has(s));
+      if (g.length < LEAK_MIN_GROUP || r.length < LEAK_MIN_GROUP) return;
+      const hg = sum(g.map(hoursOf)), hr = sum(r.map(hoursOf));
+      const wg = sum(g.map(result)) / hg, wr = sum(r.map(result)) / hr;
+      const se = Math.sqrt(vh / hg + vh / hr);
+      if (!(se > 0)) return;
+      out.push({ dim: 'length', key: e.key, label: e.label, order: e.order, set: e.set, n: g.length, total: sum(g.map(result)), m: wg, rest: wr, hours: hg, t: (wg - wr) / se, gain: (wg - wr) * hg });
+    });
+  }
+  return out;
+}
+function pickDistinct(cands, max) {
+  const picked = [];
+  for (const c of cands) {
+    if (picked.length >= max) break;
+    const clash = picked.some((p) => { let both = 0; c.set.forEach((s) => { if (p.set.has(s)) both++; }); return both / Math.min(c.set.size, p.set.size) > 0.75; });
+    if (!clash) picked.push(c);
+  }
+  return picked;
+}
+function findLeaks(list) {
+  const all = leakCandidates(list);
+  const leaks = pickDistinct(all.filter((c) => c.total < -0.004 && c.t <= -1.3).sort((a, b) => a.gain - b.gain), 4);
+  const best = pickDistinct(all.filter((c) => c.total > 0.004 && c.t >= 1.3 && c.dim !== 'after').sort((a, b) => b.gain - a.gain), 1)[0] || null;
+  return { leaks, best };
+}
+const FORMAT_PLURAL = { cash: 'Cash games', mtt: 'Tournaments', sng: 'Sit & Gos' };
+const TOD_NAME = ['Morning', 'Afternoon', 'Evening', 'Late-night'];
+/** What the group is called, as the subject of a sentence, and whether it reads as plural. */
+function leakNoun(c) {
+  switch (c.dim) {
+    case 'venue': return [c.label, false];
+    case 'stakes': return [c.label, false];
+    case 'game': return [c.label, false];
+    case 'format': return [FORMAT_PLURAL[c.key], true];
+    case 'where': return [c.key === 'live' ? 'IRL games' : 'Online games', true];
+    case 'weekday': return [c.label + 's', true];
+    case 'tod': return [TOD_NAME[c.order] + ' sessions', true];
+    case 'length': return [c.key === 'l0' ? 'Sessions under an hour' : 'Sessions of ' + c.label, true];
+    case 'tags': return [`Sessions tagged “${c.label}”`, true];
+    case 'focus': return [`Sessions you rated ${c.label} for focus`, true];
+    default: return [c.label, false];
+  }
+}
+function leakText(c, good) {
+  const ms = (v) => money(v, { sign: true });
+  if (c.dim === 'after') {
+    return ['You lose more after a losing session',
+      `Straight after a loss you average ${ms(c.m)} a session. After a winning one it’s ${ms(c.rest)}. That’s ${ms(c.total)} over ${plural(c.n, 'session')}.`];
+  }
+  const [noun, many] = leakNoun(c);
+  const proper = ['venue', 'stakes', 'game'].includes(c.dim);
+  const title = good ? `Your best spot: ${proper ? noun : noun.charAt(0).toLowerCase() + noun.slice(1)}`
+    : c.dim === 'venue' ? `${noun} is where you lose most` : `${noun} ${many ? 'cost' : 'costs'} you`;
+  if (c.dim === 'length') {
+    return [title, `${ms(c.total)} over ${plural(c.n, 'session')}, or ${ms(c.m)} an hour. In your other sessions you make ${ms(c.rest)} an hour.`];
+  }
+  return [title, `${ms(c.total)} over ${plural(c.n, 'session')}, which is ${ms(c.m)} a session. Your other sessions average ${ms(c.rest)}.`];
+}
+function leakTipHTML(c, good) {
+  const [title, text] = leakText(c, good);
+  const strong = good ? c.t >= 2 : c.t <= -2;
+  const badge = good ? (strong ? 'Strong pattern' : 'Looks good so far') : strong ? 'Strong pattern' : 'Worth watching';
+  return `<div class="leak${good ? ' good' : ''}"><div class="leak-top"><h3>${esc(title)}</h3><span class="lk-badge${strong ? ' strong' : ''}">${esc(badge)}</span></div><p>${esc(text)}</p></div>`;
+}
+function leaksHTML(list) {
+  const head = '<div class="sec-h"><h2>Leak finder</h2></div>';
+  if (list.length < LEAK_MIN_SESSIONS) {
+    return `<section class="sec">${head}<p class="sec-note">Once you’ve logged ${LEAK_MIN_SESSIONS} sessions, this looks for the sites, stakes, times and habits that cost you most. ${list.length ? `You have ${list.length} so far.` : ''}</p></section>`;
+  }
+  const { leaks, best } = findLeaks(list);
+  const rated = list.filter((s) => s.focus).length;
+  return `<section class="sec">${head}
+    <p class="sec-note">Where your results drop below your usual, from ${plural(list.length, 'session')}.</p>
+    ${leaks.length ? leaks.map((c) => leakTipHTML(c, false)).join('') : '<p class="leak-none">No clear leaks. Nothing loses noticeably more than the rest of your sessions.</p>'}
+    ${best ? leakTipHTML(best, true) : ''}
+    <p class="help" style="margin-top:12px">These are patterns, not proof. With this many ways to split your results, one can look bad by chance, so act on strong patterns first.${rated < LEAK_MIN_GROUP * 2 ? ' Rate your focus when you log sessions to check for tilt too.' : ''}</p></section>`;
+}
+
+/* ---------- variance simulator
+   Each 100 hands adds a normal draw with mean w (your bb/100) and standard deviation sd (bb per 100 hands).
+   The chance of being up and the 95% range come straight from that model: after N hundred hands the
+   result is normal with mean w*N and spread sd*sqrt(N). Downswings come from 1,000 simulated runs. */
+const SIM_HANDS = [[5000, '5k'], [10000, '10k'], [25000, '25k'], [50000, '50k'], [100000, '100k']];
+const SIM_RUNS = 1000, SIM_SHOWN = 12;
+function simDefaults(list) {
+  const B = luckBB(list) || luckBB(DB.sessions);
+  const c = new Map();
+  DB.sessions.forEach((s) => { if (s.where === 'online' && s.format === 'cash' && s.bb > 0) { const k = round2(s.bb * rate(s.currency)); c.set(k, (c.get(k) || 0) + 1); } });
+  const bb = [...c.entries()].sort((a, b) => b[1] - a[1])[0];
+  return B ? { w: Math.round(B.w * 10) / 10, sd: clamp(Math.round(B.sd), 30, 250), hands: 10000, bb: bb ? bb[0] : 0.25, own: B.hands, seed: 7 }
+    : { w: 3, sd: 90, hands: 10000, bb: bb ? bb[0] : 0.25, own: 0, seed: 7 };
+}
+let SIM_CACHE = null;
+function simRun(p) {
+  const key = [p.w, p.sd, p.hands, p.seed].join('|');
+  if (SIM_CACHE && SIM_CACHE.key === key) return SIM_CACHE;
+  const steps = Math.round(p.hands / 100), stride = Math.max(1, Math.ceil(steps / 120));
+  const rnd = mulberry32(p.seed);
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const dds = new Float64Array(SIM_RUNS), samples = [];
+  for (let i = 0; i < SIM_RUNS; i++) {
+    let x = 0, peak = 0, dd = 0;
+    const keep = i < SIM_SHOWN ? [0] : null;
+    for (let k = 1; k <= steps; k++) {
+      x += p.w + p.sd * gauss();
+      if (x > peak) peak = x; else if (peak - x > dd) dd = peak - x;
+      if (keep && (k % stride === 0 || k === steps)) keep.push(x);
+    }
+    dds[i] = dd;
+    if (keep) samples.push(keep);
+  }
+  dds.sort();
+  const share = (bbs) => dds.filter((d) => d >= bbs).length / SIM_RUNS;
+  const N = steps;
+  SIM_CACHE = {
+    key, steps, stride, samples,
+    xs: samples[0].map((_, j) => Math.min(j * stride, steps) * 100),
+    exp: p.w * N, spread: p.sd * Math.sqrt(N),
+    pUp: p.sd > 0 ? normCdf((p.w * N) / (p.sd * Math.sqrt(N))) : p.w > 0 ? 1 : 0,
+    ddMedian: dds[Math.floor(SIM_RUNS / 2)], dd10: share(1000), dd20: share(2000),
+  };
+  return SIM_CACHE;
+}
+function simParams(list) {
+  if (!UI.sim || !UI.sim.edited) UI.sim = { ...simDefaults(list), seed: UI.sim ? UI.sim.seed : 7, edited: false };
+  return UI.sim;
+}
+const fmtHands = (n) => (n >= 1000 ? (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'k' : String(n));
+function simOutHTML(p) {
+  const r = simRun(p);
+  const m = (bbs, o = {}) => money(bbs * p.bb, o);
+  const bi = (bbs) => `${(bbs / 100).toFixed(1)} buy-ins`;
+  const handsTxt = p.hands.toLocaleString(LOCALE);
+  return `<div class="chart" data-chart="sim"></div>
+    <div class="legend"><span><i style="background:var(--ink)"></i>Expected</span><span><i class="sw-band"></i>Where 95% of runs end up</span><span><i style="background:var(--quiet)"></i>${SIM_SHOWN} sample runs</span></div>
+    ${kvHTML([
+      ['Chance you’re up', chanceText(r.pUp), `After ${handsTxt} hands`],
+      ['Expected result', m(r.exp, { sign: true }), `${signed1(r.exp)} bb`, pol(r.exp)],
+      ['95% of runs end between', `${m(r.exp - 1.96 * r.spread, { sign: true, dp: 0 })} and ${m(r.exp + 1.96 * r.spread, { sign: true, dp: 0 })}`, null],
+      ['Typical worst downswing', m(-r.ddMedian, { sign: true, dp: 0 }), bi(r.ddMedian) + ', half of runs see worse', 'neg'],
+      ['A 10 buy-in downswing', chanceText(r.dd10), 'Chance of one at some point'],
+      ['A 20 buy-in downswing', chanceText(r.dd20), 'Chance of one at some point'],
+    ])}
+    <div class="chart-ctrl"><button class="mini-btn" data-act="sim-again">Run it again</button></div>`;
+}
+function simHTML(list) {
+  const p = simParams(list);
+  const src = p.edited ? 'Using the numbers you typed in.'
+    : p.own ? `Using your own win rate and swings from ${p.own.toLocaleString(LOCALE)} online hands.`
+      : 'Using typical numbers for a small winner at 6-max No-Limit Hold’em until you’ve logged enough hands played.';
+  return `<section class="sec sim"><div class="sec-h"><h2>Variance simulator</h2></div>
+    <p class="sec-note">What your next ${p.hands.toLocaleString(LOCALE)} hands could look like if your win rate holds, from ${SIM_RUNS.toLocaleString(LOCALE)} simulated runs.</p>
+    <form class="form sim-form" data-form="sim" novalidate>
+      <div class="row2">
+        <div class="field"><label class="lbl" for="sm-w">Win rate, bb/100</label><div class="signed"><input class="in" id="sm-w" data-f="w" inputmode="decimal" autocomplete="off" value="${esc(String(p.w))}"><button type="button" class="sign-btn" data-act="sim-sign" aria-label="Switch between a winning and a losing rate">±</button></div></div>
+        <div class="field"><label class="lbl" for="sm-sd">Swings, bb/100</label><input class="in" id="sm-sd" data-f="sd" inputmode="decimal" autocomplete="off" value="${esc(String(p.sd))}"></div>
+      </div>
+      <div class="field"><span class="lbl">Hands</span>${segHTML('hands', SIM_HANDS.map(([v, l]) => [String(v), l]), String(p.hands))}</div>
+      <div class="field"><label class="lbl" for="sm-bb">Big blind</label>${moneyInput('sm-bb', 'bb', p.bb, base(), 'aria-label="Big blind"')}</div>
+      <p class="help" data-sim-src>${esc(src)} Swings is the standard deviation per 100 hands; 80 to 100 is normal for 6-max.${p.edited ? ' <button type="button" class="link-btn" data-act="sim-reset">Use my numbers</button>' : ''}</p>
+    </form>
+    <div data-sim-out>${simOutHTML(p)}</div>
+    <p class="help">This assumes your win rate stays the same and every 100 hands are independent, so treat it as a guide to how big normal swings are.</p></section>`;
+}
+function drawSim(host) {
+  const p = UI.sim;
+  if (!p) return;
+  const r = simRun(p);
+  const toM = (bbs) => bbs * p.bb;
+  const pts = (arr) => arr.map((y, j) => ({ x: r.xs[j], y: toM(y) }));
+  const expPts = r.xs.map((x) => ({ x, y: toM((p.w * x) / 100) }));
+  lineChart(host, {
+    series: [{ name: 'Expected', color: 'var(--ink)', pts: expPts }, ...r.samples.map((sm) => ({ name: '', color: 'var(--quiet)', pts: pts(sm), quiet: true }))],
+    xType: 'index', fmtX: (v) => fmtHands(v), height: 230,
+    band: (x) => { const n = x / 100; return [toM(p.w * n - 1.96 * p.sd * Math.sqrt(n)), toM(p.w * n + 1.96 * p.sd * Math.sqrt(n))]; },
+    aria: `Expected result over ${p.hands.toLocaleString(LOCALE)} hands with ${SIM_SHOWN} sample runs. Expected ${money(toM(r.exp), { sign: true })}, with 95% of runs between ${money(toM(r.exp - 1.96 * r.spread), { sign: true })} and ${money(toM(r.exp + 1.96 * r.spread), { sign: true })}.`,
+    tip: (i) => {
+      const x = r.xs[i], n = x / 100;
+      const e = p.w * n, sp = 1.96 * p.sd * Math.sqrt(n);
+      return `<strong class="${e < -0.004 ? 'tneg' : ''}">${esc(money(toM(e), { sign: true }))} expected</strong><span class="t2">After ${esc(x.toLocaleString(LOCALE))} hands</span><span class="t2">95% of runs: ${esc(money(toM(e - sp), { sign: true, dp: 0 }))} to ${esc(money(toM(e + sp), { sign: true, dp: 0 }))}</span>`;
+    },
+  });
+}
+const simSoon = debounce((form) => {
+  if (!document.contains(form)) return;
+  const q = (f) => form.querySelector(`[data-f="${f}"]`);
+  const w = parseAmount(q('w').value.replace('\u2212', '-')), sd = parseAmount(q('sd').value), bb = parseAmount(q('bb').value);
+  const hands = Number(segValue(form, 'hands'));
+  if (![w, sd, bb].every((v) => v != null && isFinite(v)) || Math.abs(w) > 100 || sd <= 0 || sd > 1000 || bb <= 0) return;
+  UI.sim = { ...UI.sim, w, sd, bb, hands, edited: true };
+  const out = $('[data-sim-out]');
+  if (out) { out.innerHTML = simOutHTML(UI.sim); out.querySelectorAll('[data-chart]').forEach((h) => drawSim(h)); }
+  const note = $('[data-sim-src]');
+  if (note && !note.querySelector('[data-act="sim-reset"]')) note.innerHTML = `${esc('Using the numbers you typed in.')} Swings is the standard deviation per 100 hands; 80 to 100 is normal for 6-max. <button type="button" class="link-btn" data-act="sim-reset">Use my numbers</button>`;
+}, 250);
+
+Object.assign(ACTIONS, {
+  'sim-again': () => { if (!UI.sim) return; UI.sim.seed = (UI.sim.seed || 7) + 1; const out = $('[data-sim-out]'); if (out) { out.innerHTML = simOutHTML(UI.sim); out.querySelectorAll('[data-chart]').forEach((h) => drawSim(h)); } },
+  'sim-reset': () => { UI.sim = null; render(); },
+  'sim-sign': (el) => {
+    const i = el.closest('form').querySelector('[data-f="w"]');
+    const v = parseAmount(i.value.replace('\u2212', '-'));
+    i.value = v == null || !isFinite(v) ? '-' : String(-v);
+    simSoon(el.closest('form'));
+  },
 });
 
 /* ---------- start (last, so every module above has loaded) */
