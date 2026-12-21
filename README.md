@@ -15,6 +15,7 @@ and your sessions are stored only on your phone.
 - Log any amount in pounds, dollars or euros; totals stay in pounds, using the European Central Bank's daily rate from the day you played (fetched from the free Frankfurter API)
 - Import your own results from CoinPoker and Unibet hand history files: one session per sitting, with hands, buy-ins and times, and duplicates skipped (files are read on your phone and never uploaded)
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
+- A black, ivory and gold look with Bodoni figures, plus a light version under Settings → Appearance
 
 ## Put it on your iPhone
 
@@ -39,4 +40,6 @@ and your sessions are stored only on your phone.
 
 Upload the new files over the old ones. The app picks up the new version the next time it opens online.
 
-The Archivo typeface is used under the SIL Open Font License (see ARCHIVO-OFL.txt).
+## Fonts
+
+Archivo and Bodoni Moda are built into the app under the SIL Open Font License (see ARCHIVO-OFL.txt and BODONI-OFL.txt).
