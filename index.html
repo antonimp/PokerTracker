@@ -1225,6 +1225,23 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .odds .field { margin-top: 14px; }
 .tr-choices .btn, .tr-actions .btn, .tr .btn.primary { margin: 0; }
 .tr .btn.primary { width: 100%; margin-top: 4px; }
+/* ---------- 2.3 layout: page pills, the to-do card, sessions on Home, the add menu's groups */
+.pages { flex-wrap: wrap; gap: 6px; margin: 12px 0 10px; overflow: visible; }
+.pages .chip { flex: none; margin: 0; padding: 0 11px; }
+.hs-open + .pages { margin-top: 2px; }
+.page-empty { margin: 28px 0; text-align: center; }
+.todo { display: grid; gap: 8px; }
+.todo-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 10px 14px; border-radius: 14px; text-align: left;
+  background: var(--seg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.todo-row:active { background: var(--line); }
+.todo-row svg { width: 18px; height: 18px; flex: none; color: var(--ink-2); }
+.todo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.todo-t { font-size: 16px; font-weight: 600; }
+.todo-s { font-size: 13.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-sess-h { align-items: center; }
+.home-sess-h .seg { flex: none; }
+.add-h { margin: 18px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.add-h:first-child { margin-top: 0; }
 
 
 </style>
@@ -1242,7 +1259,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1372,6 +1389,8 @@ const UI = {
   calDay: null,
   handFilter: 'all',
   statsView: 'results',
+  statsPage: { results: 'overview', hands: 'winrate' },
+  improveView: 'leaks',
   shareKind: null,
   shareAmounts: null,
   shareFile: null,
@@ -2367,6 +2386,8 @@ const ICON = {
   info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/>'),
   check: I('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   search: I('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
+  gear: I('<path d="M19.31 10.84 L21.55 11.02 L21.55 12.98 L19.31 13.16 L17.99 16.35 L19.44 18.06 L18.06 19.44 L16.35 17.99 L13.16 19.31 L12.98 21.55 L11.02 21.55 L10.84 19.31 L7.65 17.99 L5.94 19.44 L4.56 18.06 L6.01 16.35 L4.69 13.16 L2.45 12.98 L2.45 11.02 L4.69 10.84 L6.01 7.65 L4.56 5.94 L5.94 4.56 L7.65 6.01 L10.84 4.69 L11.02 2.45 L12.98 2.45 L13.16 4.69 L16.35 6.01 L18.06 4.56 L19.44 5.94 L17.99 7.65Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2"/>'),
+  improve: I('<path d="M3.5 17.5 9.5 11.5l4 4 7-7.5"/><path d="M15.5 8h5v5"/>'),
   share: I('<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M6 11.5H5a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5h-1"/>'),
 };
 // the hero figure is set large in Bodoni; very long amounts step down a size so they stay on one line
@@ -2388,10 +2409,10 @@ const STACK_SVG = `<svg class="stack" viewBox="0 0 96 96" aria-hidden="true">
 /* ---------- shell */
 function railHTML() {
   const t = UI.tab;
-  const title = { home: 'Stacked', sessions: 'Sessions', stats: 'Stats', bankroll: 'Bankroll' }[t];
+  const title = { home: 'Stacked', stats: 'Stats', improve: 'Improve', bankroll: 'Bankroll' }[t] || 'Stacked';
   const f = UI.filters;
   const pill = (key, label, on) => `<button class="pill${on ? ' on' : ''}" data-act="filter" data-key="${key}" aria-haspopup="dialog">${esc(label)}${ICON.chev}</button>`;
-  const filters = t === 'bankroll' || (t === 'sessions' && (UI.sessView === 'hands' || UI.sessView === 'study')) ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
+  const filters = t === 'bankroll' || (t === 'improve' && UI.improveView !== 'leaks') ? '' : `<div class="filters" role="toolbar" aria-label="Filters">
     ${pill('game', gameLabel(f.game), f.game !== 'all')}
     ${pill('range', RANGES.find((r) => r[0] === f.range)[1], f.range !== 'all')}
     ${pill('where', WHERE_FILTERS.find((r) => r[0] === f.where)[1], f.where !== 'all')}
@@ -2403,21 +2424,22 @@ function railHTML() {
   const live = L ? `<button class="live-bar" data-act="open-live"><span class="rec" aria-hidden="true"></span><span class="lb-where">Live at ${esc(L.venue || WHERE_NAME[L.where])}</span><span class="lb-time" data-live-timer>${fmtClock(Date.now() - L.startMs)}</span></button>` : '';
   return `<div class="rail-row"><h1 class="rail-title">${title}</h1><div class="rail-actions">
     <button class="icon-btn" data-act="toggle-hide" aria-pressed="${UI.hide}" aria-label="${UI.hide ? 'Show amounts' : 'Hide amounts'}">${UI.hide ? ICON.eyeOff : ICON.eye}</button>
-    <button class="icon-btn" data-act="open-settings" aria-label="Settings">${ICON.sliders}</button></div></div>${filters}${live}`;
+    <button class="icon-btn" data-act="open-settings" aria-label="Settings">${ICON.gear}</button></div></div>${filters}${live}`;
 }
 function tabbarHTML() {
   const tab = (id, label, icon) => `<button class="tab" data-act="tab" data-tab="${id}" ${UI.tab === id ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></button>`;
   const live = !!DB.live;
-  return `<div class="tabbar-in">${tab('home', 'Home', ICON.home)}${tab('sessions', 'Sessions', ICON.list)}
+  return `<div class="tabbar-in">${tab('home', 'Home', ICON.home)}${tab('stats', 'Stats', ICON.stats)}
     <div class="chip-wrap"><button class="chip-btn${live ? ' live' : ''}" data-act="${live ? 'open-live' : 'add-menu'}" aria-label="${live ? 'Open live session' : 'Add a session'}">${chipSVG(live)}</button>${live ? '<span class="chip-label" data-live-timer-short></span>' : ''}</div>
-    ${tab('stats', 'Stats', ICON.stats)}${tab('bankroll', 'Bankroll', ICON.wallet)}</div>`;
+    ${tab('improve', 'Improve', ICON.improve)}${tab('bankroll', 'Bankroll', ICON.wallet)}</div>`;
 }
 
 function render() {
   $('#rail').innerHTML = railHTML();
   $('#tabbar').innerHTML = tabbarHTML();
   const scr = $('#screen');
-  scr.innerHTML = UI.tab === 'sessions' ? sessionsHTML() : UI.tab === 'stats' ? statsHTML() : UI.tab === 'bankroll' ? bankrollHTML() : homeHTML();
+  if (!['home', 'stats', 'improve', 'bankroll'].includes(UI.tab)) UI.tab = 'home'; // sessions now live on Home
+  scr.innerHTML = UI.tab === 'stats' ? statsHTML() : UI.tab === 'improve' ? improveHTML() : UI.tab === 'bankroll' ? bankrollHTML() : homeHTML();
   mountCharts();
   updateLiveTimers();
 }
@@ -2508,9 +2530,6 @@ function homeHTML() {
   const rb = bonusTotal(), ex = expenseTotal();
   const rbLine = rb && ex ? ` Plus ${money(rb)} in rakeback and bonuses, minus ${money(ex)} in expenses.` : rb ? ` Plus ${money(rb)} in rakeback and bonuses.` : ex ? ` Minus ${money(ex)} in expenses, ${money(sm.profit - ex, { sign: true })} after them.` : '';
   const streak = sm.streak.len ? `${plural(sm.streak.len, sm.streak.type > 0 ? 'win' : 'loss', sm.streak.type > 0 ? 'wins' : 'losses')} in a row` : 'None';
-  const recent = list.slice(-5).reverse();
-  const months = monthlySeries(list, 12);
-  const showMonths = months.length >= 2;
   return `${banners}
   <section class="hero" aria-label="Results">
     <div class="hero-top"><p class="hero-label">Profit ${esc(scopePhrase())}</p><button class="mini-btn" data-act="open-share" aria-label="Share your graph as an image">${ICON.share}Share</button></div>
@@ -2531,12 +2550,16 @@ function homeHTML() {
     ['Current run', streak],
     ['Biggest downswing', sm.dd > 0 ? money(-sm.dd, { sign: true }) : '—', null, sm.dd > 0 ? 'neg' : ''],
   ])}
-  ${compareHTML(list)}
+  ${todoHTML()}
   ${goals}
-  ${showMonths ? `<section class="sec"><div class="sec-h"><h2>By month</h2><button class="mini-btn" data-act="toggle-table" data-id="months">${UI.tables.months ? ICON.chart + 'Chart' : ICON.table + 'Table'}</button></div>
-    ${UI.tables.months ? monthsTableHTML(months) : `<div class="chart" data-chart="months"></div>`}</section>` : ''}
-  <section class="sec"><div class="sec-h"><h2>Recent sessions</h2>${list.length > 5 ? '<button class="link-btn" data-act="tab" data-tab="sessions">See all</button>' : ''}</div>
-    ${recent.map(sessionRow).join('')}</section>`;
+  ${homeSessionsHTML()}`;
+}
+/** By month, now in Stats › Results › Overview. */
+function byMonthHTML(list) {
+  const months = monthlySeries(list, 12);
+  if (months.length < 2) return '';
+  return `<section class="sec"><div class="sec-h"><h2>By month</h2><button class="mini-btn" data-act="toggle-table" data-id="months">${UI.tables.months ? ICON.chart + 'Chart' : ICON.table + 'Table'}</button></div>
+    ${UI.tables.months ? monthsTableHTML(months) : `<div class="chart" data-chart="months"></div>`}</section>`;
 }
 function segBtn(act, v, label, cur) { return `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${esc(label)}</button>`; }
 function goalsHTML() {
@@ -2621,15 +2644,13 @@ function drawMonths(host) {
 }
 
 /* ---------- sessions */
-function sessionsHTML() {
-  const v = UI.sessView;
-  const seg = `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('sess-view', 'list', 'List', v)}${segBtn('sess-view', 'calendar', 'Calendar', v)}${segBtn('sess-view', 'hands', 'Hands', v)}${segBtn('sess-view', 'study', 'Study', v)}</div>`;
-  if (v === 'hands') return seg + handsHTML();
-  if (v === 'study') return seg + studyHTML();
-  if (!DB.sessions.length) return seg + bannersHTML() + emptyHTML();
-  if (v === 'calendar') return seg + calendarHTML();
-  return seg + `<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, notes or reviews" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
-    <div id="session-list">${sessionListHTML()}</div>`;
+function homeSessionsHTML() {
+  const v = UI.sessView === 'calendar' ? 'calendar' : 'list';
+  const seg = `<div class="seg" role="group" aria-label="Show sessions as">${segBtn('sess-view', 'list', 'List', v)}${segBtn('sess-view', 'calendar', 'Calendar', v)}</div>`;
+  const head = `<div class="sec-h home-sess-h"><h2>Sessions</h2>${seg}</div>`;
+  if (v === 'calendar') return `<section class="sec home-sess">${head}</section>${calendarHTML()}`;
+  return `<section class="sec home-sess">${head}<div class="search"><label class="sr" for="q">Search sessions</label><input class="in" id="q" type="search" data-input="search" placeholder="Search venue, game, notes or reviews" value="${esc(UI.search)}" autocomplete="off" enterkeyhint="search"></div>
+    <div id="session-list">${sessionListHTML()}</div></section>`;
 }
 /** With a game picked, say how many sessions in other games aren't in the list. */
 function hiddenGamesHTML(q) {
@@ -2659,24 +2680,50 @@ function sessionListHTML() {
 /* ---------- stats */
 function statsHTML() {
   if (!DB.sessions.length) return bannersHTML() + emptyHTML();
-  const hv = hasHandStats(), v = hv ? UI.statsView : 'results';
-  const seg = hv ? `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('stats-view', 'results', 'Results', v)}${segBtn('stats-view', 'hands', 'Hand stats', v)}</div>` : '';
+  const v = UI.statsView === 'hands' ? 'hands' : 'results';
+  const seg = `<div class="seg full view-seg" role="group" aria-label="View">${segBtn('stats-view', 'results', 'Results', v)}${segBtn('stats-view', 'hands', 'Hands', v)}</div>`;
   if (v === 'hands') return seg + handsViewHTML();
   const list = filtered();
   if (!list.length) return seg + noMatchHTML();
-  const sm = summarize(list), cs = cashStats(list), ts = tourneyStats(list), rec = records(list);
+  const page = statsPageOf('results');
+  return seg + pagePillsHTML('results') + (resultsPageHTML(list, page) || '<p class="help page-empty">Nothing to show here yet. It fills in as you log more sessions.</p>');
+}
+/** Stats › Results, one page at a time: Overview, Breakdown, Luck, Records. */
+function resultsPageHTML(list, page) {
+  if (page === 'breakdown') return breakdownHTML(list);
+  if (page === 'luck') return `${luckHTML(list)}${simHTML(list)}`;
+  if (page === 'records') return `${recordsHTML(list)}${milestonesHTML()}`;
+  return overviewHTML(list);
+}
+function breakdownHTML(list) {
   const dim = DB.settings.breakdown;
   const rows = breakdown(list, dim).map((r) => ({
     name: r.label, value: r.sum.profit,
     sub: [plural(r.sum.n, 'session'), r.sum.hours ? fmtHours(r.sum.hours) : null, r.sum.hourly != null ? money(r.sum.hourly, { sign: true }) + '/h' : null, pct(r.sum.winRate) + ' won'].filter(Boolean).join(', '),
   }));
+  return `<section class="sec"><div class="sec-h"><h2>Breakdown</h2></div>
+    <p class="sec-note">Your results split up by stakes, format, where you played, day, time of day, session length, focus or tags.</p>
+    <div class="chips" role="group" aria-label="Break down by">${DIMENSIONS.map(([k, label]) => `<button class="chip" data-act="dim" data-v="${k}" aria-pressed="${dim === k}">${esc(label)}</button>`).join('')}</div>
+    ${hbarsHTML(rows)}</section>`;
+}
+function recordsHTML(list) {
+  const rec = records(list);
+  return rec ? `<section class="sec"><div class="sec-h"><h2>Records</h2></div>${kvHTML([
+    ['Best month', rec.bestMonth && rec.bestMonth[1] > 0 ? money(rec.bestMonth[1], { sign: true }) : '—', rec.bestMonth && rec.bestMonth[1] > 0 ? DF.monY.format(monthStart(rec.bestMonth[0])) : ''],
+    ['Worst month', rec.worstMonth && rec.worstMonth[1] < 0 ? money(rec.worstMonth[1], { sign: true }) : '—', rec.worstMonth && rec.worstMonth[1] < 0 ? DF.monY.format(monthStart(rec.worstMonth[0])) : '', 'neg'],
+    ['Best day', rec.bestDay && rec.bestDay[1] > 0 ? money(rec.bestDay[1], { sign: true }) : '—', rec.bestDay && rec.bestDay[1] > 0 ? DF.dmy.format(toMs(rec.bestDay[0])) : ''],
+    ['Longest session', rec.longest ? fmtDur(hoursOf(rec.longest)) : '—', rec.longest ? `${DF.dm.format(rec.longest.startMs)}, ${rec.longest.venue || WHERE_NAME[rec.longest.where]}` : ''],
+  ])}</section>` : '';
+}
+function overviewHTML(list) {
+  const sm = summarize(list), cs = cashStats(list), ts = tourneyStats(list);
   const hist = histogram(list);
   const rb = bonusTotal(), ex = expenseTotal();
   const netLabel = rb && ex ? 'After rakeback and expenses' : rb ? 'Profit with rakeback' : 'Profit after expenses';
   const net = sm.profit + (rb || 0) - (ex || 0);
   const ddRange = sm.ddFrom && sm.ddTo ? `${DF.dm.format(sm.ddFrom.startMs)} to ${DF.dm.format(sm.ddTo.startMs)}` : sm.ddTo ? `to ${DF.dm.format(sm.ddTo.startMs)}` : '';
-  return `${seg}
-  <section class="sec" style="margin-top:22px"><div class="sec-h"><h2>Overview</h2></div><p class="sec-note">Profit ${esc(scopePhrase())}.</p>
+  return `
+  <section class="sec"><div class="sec-h"><h2>Overview</h2></div><p class="sec-note">Profit ${esc(scopePhrase())}.</p>
   ${kvHTML([
     ['Profit', money(sm.profit, { sign: true }), null, pol(sm.profit)],
     ['Hourly rate', sm.hourly == null ? '—' : money(sm.hourly, { sign: true }), sm.hourly == null ? 'Add finish times to see it' : `from ${fmtHours(sm.timedHours)}`, sm.hourly == null ? '' : pol(sm.hourly)],
@@ -2692,13 +2739,8 @@ function statsHTML() {
     ['Longest winning run', plural(sm.maxW, 'session')],
     ['Longest losing run', plural(sm.maxL, 'session')],
   ])}</section>
-  ${leaksHTML(list)}
-  ${reviewsHTML(list)}
-  ${luckHTML(list)}
-  ${simHTML(list)}
-  <section class="sec"><div class="sec-h"><h2>Breakdown</h2></div>
-    <div class="chips" role="group" aria-label="Break down by">${DIMENSIONS.map(([k, label]) => `<button class="chip" data-act="dim" data-v="${k}" aria-pressed="${dim === k}">${esc(label)}</button>`).join('')}</div>
-    ${hbarsHTML(rows)}</section>
+  ${compareHTML(list)}
+  ${byMonthHTML(list)}
   ${hist ? `<section class="sec"><div class="sec-h"><h2>Session results</h2><button class="mini-btn" data-act="toggle-table" data-id="hist">${UI.tables.hist ? ICON.chart + 'Chart' : ICON.table + 'Table'}</button></div><p class="sec-note">How often each size of win or loss comes up.</p>
     ${UI.tables.hist ? tableHTML(['Result', 'Sessions'], hist.bins.filter((b) => b.n).map((b) => [`${money(b.lo, { dp: 0 })} to ${money(b.hi, { dp: 0 })}`, b.n]), [1]) : '<div class="chart" data-chart="hist"></div>'}</section>` : ''}
   ${cs ? `<section class="sec"><div class="sec-h"><h2>Cash games</h2></div>${kvHTML([
@@ -2716,15 +2758,7 @@ function statsHTML() {
     ['In the money', pct(ts.itm), `Cashed ${ts.itmN} of ${ts.n}`],
     ['Best finish', ts.best ? `${ordinal(ts.best.position)} of ${ts.best.entrants}` : '—', ts.best ? DF.dmy.format(ts.best.startMs) : 'Log finishing positions to see it'],
     ['Average finish', ts.avgPct == null ? '—' : `Top ${Math.max(1, Math.round(ts.avgPct * 100))}%`, 'Of the field'],
-  ])}</section>` : ''}
-  ${rec ? `<section class="sec"><div class="sec-h"><h2>Records</h2></div>${kvHTML([
-    ['Best month', rec.bestMonth && rec.bestMonth[1] > 0 ? money(rec.bestMonth[1], { sign: true }) : '—', rec.bestMonth && rec.bestMonth[1] > 0 ? DF.monY.format(monthStart(rec.bestMonth[0])) : ''],
-    ['Worst month', rec.worstMonth && rec.worstMonth[1] < 0 ? money(rec.worstMonth[1], { sign: true }) : '—', rec.worstMonth && rec.worstMonth[1] < 0 ? DF.monY.format(monthStart(rec.worstMonth[0])) : '', 'neg'],
-    ['Best day', rec.bestDay && rec.bestDay[1] > 0 ? money(rec.bestDay[1], { sign: true }) : '—', rec.bestDay && rec.bestDay[1] > 0 ? DF.dmy.format(toMs(rec.bestDay[0])) : ''],
-    ['Longest session', rec.longest ? fmtDur(hoursOf(rec.longest)) : '—', rec.longest ? `${DF.dm.format(rec.longest.startMs)}, ${rec.longest.venue || WHERE_NAME[rec.longest.where]}` : ''],
-  ])}</section>` : ''}
-  ${expensesHTML()}
-  ${milestonesHTML()}`;
+  ])}</section>` : ''}`;
 }
 function drawHist(host) {
   const hist = histogram(filtered());
@@ -2786,7 +2820,8 @@ function bankrollHTML() {
     ${txns.map((t) => `<button class="srow" data-act="edit-txn" data-id="${esc(t.id)}"><span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(t.ms)}</span><span class="sw">${DF.mon.format(t.ms)}</span></span><span class="smain"><span class="stitle"><span class="st-t">${esc(txnLabel(t))}</span>${t.demo ? '<span class="badge">Sample</span>' : ''}</span><span class="ssub">${esc(t.note || DF.dmy.format(t.ms))}</span></span><span class="samt ${t.type === 'transfer' ? 'mute' : pol(txnSigned(t))}">${esc(t.type === 'transfer' ? money(t.amount * rateFor(t)) : money(txnSigned(t) * rateFor(t), { sign: true }))}${t.currency !== base() ? `<small>${esc(t.type === 'transfer' ? money(t.amount, { cur: t.currency }) : money(txnSigned(t), { sign: true, cur: t.currency }))}</small>` : ''}</span></button>`).join('')}
     <button class="btn secondary" style="margin-top:16px" data-act="add-txn">${ICON.plus}Add a deposit, withdrawal or rakeback</button>
     <button class="btn secondary" data-act="add-expense">${ICON.plus}Log an expense</button>
-  </section>`;
+  </section>
+  ${expensesHTML(true)}`;
 }
 function drawBank(host) {
   const b = bankrollCalc();
@@ -2919,15 +2954,18 @@ function openAddMenu() {
   const real = DB.sessions.filter((s) => !s.demo);
   const last = (real.length ? real : DB.sessions)[(real.length ? real : DB.sessions).length - 1];
   openSheet({
-    title: 'Add a session',
-    body: `<p class="help" style="margin:0 0 14px">Both work for IRL and online games. You choose which on the next screen.</p>
+    title: 'Add',
+    body: `<p class="add-h">A session</p>
       <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Track it as you play, with a timer and rebuys</span></button>
-      <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played</span></button>
+      <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played, IRL or online</span></button>
       ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}
+      <p class="add-h">From your poker sites</p>
+      <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your sessions and hands from CoinPoker or Unibet files</span></button>
+      <button class="btn secondary tall" data-act="pile-add">Add a copied hand<span class="sub">${pileCount() ? `${esc(plural(pileCount(), 'hand'))} waiting to import` : 'For hands copied one at a time in the Unibet app'}</span></button>
+      <p class="add-h">Something else</p>
       <button class="btn secondary tall" data-act="study-add">Log study time<span class="sub">Videos, reading, solver work or hand reviews</span></button>
-      <button class="btn secondary tall" data-act="add-expense">Log an expense<span class="sub">Training, coaching, travel and other poker costs</span></button>
-      <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your results from CoinPoker or Unibet files</span></button>
-      <button class="btn secondary tall" data-act="pile-add">Add a copied hand<span class="sub">${pileCount() ? `${esc(plural(pileCount(), 'hand'))} waiting to import` : 'For hands copied one at a time in the Unibet app'}</span></button>`,
+      <button class="btn secondary tall" data-act="add-hand-note">Save a hand<span class="sub">Your cards, the board and what you’d do next time</span></button>
+      <button class="btn secondary tall" data-act="add-expense">Log an expense<span class="sub">Training, coaching, travel and other poker costs</span></button>`,
   });
 }
 
@@ -4086,7 +4124,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -5301,7 +5339,7 @@ function studyRow(x) {
 function studyHTML() {
   const add = `<button class="btn secondary" style="margin:16px 0 4px" data-act="study-add">${ICON.plus}Log study time</button>`;
   if (!DB.study.length) {
-    return `${practiseHTML()}${add}<section class="empty" style="padding-top:18px"><h2>No study logged yet</h2>
+    return `${add}<section class="empty" style="padding-top:18px"><h2>No study logged yet</h2>
       <p>Log the time you spend getting better, like training videos, books, solver work or going over hands. You’ll see it next to your results month by month.</p></section>`;
   }
   const month = studyMinutesThisMonth();
@@ -5317,7 +5355,7 @@ function studyHTML() {
     log += arr.map(studyRow).join('');
   }
   const tableRows = months.slice().reverse().map((m) => [DF.monY.format(monthStart(m.key)), m.minutes ? fmtStudy(m.minutes) : '—', m.hours ? fmtHours(m.hours) : m.n ? plural(m.n, 'session') : '—', m.n ? { t: money(m.profit, { sign: true }), cls: pol(m.profit) } : '—']);
-  return `${practiseHTML()}<section class="hero" aria-label="Study">
+  return `<section class="hero" aria-label="Study">
       <p class="hero-label">Study this month</p>
       <p class="hero-value">${esc(fmtStudy(month))}</p>
       <p class="hero-sub">${esc(fmtStudy(total))} in total, over ${plural(DB.study.length, 'entry', 'entries')}.</p></section>
@@ -5399,7 +5437,7 @@ function saveStudy(form) {
   DB.study.sort((a, b) => a.ms - b.ms);
   save();
   closeAllSheets();
-  if (!id) { UI.tab = 'sessions'; UI.sessView = 'study'; }
+  if (!id) { UI.tab = 'improve'; UI.improveView = 'study'; }
   render();
   toast(id ? 'Changes saved' : `Study saved: ${fmtStudy(x.minutes)}`);
 }
@@ -6257,7 +6295,7 @@ function applyImport(form) {
   save();
   pilePrune();
   closeAllSheets();
-  UI.tab = 'sessions'; UI.sessView = 'list';
+  UI.tab = 'home'; UI.sessView = 'list';
   render();
   window.scrollTo(0, 0);
   const total = sum(picked.map((d) => d.net * rate(d.cur)));
@@ -6308,7 +6346,7 @@ Object.assign(ACTIONS, {
     importTexts([ta.value]);
   },
   'import-go': (el) => applyImport(el.closest('form')),
-  'hands-see': () => { closeAllSheets(); UI.tab = 'stats'; UI.statsView = 'hands'; render(); const el = $$('.sec h2').find((h) => h.textContent === 'By seat'); if (el) el.scrollIntoView({ block: 'start' }); },
+  'hands-see': () => { UI.tab = 'stats'; UI.statsView = 'hands'; goTo('Win rate over time'); },
 });
 
 /* ---------- after-session review: three quick questions while the session is fresh */
@@ -6587,8 +6625,8 @@ function showMilestoneToast(fresh, tries) {
   const t = $('#toast');
   if (t && !t.hidden && tries < 30) { msTimer = setTimeout(() => showMilestoneToast(fresh, tries + 1), 600); return; }
   const top = fresh.slice().sort((a, b) => b.ms - a.ms || b.tier - a.tier)[0];
-  const goTo = { label: fresh.length === 1 ? 'See it' : 'See them', fn: () => { closeAllSheets(); UI.tab = 'stats'; render(); const el = document.getElementById('milestones'); if (el) el.scrollIntoView({ block: 'start' }); } };
-  toast(fresh.length === 1 ? `Milestone: ${top.name}` : `${fresh.length} new milestones, including ${top.name}`, goTo);
+  const seeIt = { label: fresh.length === 1 ? 'See it' : 'See them', fn: () => goTo('Milestones') };
+  toast(fresh.length === 1 ? `Milestone: ${top.name}` : `${fresh.length} new milestones, including ${top.name}`, seeIt);
 }
 
 Object.assign(ACTIONS, {
@@ -6619,13 +6657,15 @@ function expenseCats(list) {
   list.forEach((t) => { const e = m.get(t.cat) || { cat: t.cat, v: 0, n: 0 }; e.v += t.amount * rateFor(t); e.n++; m.set(t.cat, e); });
   return [...m.values()].sort((a, b) => b.v - a.v);
 }
-function expensesHTML() {
-  const list = expenseItems();
+/** In Bankroll: every expense, whatever the filters in Stats. */
+function expensesHTML(all = false) {
+  const every = DB.txns.filter((t) => t.type === 'expense');
+  const list = all ? (every.length ? every : null) : expenseItems();
   if (!list) return '';
   const cats = expenseCats(list);
   const total = sum(cats.map((c) => c.v));
   return `<section class="sec"><div class="sec-h"><h2>Expenses</h2><button class="link-btn" data-act="add-expense">Add one</button></div>
-    <p class="sec-note">${esc(money(total))} spent on poker away from the tables ${esc(scopePhrase())}.</p>
+    <p class="sec-note">${esc(money(total))} spent on poker away from the tables${all ? ' in all' : ' ' + esc(scopePhrase())}.</p>
     ${hbarsHTML(cats.map((c) => ({ name: c.cat, value: -c.v, sub: plural(c.n, 'entry', 'entries') })))}</section>`;
 }
 
@@ -7136,8 +7176,14 @@ function handsNudgeHTML() {
     <p class="sec-note">Import your CoinPoker and Unibet files again to see your win rate over time, hand stats, results by seat, a starting-hand grid, all-in luck and hand replays. Sessions you’ve already imported won’t be added twice.</p>
     <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
 }
-/** The Hand stats view: everything worked out from your imported hands. */
+/** Stats › Hands: worked out from your imported hands, one page at a time. */
+function handsEmptyHTML() {
+  if (HANDS_ERR) return `<section class="empty"><h2>Hands can’t be kept here</h2><p>This phone isn’t letting Stacked keep imported hands, so hand stats and the replayer aren’t available.</p></section>`;
+  return `<section class="empty"><h2>Your hands go here</h2><p>Import your CoinPoker and Unibet hand histories to see your win rate over time, stats by seat, your opens next to a chart, bet sizes, all-in luck and every hand to replay.</p>
+    <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
+}
 function handsViewHTML() {
+  if (HANDS_ERR || !hasHandStats()) return handsEmptyHTML();
   const sc = handScope();
   if (!sc) return '';
   const { list, map } = sc;
@@ -7145,45 +7191,43 @@ function handsViewHTML() {
     return `<section class="empty"><h2>No hands match these filters</h2><p>Hand stats come from imported online cash games. Change the filters above, or reset them.</p>
       <button class="btn secondary" data-act="reset-filters">Reset filters</button></section>`;
   }
+  const page = statsPageOf('hands');
+  return `${searchBtnHTML()}${pagePillsHTML('hands')}${handsPageHTML(page, list, map)}`;
+}
+function handsPageHTML(page, list, map) {
   const rt = handRater(map);
-  const seats = seatStats(list);
-  const tot = seats.reduce((a, e) => ({ n: a.n + e.n, bb: a.bb + e.bb, vp: a.vp + e.vp, pf: a.pf + e.pf, ch: a.ch + e.ch }), { n: 0, bb: 0, vp: 0, pf: 0, ch: 0 });
-  const best = seats.filter((e) => e.n >= 20).sort((a, b) => b.bb / b.n - a.bb / a.n)[0];
-  const seat = UI.gridSeat || 'all';
-  const cls = classStats(list, rt, seat);
-  const ranked = [...cls.values()].filter((e) => e.n >= 2).sort((a, b) => b.bb - a.bb);
-  const top = ranked.slice(0, 3).filter((e) => e.bb > 0), bottom = ranked.slice(-3).reverse().filter((e) => e.bb < 0);
-  const allins = list.filter((h) => h.ai);
-  const big = list.slice().sort((a, b) => Math.abs(b.net * rt(b)) - Math.abs(a.net * rt(a))).slice(0, 5);
-  const body = `
-  ${reviewListHTML()}
-  ${winrateHTML(list)}
-  ${stakesHTML(list)}
-  <section class="sec"><div class="sec-h"><h2>By seat</h2></div>
-    <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories (${esc(scopePhrase())}): ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
-    ${hbarsHTML(seats.map((e) => ({ name: e.k, value: (e.bb / e.n) * 100, sub: `${plural(e.n, 'hand')}, VPIP ${pct(e.ch ? e.vp / e.ch : null)}, PFR ${pct(e.ch ? e.pf / e.ch : null)}` })), (v) => bbFmt(v) + ' bb/100')}
-    <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
-  ${handStatsHTML(list)}
-  ${stealsHTML(list)}
-  ${leakTrackerHTML(list)}
-  <section class="sec"><div class="sec-h"><h2>Starting hands</h2></div>
+  if (page === 'showdowns') return `${whereHTML(list)}${showdownHTML(list)}${allinHTML(list, list.filter((h) => h.ai), rt)}`;
+  if (page === 'play') return `${handStatsHTML(list)}${stealsHTML(list)}${sizesHTML(list)}`;
+  if (page === 'preflop') {
+    const seat = UI.gridSeat || 'all';
+    const cls = classStats(list, rt, seat);
+    const ranked = [...cls.values()].filter((e) => e.n >= 2).sort((a, b) => b.bb - a.bb);
+    const top = ranked.slice(0, 3).filter((e) => e.bb > 0), bottom = ranked.slice(-3).reverse().filter((e) => e.bb < 0);
+    return `<section class="sec"><div class="sec-h"><h2>Starting hands</h2></div>
     <p class="sec-note">What each Hold’em starting hand has won or lost you, in big blinds. Pairs run down the middle, suited hands above them. Tap a square to see its hands.</p>
     <div class="chips" role="group" aria-label="Seat">${['all', ...POS_GROUPS].map((k) => `<button class="chip" data-act="grid-seat" data-v="${k}" aria-pressed="${seat === k}">${k === 'all' ? 'Every seat' : esc(k)}</button>`).join('')}</div>
     ${cls.size ? gridHTML(cls) + `<div class="hg-key" aria-hidden="true"><span>Lost most</span><i></i><span>Won most</span></div>` : '<p class="help">No Hold’em hands from this seat yet.</p>'}
     ${top.length || bottom.length ? `<p class="help" style="margin-top:12px">${top.length ? `Most won: ${top.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}${top.length && bottom.length ? ' ' : ''}${bottom.length ? `Most lost: ${bottom.map((e) => `${e.c} ${bbFmt(e.bb, 0)} bb`).join(', ')}.` : ''}</p>` : ''}</section>
   ${opensHTML(list)}
-  ${facingHTML(list)}
-  ${sizesHTML(list)}
-  ${whereHTML(list)}
-  ${showdownHTML(list)}
-  ${stackHTML(list)}
-  ${allinHTML(list, allins, rt)}
-  ${afterLossHTML(list)}
-  ${rakeHTML(list, rt, map)}
-  <section class="sec"><div class="sec-h"><h2>Biggest hands</h2></div>
-    <p class="sec-note">Your largest wins and losses. Tap one to replay it, or to add it to your review list.</p>
+  ${facingHTML(list)}`;
+  }
+  if (page === 'hands') {
+    const big = list.slice().sort((a, b) => Math.abs(b.net * rt(b)) - Math.abs(a.net * rt(a))).slice(0, 10);
+    return `<section class="sec"><div class="sec-h"><h2>Biggest hands</h2></div>
+    <p class="sec-note">Your largest wins and losses. Tap one to replay it, or to add it to your review list. Use the search above to find any other hand.</p>
     <div class="hh-list">${big.map((h) => handRowHTML(h, rt, big.map((x) => x.id))).join('')}</div></section>`;
-  return `${searchBtnHTML()}${jumpsHTML(body)}${body}`;
+  }
+  const seats = seatStats(list);
+  const tot = seats.reduce((a, e) => ({ n: a.n + e.n, bb: a.bb + e.bb, vp: a.vp + e.vp, pf: a.pf + e.pf, ch: a.ch + e.ch }), { n: 0, bb: 0, vp: 0, pf: 0, ch: 0 });
+  const best = seats.filter((e) => e.n >= 20).sort((a, b) => b.bb / b.n - a.bb / a.n)[0];
+  return `${winrateHTML(list)}
+  ${stakesHTML(list)}
+  <section class="sec"><div class="sec-h"><h2>By seat</h2></div>
+    <p class="sec-note">From ${plural(tot.n, 'hand')} in your hand histories (${esc(scopePhrase())}): ${bbFmt((tot.bb / tot.n) * 100)} big blinds per 100 hands, VPIP ${pct(tot.ch ? tot.vp / tot.ch : null)}, PFR ${pct(tot.ch ? tot.pf / tot.ch : null)}.${best ? ` Your best seat is ${esc(best.k.toLowerCase() === 'early' ? 'early position' : 'the ' + best.k.toLowerCase())}.` : ''}</p>
+    ${hbarsHTML(seats.map((e) => ({ name: e.k, value: (e.bb / e.n) * 100, sub: `${plural(e.n, 'hand')}, VPIP ${pct(e.ch ? e.vp / e.ch : null)}, PFR ${pct(e.ch ? e.pf / e.ch : null)}` })), (v) => bbFmt(v) + ' bb/100')}
+    <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
+  ${stackHTML(list)}
+  ${rakeHTML(list, rt, map)}`;
 }
 
 /* ---------- all-in luck */
@@ -8184,7 +8228,7 @@ Object.assign(ACTIONS, {
   'review-flag': (el) => {
     const id = el.dataset.id, r = reviewOf(id);
     if (r && !r.done) { DB.review = DB.review.filter((x) => x.id !== id); toast('Taken off your review list'); }
-    else { DB.review.push({ id, note: '', added: Date.now(), done: null, mins: null }); toast('Added to your review list'); }
+    else { DB.review.push({ id, note: '', added: Date.now(), done: null, mins: null }); toast('Added to your review list', UI.tab === 'improve' ? null : { label: 'See list', fn: () => goTo('Hands to review') }); }
     save(); refreshReplay(); render();
   },
   'review-again': (el) => { const r = reviewOf(el.dataset.id); if (r) { r.done = null; r.mins = null; r.added = Date.now(); save(); refreshReplay(); render(); } },
@@ -8284,7 +8328,7 @@ Object.assign(ACTIONS, {
     const x = cleanLeak({ ...(id ? DB.leaks.find((l) => l.id === id) : { id: uid('k'), added: Date.now() }), title, stat: q('stat').value, note: q('note').value.trim() });
     if (id) DB.leaks = DB.leaks.map((l) => (l.id === id ? x : l)); else DB.leaks.push(x);
     save(); closeSheet(); render();
-    toast(id ? 'Leak saved' : 'Leak added');
+    toast(id ? 'Leak saved' : 'Leak added to Improve', id || UI.tab === 'improve' ? null : { label: 'See it', fn: () => goTo('Leaks to fix') });
   },
   'leak-fixed': (el) => { const l = DB.leaks.find((x) => x.id === el.dataset.id); if (l) { l.fixed = Date.now(); save(); render(); toast('Marked fixed'); } },
   'leak-reopen': (el) => { const l = DB.leaks.find((x) => x.id === el.dataset.id); if (l) { l.fixed = null; save(); closeSheet(); render(); } },
@@ -8478,28 +8522,10 @@ document.addEventListener('input', (e) => {
 /** At the top of Hand stats. */
 const searchBtnHTML = () => `<button class="hs-open" data-act="search-open">${ICON.search}<span>Search your hands</span></button>`;
 
-/** A row of links at the top of Hand stats that jump to each section, as the view is long. */
-const JUMPS = [['Win rate', 'Win rate over time'], ['Stakes', 'Win rate by stake'], ['Seats', 'By seat'], ['Stats', 'Your hand stats'], ['Steals', 'Steals and blinds'],
-  ['Leaks', 'Leaks to fix'], ['Starting hands', 'Starting hands'], ['Opens', 'Your opens'], ['Facing a raise', 'Facing a raise'], ['Sizes', 'Your bet sizes'], ['Streets', 'Where you win and lose'],
-  ['Showdown', 'Showdown lines'], ['Stacks', 'Stack depth'], ['All-in luck', 'All-in luck'], ['After a loss', 'After a big loss'], ['Rake', 'Rake you pay'], ['Biggest', 'Biggest hands']];
-function jumpsHTML(body) {
-  const there = JUMPS.filter(([, h]) => body.includes(`<h2>${h}</h2>`) || body.includes(`<h2>${esc(h)}</h2>`));
-  if (there.length < 4) return '';
-  return `<nav class="chips jumps" aria-label="Jump to">${there.map(([t, h]) => `<button type="button" class="chip" data-act="jump" data-to="${esc(h)}">${esc(t)}</button>`).join('')}</nav>`;
-}
-function jumpTo(title) {
-  const h = $$('.sec h2').find((x) => x.textContent === title);
-  if (!h) return;
-  const rail = document.querySelector('.rail');
-  const off = rail ? rail.getBoundingClientRect().height : 0;
-  window.scrollTo({ top: h.closest('.sec').getBoundingClientRect().top + window.scrollY - off - 8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-}
-
 Object.assign(ACTIONS, {
   'search-open': () => openSearch(),
   'search-set': (el) => { const k = el.dataset.k; UI.handSearch[k] = k === 'pot' ? Number(el.dataset.v) : el.dataset.v; UI.handSearch.shown = 50; refreshSearch(true); },
   'search-more': () => { UI.handSearch.shown += 50; refreshSearch(false); },
-  jump: (el) => jumpTo(el.dataset.to),
 });
 
 /* ---------- facing a raise: when one player raised first and nobody called, what you did (fold, call or 3-bet),
@@ -9014,6 +9040,108 @@ Object.assign(ACTIONS, {
   'odds-add': (el) => { const f = el.closest('form'); oddsRead(f); const o = oddsState(); if (o.hands.length < 4) { o.hands.push(['', '']); o.any.push(false); } oddsRedraw(f); },
   'odds-remove': (el) => { const f = el.closest('form'); oddsRead(f); const i = Number(el.dataset.p), o = oddsState(); o.hands.splice(i, 1); o.any.splice(i, 1); oddsRedraw(f); },
   'odds-clear': (el) => { const f = el.closest('form'); UI.odds = null; oddsRedraw(f, false); },
+});
+
+/* ---------- the layout: Home (results and every session), Stats (Results and Hands, in short pages),
+   Improve (leaks, review, practise, study) and Bankroll. One list says where each section lives, so links
+   from anywhere in the app can take you to it. */
+const STATS_PAGES = {
+  results: [['overview', 'Overview'], ['breakdown', 'Breakdown'], ['luck', 'Luck'], ['records', 'Records']],
+  hands: [['winrate', 'Win rate'], ['showdowns', 'Showdowns'], ['play', 'Your play'], ['preflop', 'Preflop'], ['hands', 'Hands']],
+};
+const IMPROVE_VIEWS = [['leaks', 'Leaks'], ['review', 'Review'], ['practise', 'Practise'], ['study', 'Study']];
+/** Section heading: [tab, view, page]. */
+const PLACES = (() => {
+  const m = {};
+  const put = (where, titles) => titles.forEach((t) => { m[t] = where; });
+  put(['home'], ['Sessions', 'To do']);
+  put(['stats', 'results', 'overview'], ['Overview', 'Where you play', 'By month', 'Session results', 'Cash games', 'Tournaments and sit & gos', 'Your hands']);
+  put(['stats', 'results', 'breakdown'], ['Breakdown']);
+  put(['stats', 'results', 'luck'], ['Luck or skill?', 'Variance simulator']);
+  put(['stats', 'results', 'records'], ['Records', 'Milestones']);
+  put(['stats', 'hands', 'winrate'], ['Win rate over time', 'Win rate by stake', 'By seat', 'Stack depth', 'Rake you pay']);
+  put(['stats', 'hands', 'showdowns'], ['Where you win and lose', 'Showdown lines', 'All-in luck']);
+  put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'Your bet sizes']);
+  put(['stats', 'hands', 'preflop'], ['Starting hands', 'Your opens', 'Facing a raise']);
+  put(['stats', 'hands', 'hands'], ['Biggest hands']);
+  put(['improve', 'leaks'], ['Leaks to fix', 'Leak finder', 'After a big loss']);
+  put(['improve', 'review'], ['Hands to review', 'Saved hands', 'Session reviews']);
+  put(['improve', 'practise'], ['Practise']);
+  put(['improve', 'study'], ['Study and results', 'What you studied', 'Log']);
+  put(['bankroll'], ['Where your money is', 'Move-up planner', 'Money in and out', 'Expenses']);
+  return m;
+})();
+function whereIs(title) { return PLACES[title] || null; }
+function statsPageOf(view) {
+  if (!UI.statsPage) UI.statsPage = { results: 'overview', hands: 'winrate' };
+  const ok = STATS_PAGES[view].map(([k]) => k);
+  return ok.includes(UI.statsPage[view]) ? UI.statsPage[view] : ok[0];
+}
+function pagePillsHTML(view) {
+  const cur = statsPageOf(view);
+  return `<nav class="chips pages" aria-label="${view === 'hands' ? 'Hand stats' : 'Results'} pages">${STATS_PAGES[view]
+    .map(([k, t]) => `<button type="button" class="chip" data-act="stats-page" data-v="${k}" aria-pressed="${cur === k}"${cur === k ? ' aria-current="page"' : ''}>${esc(t)}</button>`).join('')}</nav>`;
+}
+/** Open the tab, view and page that hold a section, and bring it into view. */
+function goTo(title) {
+  const p = whereIs(title);
+  if (!p) return;
+  closeAllSheets();
+  UI.tab = p[0];
+  if (p[0] === 'stats') { UI.statsView = p[1]; statsPageOf(p[1]); UI.statsPage[p[1]] = p[2]; }
+  if (p[0] === 'improve') UI.improveView = p[1];
+  render();
+  const h = $$('#screen h2').find((x) => x.textContent === title);
+  if (!h) { window.scrollTo(0, 0); return; }
+  const rail = document.querySelector('.rail');
+  window.scrollTo(0, Math.max(0, h.closest('section, .sec, div').getBoundingClientRect().top + window.scrollY - (rail ? rail.getBoundingClientRect().height : 0) - 8));
+}
+
+/* ---------- Home: what needs you */
+function todoHTML() {
+  const items = [];
+  const rv = pendingReview().length;
+  if (rv) items.push(['Hands to review', `${plural(rv, 'hand')} to review`, 'Flagged in the replayer']);
+  const lk = DB.leaks.filter((l) => !l.fixed).length;
+  if (lk) items.push(['Leaks to fix', `${plural(lk, 'leak')} you’re working on`, DB.leaks.filter((l) => !l.fixed).slice(0, 2).map((l) => l.title).join(', ')]);
+  const nh = DB.hands.filter((h) => h.review).length;
+  if (nh) items.push(['Saved hands', `${plural(nh, 'saved hand')} to look at`, 'Marked for review when you saved them']);
+  if (!items.length) return '';
+  return `<section class="sec"><div class="sec-h"><h2>To do</h2></div><div class="todo">${items.map(([to, t, sub]) => `<button class="todo-row" data-act="go-place" data-to="${esc(to)}"><span class="todo-main"><span class="todo-t">${esc(t)}</span><span class="todo-s">${esc(sub)}</span></span>${ICON.next}</button>`).join('')}</div></section>`;
+}
+
+/* ---------- Improve: leaks, review, practise, study */
+function improveHTML() {
+  const v = IMPROVE_VIEWS.some(([k]) => k === UI.improveView) ? UI.improveView : 'leaks';
+  const seg = `<div class="seg full view-seg" role="group" aria-label="Improve">${IMPROVE_VIEWS.map(([k, t]) => segBtn('improve-view', k, t, v)).join('')}</div>`;
+  if (v === 'practise') return seg + practiseHTML();
+  if (v === 'study') return seg + studyHTML();
+  if (v === 'review') return seg + reviewPageHTML();
+  return seg + leaksPageHTML();
+}
+const allSessions = () => DB.sessions.slice().sort((a, b) => a.startMs - b.startMs);
+function leaksPageHTML() {
+  const sc = handScope();
+  const hands = sc ? sc.list : [];
+  const sessions = DB.sessions.length ? filtered() : [];
+  const finder = sessions.length ? leaksHTML(sessions) : '';
+  return `${leakTrackerHTML(hands)}
+    ${finder || `<section class="sec"><div class="sec-h"><h2>Leak finder</h2></div><p class="sec-note">Once you’ve logged more sessions, Stacked looks for where you lose most: by stakes, day, time, length, focus and more.</p></section>`}
+    ${hands.length ? afterLossHTML(hands) : ''}`;
+}
+function reviewPageHTML() {
+  const flagged = reviewListHTML();
+  const reviews = DB.sessions.length ? reviewsHTML(allSessions()) : '';
+  return `${flagged || `<section class="sec"><div class="sec-h"><h2>Hands to review</h2></div><p class="sec-note">Open a hand in the replayer (Stats › Hands) and tap Add to review list. It shows up here with your note, and when you mark it reviewed the time goes in your study log.</p></section>`}
+    <section class="sec"><div class="sec-h"><h2>Saved hands</h2></div><p class="sec-note">Hands you saved yourself: the cards, the board, what happened and what you’d do next time.</p>${handsHTML()}</section>
+    ${reviews || `<section class="sec"><div class="sec-h"><h2>Session reviews</h2></div><p class="sec-note">After each session you can note your best decision, your biggest mistake and what tilted you. They collect here.</p></section>`}`;
+}
+
+Object.assign(ACTIONS, {
+  'improve-view': (el) => { UI.improveView = el.dataset.v; render(); window.scrollTo(0, 0); },
+  'stats-page': (el) => { const v = UI.statsView === 'hands' ? 'hands' : 'results'; statsPageOf(v); UI.statsPage[v] = el.dataset.v; render(); window.scrollTo(0, 0); },
+  'go-place': (el) => goTo(el.dataset.to),
+  'add-hand-note': () => { closeAllSheets(); openHandForm(newHandFor(null)); },
 });
 
 /* ---------- start (last, so every module above has loaded) */

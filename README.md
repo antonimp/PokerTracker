@@ -12,25 +12,34 @@ and your sessions are stored only on your phone.
 - A main game (No-Limit Hold'em to start): Stacked opens on it, and its profit, graphs, stats, goals and milestones count it. Other games, or all of them together, are a tap away on the game button, and Settings → Main game changes it
 - A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator
 - A study log that sits next to your results month by month
-- A quick review after each session (best decision, biggest mistake, what tilted you), searchable and collected in Stats
+- A quick review after each session (best decision, biggest mistake, what tilted you), searchable and collected in Improve › Review
 - A move-up planner that uses your buy-in rule to say when to take a shot at the next stake and when to drop back
 - Milestones: gold badges for sessions, hours, profit, streaks, study and more, dated when you got there
 - Poker expenses (training, coaching, travel and so on), with your profit after them
 - Your bankroll split between cash and each site, with rakeback and moves between sites
 - Log any amount in pounds, dollars or euros; totals stay in pounds, using the European Central Bank's daily rate from the day you played (fetched from the free Frankfurter API)
 - Import your own results from CoinPoker and Unibet hand history files: one session per sitting, with hands, buy-ins and times, and duplicates skipped (files are read on your phone and never uploaded)
-- Hand stats (in Stats): your win rate month by month with the range it's probably in, 3-bet, c-bet, fold to 3-bet and showdown stats next to a usual range, showdown lines, how you play after a big loss, and the rake you pay
+- Hand stats (in Stats › Hands): your win rate month by month with the range it's probably in, 3-bet, c-bet, fold to 3-bet and showdown stats next to a usual range, showdown lines, how you play after a big loss, and the rake you pay
 - Your opens next to a common 6-max opening chart, seat by seat: a 13 by 13 grid of where you both open, where you fold what the chart opens and where you open what it folds, with the hands behind each square
 - A review list: flag a hand in the replayer, write what to look at, then mark it reviewed and the time goes in your study log
 - A leak tracker: note a leak you're working on, link it to a hand stat (a Track button appears next to any stat outside its usual range), and see that stat before you added it and since
 - More hand stats: steals and what you do in the blinds against them, your usual open, 3-bet and c-bet sizes and how each size does, where you win and lose (by how far each hand went), your win rate by stack depth, and your win rate at each stake with the range it's probably in
 - Search your hands by your cards (AK, QQ+, T9s), seat, result, showdown or all in, and pot size; tap one to replay it
 - Facing a raise: what you did when one player raised first and nobody called (3-bet, call or fold), next to a common 6-max chart, seat by seat
-- Practise, under Sessions → Study: a preflop trainer and a facing-a-raise trainer against the charts, an odds calculator for up to four hands (exact once the flop is out), and pot odds drills. Hands you miss come back more often, and a finished round can go in your study log
+- Practise, under Improve › Practise: a preflop trainer and a facing-a-raise trainer against the charts, an odds calculator for up to four hands (exact once the flop is out), and pot odds drills. Hands you miss come back more often, and a finished round can go in your study log
 - Copied hands: the Unibet phone app only copies one hand at a time, so one tap adds each copied hand to a pile that's kept until you import it in one go
 - Imported hands are kept for your own analysis: results by seat with VPIP and PFR, a starting-hand grid, an all-in luck graph that compares what you won with what your all-ins were worth, your biggest hands, and a hand replayer. Other players appear only as seats, never by name
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
 - A black, ivory and gold look with clear Manrope figures and Bodoni headings, plus a light version under Settings → Appearance
+
+## Finding your way around
+
+- **Home**: your profit graph and key numbers, a To do list (hands to review, leaks you're working on), then every session as a list or a calendar
+- **Stats**: Results (Overview, Breakdown, Luck, Records) and Hands (Win rate, Showdowns, Your play, Preflop, Hands), one short page at a time
+- **The chip button**: start or log a session, import hand histories, add a copied hand, log study time, save a hand or log an expense
+- **Improve**: Leaks (the ones you're fixing, the leak finder, how you play after a big loss), Review (flagged hands, saved hands, session reviews), Practise and Study
+- **Bankroll**: your bankroll, where your money is, the move-up planner, money in and out, and expenses
+- **Settings**: the gear at the top of every tab
 
 ## Put it on your iPhone
 
