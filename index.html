@@ -1288,6 +1288,35 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .rt-guess input::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; background: var(--up); border: 0; }
 .rt-scale { position: relative; display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
 .rt-mark { position: absolute; top: -31px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+/* ---------- 2.6: costliest decisions and this week's plan */
+.samt.cost { color: var(--loss); }
+.samt.cost small { color: var(--ink-2); }
+.cost-sum { margin: 12px 0 4px; }
+.cost-chart { margin: 14px 0; }
+.cost-chart .link-btn { display: inline; padding: 0; font-size: inherit; }
+.wk-card { padding: 18px 16px; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); }
+.wk-title { margin: 0 0 8px; font-size: 20px; font-weight: 650; line-height: 1.25; }
+.wk-what { margin: 12px 0 16px; font-size: 15px; line-height: 1.45; }
+.wk-day { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wk-rule { margin: 14px 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--up); font-size: 17px; line-height: 1.4; }
+.wk-rule small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
+.wk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; border-top: 1px solid var(--line); text-align: left; color: var(--ink); }
+.wk-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.wk-row b { display: block; font-size: 16px; font-weight: 600; }
+.wk-row small { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wk-row > svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.wk-tick { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.wk-tick.on { background: var(--up); color: #000000; box-shadow: none; }
+.wk-tick svg { width: 18px; height: 18px; }
+.wk-num { border-top: 1px solid var(--line); padding-top: 14px; }
+.wk-num .set-sub { margin-top: 0; }
+.wk-nums { display: flex; gap: 36px; margin: 6px 0 8px; font-variant-numeric: tabular-nums; }
+.wk-nums b { display: block; font-size: 30px; font-weight: 600; line-height: 1.15; }
+.wk-nums b.gold { color: var(--up); }
+.wk-nums small { font-size: 13px; color: var(--ink-2); }
+.wk-card .btn { margin: 8px 0 0; width: 100%; }
+.wk-hand.seen { opacity: 0.6; }
+.wk-last { margin-top: 14px; }
 
 </style>
 </head>
@@ -1304,7 +1333,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1453,6 +1482,8 @@ function defaultDB() {
     review: [],
     leaks: [],
     drills: { rounds: [], miss: {} },
+    plans: [],
+    costSeen: null,
     live: null,
     settings: {
       currency: 'GBP',
@@ -1576,6 +1607,11 @@ function cleanDrills(x) {
   Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs|mine)\|/.test(k) && k.length < 90 && n > 0) miss[k] = Math.min(9, n); });
   return { rounds, miss };
 }
+function cleanPlan(x) {
+  if (!x || typeof x !== 'object' || !isFinite(Number(x.start)) || !/^[a-z]+(\|[A-Za-z ]+)?$/.test(String(x.key || ''))) return null;
+  const ids = (a) => (Array.isArray(a) ? a : []).map(String).slice(0, 10);
+  return { id: String(x.id || uid('w')).slice(0, 40), key: String(x.key).slice(0, 40), title: String(x.title || '').slice(0, 120), dir: x.dir === 'up' ? 'up' : 'down', start: Number(x.start), ids: ids(x.ids), seen: ids(x.seen), ended: Number(x.ended) > 0 ? Number(x.ended) : null };
+}
 function cleanLeak(x) {
   if (!x || typeof x !== 'object') return null;
   const title = String(x.title || '').trim().slice(0, 80);
@@ -1674,6 +1710,8 @@ function normalize(d) {
     review: Array.isArray(d.review) ? d.review.map(cleanReviewItem).filter(Boolean) : [],
     leaks: Array.isArray(d.leaks) ? d.leaks.map(cleanLeak).filter(Boolean) : [],
     drills: cleanDrills(d.drills),
+    plans: Array.isArray(d.plans) ? d.plans.map(cleanPlan).filter(Boolean).sort((a, b) => a.start - b.start).slice(-60) : [],
+    costSeen: typeof d.costSeen === 'string' ? d.costSeen.slice(0, 60) : null,
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
@@ -3768,6 +3806,8 @@ async function restoreFile(file) {
     const haveD = new Set(DB.drills.rounds.map((x) => x.id));
     DB.drills.rounds = [...DB.drills.rounds, ...incoming.drills.rounds.filter((x) => !haveD.has(x.id))].sort((a, b) => a.ms - b.ms).slice(-300);
     Object.entries(incoming.drills.miss).forEach(([k, v]) => { DB.drills.miss[k] = Math.max(DB.drills.miss[k] || 0, v); });
+    const haveW = new Set(DB.plans.map((x) => x.id));
+    DB.plans = [...incoming.plans.filter((x) => !haveW.has(x.id)).map((x) => ({ ...x, ended: x.ended || x.start })), ...DB.plans].slice(-60);
     DB.settings.msSeen = null;
     toast(`Added ${plural(add.length, 'session')}`);
   } else return;
@@ -4169,7 +4209,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -7378,7 +7418,7 @@ function sessionReplayHTML(id) {
   const s = DB.sessions.find((x) => x.id === id);
   if (!s || !s.imp || s.format !== 'cash') return '';
   const hs = handsForSession(s);
-  return hs.length ? `<button type="button" class="btn secondary" style="margin-bottom:10px" data-act="replay-session" data-id="${esc(s.id)}">See its ${plural(hs.length, 'hand')}</button>` : '';
+  return hs.length ? `<button type="button" class="btn secondary" style="margin-bottom:10px" data-act="replay-session" data-id="${esc(s.id)}">See its ${plural(hs.length, 'hand')}</button>${s.game === "No-Limit Hold'em" ? `<button type="button" class="btn secondary" style="margin-bottom:10px" data-act="cost-session" data-id="${esc(s.id)}">Costliest decisions</button>` : ''}` : '';
 }
 
 /* ---------- hand replayer: the table after each action, with you at the bottom */
@@ -9206,8 +9246,8 @@ const PLACES = (() => {
   put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'River play', 'Your bet sizes']);
   put(['stats', 'hands', 'preflop'], ['Starting hands', 'Your opens', 'Facing a raise']);
   put(['stats', 'hands', 'hands'], ['Biggest hands']);
-  put(['improve', 'leaks'], ['Leaks to fix', 'Leak finder', 'After a big loss']);
-  put(['improve', 'review'], ['Hands to review', 'Saved hands', 'Session reviews']);
+  put(['improve', 'leaks'], ['This week', 'Leaks to fix', 'Leak finder', 'After a big loss']);
+  put(['improve', 'review'], ['Costliest decisions', 'Hands to review', 'Saved hands', 'Session reviews']);
   put(['improve', 'practise'], ['Practise']);
   put(['improve', 'study'], ['Study and results', 'What you studied', 'Log']);
   put(['bankroll'], ['Where your money is', 'Move-up planner', 'Money in and out', 'Expenses']);
@@ -9241,7 +9281,7 @@ function goTo(title) {
 
 /* ---------- Home: what needs you */
 function todoHTML() {
-  const items = [];
+  const items = [planTodo(), costTodo()].filter(Boolean);
   const rv = pendingReview().length;
   if (rv) items.push(['Hands to review', `${plural(rv, 'hand')} to review`, 'Flagged in the replayer']);
   const lk = DB.leaks.filter((l) => !l.fixed).length;
@@ -9266,14 +9306,16 @@ function leaksPageHTML() {
   const sc = handScope();
   const hands = sc ? sc.list : [];
   const sessions = DB.sessions.length ? filtered() : [];
-  return `${leakTrackerHTML(hands)}
+  return `${planHTML()}
+    ${leakTrackerHTML(hands)}
     ${leakFinderHTML(sessions, hands)}
     ${hands.length ? afterLossHTML(hands) : ''}`;
 }
 function reviewPageHTML() {
   const flagged = reviewListHTML();
   const reviews = DB.sessions.length ? reviewsHTML(allSessions()) : '';
-  return `${flagged || `<section class="sec"><div class="sec-h"><h2>Hands to review</h2></div><p class="sec-note">Open a hand in the replayer (Stats › Hands) and tap Add to review list. It shows up here with your note, and when you mark it reviewed the time goes in your study log.</p></section>`}
+  return `${costsHTML()}
+    ${flagged || `<section class="sec"><div class="sec-h"><h2>Hands to review</h2></div><p class="sec-note">Open a hand in the replayer (Stats › Hands) and tap Add to review list. It shows up here with your note, and when you mark it reviewed the time goes in your study log.</p></section>`}
     <section class="sec"><div class="sec-h"><h2>Saved hands</h2></div><p class="sec-note">Hands you saved yourself: the cards, the board, what happened and what you’d do next time.</p>${handsHTML()}</section>
     ${reviews || `<section class="sec"><div class="sec-h"><h2>Session reviews</h2></div><p class="sec-note">After each session you can note your best decision, your biggest mistake and what tilted you. They collect here.</p></section>`}`;
 }
@@ -9603,7 +9645,7 @@ const RANGE_NOTE = 'Their hands are an estimate of how a typical low-stakes play
    maths, what you did at the time and how it ended. Hands behind your leaks come up most, and spots you miss come back.
    Marked right or wrong only where the numbers are clear; close spots count for nothing either way. */
 const MINE_N = 10;
-const MINE_FILTERS = [['mix', 'A mix'], ['leaks', 'Your leaks'], ['pre', 'Before the flop'], ['ft', 'Flop and turn'], ['river', 'River']];
+const MINE_FILTERS = [['mix', 'A mix'], ['leaks', 'Your leaks'], ['pre', 'Before the flop'], ['ft', 'Flop and turn'], ['river', 'River'], ['costs', 'Costliest']];
 /** Which spots a leak finder finding is about. */
 const LEAK_SPOT = { rbluff: (s) => s.t === 'bet', rvalue: (s) => s.t === 'bet', rcall: (s) => s.t === 'face' && s.st === 3, air: (s) => s.t === 'early', limp: (s) => s.t === 'rfi', loose: (s) => s.t === 'rfi', tight: (s) => s.t === 'rfi', callwide: (s) => s.t === 'vs' };
 
@@ -9748,10 +9790,9 @@ function minePool() {
     return { title: c.title, spots: c.ids.flatMap((id) => (byHand.get(id) || []).filter(fits)) };
   }).filter((l) => l.spots.length);
   leaks.forEach((l) => l.spots.forEach((s) => { if (!s.leak) s.leak = l.title; }));
-  const bl = list.map((h) => heroFacts(h).rvBet).filter((x) => x && x.str === 'weak');
-  return { own: { n: bl.length, folds: bl.filter((x) => x.folds).length }, hands: list.length, recs: new Map(list.map((h) => [h.id, h])), spots, leaks, byKey: new Map(spots.map((s) => [spotKey(s), s])) };
+  return { own: bluffRecord(list), costs: new Set(), hands: list.length, recs: new Map(list.map((h) => [h.id, h])), spots, leaks, byKey: new Map(spots.map((s) => [spotKey(s), s])) };
 }
-const mineFits = (f) => (s) => (f === 'pre' ? s.st === 0 : f === 'ft' ? s.st === 1 || s.st === 2 : f === 'river' ? s.st === 3 : f === 'leaks' ? !!s.leak : true);
+const mineFits = (f) => (s) => (f === 'costs' ? UI.mine.pool.costs.has(spotKey(s)) : f === 'pre' ? s.st === 0 : f === 'ft' ? s.st === 1 || s.st === 2 : f === 'river' ? s.st === 3 : f === 'leaks' ? !!s.leak : true);
 function minePick(m) {
   const fresh = (s) => !m.seen.has(s.id) && mineFits(m.filter)(s) && !(s.t === 'early' && m.judge >= 2);
   const r = drnd();
@@ -9772,6 +9813,7 @@ function minePick(m) {
 function mineStart(filter = 'mix', pool = null) {
   const m = { filter, pool: pool || minePool(), seen: new Set(), judge: 0, i: 0, right: 0, close: 0, wrong: 0, picked: null, start: Date.now(), missed: [], logged: false, finished: false };
   UI.mine = m;
+  m.n = filter === 'costs' ? Math.min(MINE_N, m.pool.costs.size) : MINE_N;
   m.q = minePick(m);
   return m;
 }
@@ -9784,7 +9826,7 @@ function mineAnswer(v) {
   if (s.t === 'early') m.judge++;
   const miss = DB.drills.miss, k = spotKey(s);
   if (g === 'wrong') { miss[k] = Math.min(9, (miss[k] || 0) + 1); m.missed.push(s); } else if (g === 'right' && miss[k]) { miss[k]--; if (!miss[k]) delete miss[k]; }
-  m.last = m.i + 1 >= MINE_N || !minePick(m);
+  m.last = m.i + 1 >= m.n || !minePick(m);
   if (m.last && m.right + m.wrong > 0) {
     DB.drills.rounds.push({ id: uid('d'), kind: 'mine', ms: Date.now(), n: m.right + m.wrong, right: m.right, secs: Math.round((Date.now() - m.start) / 1000) });
     DB.drills.rounds = DB.drills.rounds.slice(-300);
@@ -9822,7 +9864,7 @@ function mineDid(rec, s) {
 }
 function mineBodyHTML() {
   const m = UI.mine;
-  const chips = `<div class="chips" role="group" aria-label="Which spots">${MINE_FILTERS.filter(([k]) => k !== 'leaks' || m.pool.leaks.length).map(([k, t]) => `<button type="button" class="chip" data-act="mine-filter" data-v="${k}" aria-pressed="${m.filter === k}">${esc(t)}</button>`).join('')}</div>`;
+  const chips = `<div class="chips" role="group" aria-label="Which spots">${MINE_FILTERS.filter(([k]) => (k === 'leaks' ? m.pool.leaks.length : k === 'costs' ? m.pool.costs.size : true)).map(([k, t]) => `<button type="button" class="chip" data-act="mine-filter" data-v="${k}" aria-pressed="${m.filter === k}">${esc(t)}</button>`).join('')}</div>`;
   if (!m.q) {
     return `${m.pool.spots.length ? chips : ''}<p class="page-empty">${m.pool.spots.length ? 'No spots of this kind in your hands yet. Try another one above.' : 'This uses your own No-Limit Hold’em hands. Import some hand histories and your spots show up here.'}</p>
       ${m.pool.spots.length ? '' : '<button type="button" class="btn primary" data-act="import-open">Import hand histories</button>'}`;
@@ -9841,8 +9883,8 @@ function mineBodyHTML() {
       ${sol.r ? rangeKindsHTML(sol.r, sol.board) + rangeGridHTML(sol.range, []) + `<p class="help">${esc(RANGE_NOTE)}</p>` : ''}
       <button type="button" class="btn secondary" data-act="replay" data-id="${esc(rec.id)}">Replay the whole hand</button>` : '';
   return `${chips}
-    <div class="tr-progress" aria-label="Question ${m.i + 1} of ${MINE_N}"><span style="width:${((m.i + (done ? 1 : 0)) / MINE_N) * 100}%"></span></div>
-    <p class="tr-count">Question ${m.i + 1} of ${MINE_N}<span>${m.right} right</span></p>
+    <div class="tr-progress" aria-label="Question ${m.i + 1} of ${m.n}"><span style="width:${((m.i + (done ? 1 : 0)) / m.n) * 100}%"></span></div>
+    <p class="tr-count">Question ${m.i + 1} of ${m.n}<span>${m.right} right</span></p>
     ${replayTableHTML(rec, story.step, true)}
     ${story.lines.length ? `<dl class="mine-story">${story.lines.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${descHTML(t)}</dd></div>`).join('')}</dl>` : ''}
     <p class="tr-prompt">${esc(ask)}</p>
@@ -9862,8 +9904,11 @@ function refreshMine(top = false) {
   host.innerHTML = UI.mine.finished ? mineSummaryHTML() : mineBodyHTML();
   if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
 }
-function openMine() {
-  mineStart();
+/** keys: only these decisions, for your costliest ones. */
+function openMine(filter = 'mix', keys = null) {
+  const pool = minePool();
+  if (keys) pool.costs = new Set(keys);
+  mineStart(filter, pool);
   openSheet({ title: 'Your own hands', tall: true, body: `<div id="mine" class="tr">${mineBodyHTML()}</div>` });
 }
 function logPractice(d, note) {
@@ -10005,6 +10050,290 @@ Object.assign(ACTIONS, {
   'rt-again': () => { rtStart(UI.rt.street); refreshRt(true); },
   'rt-log': () => { const d = UI.rt; if (d.logged) return; logPractice(d, `Range trainer: ${d.right} of ${RT_N} within ${RT_CLOSE} points.`); refreshRt(); },
 });
+
+/* ---------- costliest decisions: every bet you faced and every river check or bet against one opponent, run through the
+   same numbers as the practice spots. Clear mistakes are listed by what they cost on average, whatever happened next. */
+const COST_MIN = 1, COST_TOP = 5; // big blinds; how many to show
+const COST = { src: null, own: null, by: new Map(), job: null };
+const nlLinked = () => { const map = linkedHands(); return (HANDS || []).filter((h) => map.has(h.id) && h.game === "No-Limit Hold'em"); };
+function bluffRecord(list) {
+  const bl = list.map((h) => heroFacts(h).rvBet).filter((x) => x && x.str === 'weak');
+  return { n: bl.length, folds: bl.filter((x) => x.folds).length };
+}
+/** What a decision gave up on average, in big blinds. Zero when it was right, close, or can't be judged. */
+function spotCost(rec, s, own) {
+  if (!((s.t === 'face' && (s.did === 'f' || s.did === 'c')) || s.t === 'bet')) return 0;
+  const o = solveSpot(rec, s, own);
+  if (!o.ok.length || mineGrade(o, s.did) !== 'wrong') return 0;
+  if (s.t === 'bet') return Math.abs(o.v.bet - o.v.check) * s.pot;
+  const call = o.r.eq * (s.pot + s.call) - s.call; // what calling is worth against folding
+  return s.did === 'c' ? Math.max(0, -call) : Math.max(0, call);
+}
+function costReset() {
+  if (COST.src === HANDS) return;
+  COST.src = HANDS; COST.by = new Map(); COST.job = null; COST.own = bluffRecord(nlLinked());
+}
+function lastHandSession() {
+  const stored = storedIds(), ok = DB.sessions.filter((s) => s.imp && s.format === 'cash' && s.game === "No-Limit Hold'em" && s.imp.ids.some((id) => stored.has(id)));
+  return ok.length ? ok.reduce((a, b) => (b.startMs > a.startMs ? b : a)) : null;
+}
+function costHands(scope) {
+  if (scope === '30') { const from = Date.now() - 30 * 864e5; return nlLinked().filter((h) => h.ms >= from); }
+  const s = scope && scope !== 'last' ? DB.sessions.find((x) => x.id === scope) : lastHandSession();
+  return s ? handsForSession(s).filter((h) => h.game === "No-Limit Hold'em") : [];
+}
+/** The decisions in these hands, worked out a little at a time so the app stays quick. Null until they're all done. */
+function costsOf(hands, done) {
+  costReset();
+  const left = hands.filter((h) => !COST.by.has(h.id));
+  if (left.length) {
+    const job = COST.job = { left, total: hands.length, src: HANDS };
+    const step = () => {
+      if (COST.job !== job || job.src !== HANDS) return;
+      const t0 = performance.now();
+      while (job.left.length && performance.now() - t0 < 24) {
+        const h = job.left.shift();
+        COST.by.set(h.id, heroSpots(h).map((s) => ({ s: { t: s.t, i: s.i, st: s.st, did: s.did, ans: s.ans, id: h.id }, cost: spotCost(h, s, COST.own) })));
+      }
+      const el = document.querySelector('[data-cost-prog]');
+      if (el) el.textContent = `Checking your decisions: ${job.total - job.left.length} of ${plural(job.total, 'hand')}`;
+      if (job.left.length) setTimeout(step, 8); else { COST.job = null; if (done) done(); }
+    };
+    setTimeout(step, 30);
+    return null;
+  }
+  const all = hands.flatMap((h) => COST.by.get(h.id));
+  const list = all.filter((x) => x.cost >= COST_MIN).sort((a, b) => b.cost - a.cost);
+  const chart = all.filter(({ s }) => (s.t === 'rfi' || s.t === 'vs') && s.did !== s.ans);
+  const judged = all.filter(({ s }) => s.t === 'face' || s.t === 'bet').length;
+  return { list, top: list.slice(0, COST_TOP), chart: [...new Set(chart.map(({ s }) => s.id))], judged };
+}
+const STREET_WORD = ['', 'flop', 'turn', 'river'];
+function costTitle(s) {
+  if (s.t === 'bet') return s.did === 'b' ? 'Check the river here' : 'Bet the river here';
+  return s.did === 'c' ? `Fold to the ${STREET_WORD[s.st]} bet` : `Call the ${STREET_WORD[s.st]} bet`;
+}
+function costRowHTML({ s, cost }, date) {
+  const h = HANDS.find((x) => x.id === s.id);
+  return `<button class="hh-row" data-act="cost-open" data-id="${esc(s.id)}" data-i="${s.i}">
+    <span class="hh-cards">${pairsOf(h.cards[h.me]).map((c) => cardHTML(c, 'sm')).join('')}</span>
+    <span class="hh-main"><span class="hh-t">${esc(costTitle(s))}${reviewBadge(h.id)}</span><span class="hh-s">You ${DID_WORD[s.did]}. ${esc(heroPos(h))}, ${date ? esc(DF.dm.format(h.ms)) + ', ' : ''}${esc(hhmm(h.ms))}</span></span>
+    <span class="samt cost">${esc(bbT(cost))}<small>cost</small></span></button>`;
+}
+function costBodyHTML(scope) {
+  const hands = costHands(scope);
+  if (!hands.length) return `<p class="help">${scope === '30' ? 'No imported No-Limit Hold’em hands in the last 30 days.' : 'Import a No-Limit Hold’em session and its costliest decisions show here.'}</p>`;
+  const r = costsOf(hands, () => refreshCosts());
+  if (!r) return `<p class="help" data-cost-prog role="status">Checking your decisions in ${esc(plural(hands.length, 'hand'))}</p>`;
+  const ses = scope === '30' ? null : linkedHands().get(hands[0].id);
+  const when = ses ? `${DF.wdm.format(ses.startMs)}, ${plural(hands.length, 'hand')}` : plural(hands.length, 'hand');
+  const total = sum(r.top.map((x) => x.cost));
+  return `<p class="help cost-sum">${esc(when)}. ${r.top.length ? `${r.list.length > r.top.length ? `${r.list.length} clear mistakes; the biggest ${r.top.length}` : r.top.length === 1 ? 'One clear mistake: it' : `${r.top.length} clear mistakes: they`} cost about ${bbT(total)}.` : `No clear mistakes in the ${plural(r.judged, 'decision')} this can judge.`}</p>
+    ${r.top.length ? `<div class="hh-list">${r.top.map((x) => costRowHTML(x, scope === '30')).join('')}</div>` : ''}
+    ${r.chart.length ? `<p class="help cost-chart">Before the flop you went against the charts in ${esc(plural(r.chart.length, 'hand'))}. <button class="link-btn" data-act="cost-chart" data-scope="${esc(scope)}">See ${r.chart.length === 1 ? 'it' : 'them'}</button></p>` : ''}
+    ${r.top.length ? `<button class="btn secondary" data-act="cost-practise" data-scope="${esc(scope)}">Play ${r.top.length === 1 ? 'it' : 'these'} again as a quiz</button>` : ''}`;
+}
+function refreshCosts() {
+  const boxes = $$('[data-costs]');
+  boxes.forEach((b) => { b.innerHTML = costBodyHTML(b.dataset.costs); });
+  costSeen();
+  if (UI.tab === 'home') render();
+}
+/** Looking at your last session's list takes it off Home. */
+function costSeen() {
+  const b = document.querySelector('#screen [data-costs="last"]'), s = b && lastHandSession();
+  if (s && !b.querySelector('[data-cost-prog]') && DB.costSeen !== s.id) { DB.costSeen = s.id; save(); }
+}
+function costsHTML() {
+  if (!nlLinked().length) return '';
+  const scope = UI.costScope === '30' ? '30' : 'last';
+  setTimeout(costSeen, 0);
+  return `<section class="sec costs"><div class="sec-h"><h2>Costliest decisions</h2></div>
+    <p class="sec-note">Your biggest clear mistakes after the flop, by what they cost on average, not by how the hand turned out. Only pots against one opponent, judged against a typical player’s likely hands.</p>
+    <div class="chips" role="group" aria-label="Which hands">${[['last', 'Last session'], ['30', 'Last 30 days']].map(([k, t]) => `<button type="button" class="chip" data-act="cost-scope" data-v="${k}" aria-pressed="${scope === k}">${t}</button>`).join('')}</div>
+    <div data-costs="${scope}">${costBodyHTML(scope)}</div></section>`;
+}
+/** For Home: how many costly decisions your last imported session had, once they're worked out and until you've looked. */
+function costTodo() {
+  const s = HANDS && HANDS.length ? lastHandSession() : null;
+  if (!s || DB.costSeen === s.id) return null;
+  const r = costsOf(costHands('last'), () => { if (UI.tab === 'home') render(); });
+  return r && r.top.length ? ['Costliest decisions', `${plural(r.top.length, 'costly decision')} to look at`, `From your session on ${DF.wdm.format(s.startMs)}`] : null;
+}
+/** One decision, with the table as it stood, the numbers, and what you did. */
+function openSpot(id, i) {
+  const rec = HANDS.find((h) => h.id === id), s = rec && heroSpots(rec).find((x) => x.i === i);
+  if (!s) return;
+  s.id = id;
+  const sol = solveSpot(rec, s, COST.own || bluffRecord(nlLinked())), story = spotStory(rec, s), cost = spotCost(rec, s, COST.own);
+  openSheet({ title: costTitle(s), tall: true, body: `<div class="tr">${replayTableHTML(rec, story.step, true)}
+    <dl class="mine-story">${story.lines.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${descHTML(t)}</dd></div>`).join('')}</dl>
+    <div class="tr-feedback no"><strong>You ${esc(DID_WORD[s.did])}: that cost about ${esc(bbT(cost))}.</strong> ${esc(sol.why)}</div>
+    <p class="mine-did">${esc(mineDid(rec, s))} The cost is what the decision gives up on average, so it can differ from what happened.</p>
+    <button type="button" class="btn secondary" data-act="replay" data-id="${esc(id)}">Replay the whole hand</button>
+    ${rangeKindsHTML(sol.r, sol.board)}${rangeGridHTML(sol.range, [])}<p class="help">${esc(RANGE_NOTE)}</p></div>` });
+}
+Object.assign(ACTIONS, {
+  'cost-scope': (el) => { UI.costScope = el.dataset.v; render(); },
+  'cost-open': (el) => openSpot(el.dataset.id, Number(el.dataset.i)),
+  'cost-session': (el) => openSheet({ title: 'Costliest decisions', tall: true, body: `<div data-costs="${esc(el.dataset.id)}">${costBodyHTML(el.dataset.id)}</div>` }),
+  'cost-chart': (el) => {
+    const hands = costHands(el.dataset.scope), r = costsOf(hands), ids = new Set(r ? r.chart : []);
+    openHandList('Against the charts', hands.filter((h) => ids.has(h.id)).reverse(), 'Hands you opened, folded or called before the flop differently from the charts. The charts are a guide for 6-max and 100 big blinds.');
+  },
+  'cost-practise': (el) => { const r = costsOf(costHands(el.dataset.scope)); if (r) openMine('costs', r.top.map((x) => spotKey(x.s))); },
+});
+
+/* ---------- this week: one leak, one drill, five of your hands and one rule for the table. After seven days it compares
+   the number behind the leak with how it was before. */
+const PLAN_DAYS = 7, PLAN_ROUNDS = 3, PLAN_HANDS = 5, PLAN_MIN = 15;
+const seatPhrase = (seat) => seatIn(seat);
+/** For each finding: the drill, the rule, and the number to watch. count turns a hand into yes/no answers. */
+function planParts(key, dir) {
+  const [k, seat] = key.split('|');
+  const rfiAt = (h, f) => f.rfiChance && POS_GROUP[heroPos(h)] === seat;
+  const P = {
+    rbluff: dir === 'up'
+      ? { drill: 'river', rule: 'Once a session, when you have nothing on the river and they’ve looked weak all hand, bet it.', num: 'River bets with no pair', unit: 'river bet', up: true }
+      : { drill: 'river', rule: 'Before you bet the river with no pair, name three hands they’d fold. If you can’t, check.', num: 'River bets with no pair', unit: 'river bet' },
+    rcall: dir === 'down'
+      ? { drill: 'range', rule: 'When you have a pair on the river, work out the price before you fold.', num: 'River bets you fold to', unit: 'river bet faced' }
+      : { drill: 'range', rule: 'Before you call the river, work out the price and name a bluff they could have. No bluff, no call.', num: 'River calls you win', unit: 'river call', up: true },
+    rvalue: { drill: 'river', rule: 'Top pair or better on the river and nobody has bet: bet, unless you can say why not.', num: 'Strong hands you bet on the river', unit: 'chance', up: true },
+    air: { drill: 'ft', rule: 'No pair, no draw and two or more players still in: check.', num: 'Flop and turn bets with nothing', unit: 'bet' },
+    limp: { drill: 'open', rule: 'Folded to you: raise or fold, never just call.', num: 'Open limps', unit: 'chance' },
+    loose: { drill: 'open', seat, rule: `${seat ? capFirst(seatPhrase(seat)) : ''}, if the chart folds it, fold it, however good it looks.`, num: 'Opens the chart folds', unit: 'chance' },
+    tight: { drill: 'open', seat, rule: `Folded to you ${seat ? seatPhrase(seat) : ''}: if the chart raises it, raise it.`, num: 'Folds the chart opens', unit: 'chance' },
+    callwide: { drill: 'vs', rule: 'Facing a raise, call only what the chart calls. If you’re not sure, fold.', num: 'Calls the chart folds', unit: 'raise faced' },
+  }[k];
+  if (!P) return { drill: 'range', rule: 'Before every big call, say the price out loud: what you need to win, and whether you do.', num: null, count: () => [] };
+  const count = {
+    rbluff: (h, f) => (f.rvBet ? [f.rvBet.str === 'weak'] : []),
+    rcall: dir === 'down' ? (h, f) => (f.rvFace ? [f.rvFace.act === 'f'] : []) : (h, f) => (f.rvFace && f.rvFace.act === 'c' ? [f.rvFace.won] : []),
+    rvalue: (h, f) => (f.rvStrongChance ? [f.rvStrongBet] : []),
+    air: (h, f) => f.ftBets.map((b) => b.str === 'air'),
+    limp: (h, f) => (f.rfiChance ? [f.limp] : []),
+    loose: (h, f) => (rfiAt(h, f) ? [f.rfi && !chartSet(seat).has(handClass(h))] : []),
+    tight: (h, f) => (rfiAt(h, f) ? [!f.rfi && !f.limp && chartSet(seat).has(handClass(h))] : []),
+    callwide: (h, f) => { const me = POS_GROUP[heroPos(h)], from = POS_GROUP[f.vsOpenFrom]; return f.vsOpen && vsChart(me, from) ? [f.vsOpen === 'c' && vsAnswer(me, from, handClass(h)) === 'f'] : []; },
+  }[k];
+  return { ...P, count };
+}
+const PLAN_DRILLS = {
+  river: { kind: 'mine', name: 'Your own hands, river spots', open: () => openMine('river') },
+  ft: { kind: 'mine', name: 'Your own hands, flop and turn', open: () => openMine('ft') },
+  range: { kind: 'range', name: 'Range trainer', open: () => openRangeTrainer() },
+  open: { kind: 'open', name: 'Preflop trainer', open: (seat) => openDrill('open', seat || 'all') },
+  vs: { kind: 'vs', name: 'Facing a raise', open: () => openDrill('vs') },
+};
+const planDir = (c) => (c.key === 'rcall' ? (c.track && c.track.stat === 'rfold' ? 'down' : 'up') : c.track && c.track.dir === 'up' ? 'up' : 'down');
+/** The leaks a week could be about, worst first. A leak you've just spent two weeks on goes to the back. */
+function planChoices() {
+  const leaks = handLeaks(nlLinked()).filter((c) => !c.good), last = DB.plans.slice(-2);
+  const tired = last.length === 2 && last[0].key === last[1].key ? last[0].key : null;
+  return leaks.sort((a, b) => Number(a.key === tired) - Number(b.key === tired));
+}
+function planHands(ids) {
+  const recs = nlLinked(), want = ids ? new Set(ids) : null;
+  const list = want ? recs.filter((h) => want.has(h.id)) : recs.filter((h) => heroFacts(h).sawFlop);
+  // recent hands first choice, then the ones that lost most
+  const from = Date.now() - 60 * 864e5, recent = list.filter((h) => h.ms >= from), pool = recent.length >= PLAN_HANDS ? recent : list;
+  return pool.slice().sort((a, b) => a.net / (a.bb || 1) - b.net / (b.bb || 1)).slice(0, PLAN_HANDS).map((h) => h.id);
+}
+function activePlan() { const p = DB.plans[DB.plans.length - 1]; return p && !p.ended ? p : null; }
+function planStart() {
+  const cs = planChoices(), c = cs.length ? cs[(UI.planPick || 0) % cs.length] : null;
+  DB.plans.push(cleanPlan({ id: uid('w'), key: c ? c.key : 'none', title: c ? c.title : 'Sharpen your big calls', dir: c ? planDir(c) : 'down', start: Date.now(), ids: planHands(c ? c.ids : null), seen: [] }));
+  DB.plans = DB.plans.slice(-60);
+  UI.planPick = 0;
+}
+function planState(p) {
+  const parts = planParts(p.key, p.dir), list = nlLinked(), end = p.start + PLAN_DAYS * 864e5;
+  const tally = (hs) => { const xs = hs.flatMap((h) => parts.count(h, heroFacts(h))); return [xs.filter(Boolean).length, xs.length]; };
+  const before = tally(list.filter((h) => h.ms < p.start)), since = tally(list.filter((h) => h.ms >= p.start && h.ms < end));
+  const rounds = DB.drills.rounds.filter((r) => r.kind === PLAN_DRILLS[parts.drill].kind && r.ms >= p.start && r.ms < Math.max(end, p.ended || 0)).length;
+  const have = new Set(list.map((h) => h.id)), ids = p.ids.filter((id) => have.has(id));
+  const over = Date.now() >= end, day = clamp(Math.floor((Date.now() - p.start) / 864e5) + 1, 1, PLAN_DAYS);
+  return { parts, before, since, rounds, ids, seen: ids.filter((id) => p.seen.includes(id)).length, over, day, end };
+}
+/** Did the number move? Needs at least 15 chances this week, and a gap bigger than luck usually makes: 3 points and one standard error. */
+function planVerdict(st) {
+  const { parts, before: [a, n], since: [b, m] } = st;
+  if (!parts.num || !n) return null;
+  if (m < PLAN_MIN) return { k: 'few', t: m ? `Only ${plural(m, parts.unit)} this week, too few to judge.` : 'No hands from this week yet. Import them to see if it moved.' };
+  const p = (a + b) / (n + m), gap = Math.max(3, 100 * Math.sqrt(p * (1 - p) * (1 / n + 1 / m)));
+  const d = ((b / m) - (a / n)) * 100 * (parts.up ? 1 : -1);
+  return d >= gap ? { k: 'good', t: 'Moving the right way.' } : d <= -gap ? { k: 'bad', t: 'Moving the wrong way.' } : { k: 'same', t: 'No clear change.' };
+}
+const planPct = ([a, n]) => (n ? `${pctInt(a / n)}%` : '–');
+function planNumberHTML(st) {
+  if (!st.parts.num) return '';
+  const v = planVerdict(st);
+  return `<div class="wk-num"><p class="set-sub">${esc(st.parts.num)}</p><div class="wk-nums"><span><b>${planPct(st.before)}</b><small>Before</small></span><span><b class="${v && v.k === 'good' ? 'gold' : ''}">${planPct(st.since)}</b><small>This week</small></span></div>
+    <p class="help">${v ? esc(v.t) : ''} The aim is ${st.parts.up ? 'higher' : 'lower'}.${v && ['good', 'bad', 'same'].includes(v.k) ? ' One week is a small sample, so read it as a hint.' : ''}</p></div>`;
+}
+const tick = (on) => `<span class="wk-tick${on ? ' on' : ''}" aria-hidden="true">${on ? '<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</span>`;
+function planHTML() {
+  if (!nlLinked().length) return '';
+  const p = activePlan();
+  if (!p) {
+    const cs = planChoices(), c = cs.length ? cs[(UI.planPick || 0) % cs.length] : null, parts = planParts(c ? c.key : 'none', c ? planDir(c) : 'down');
+    return `<section class="sec week"><div class="sec-h"><h2>This week</h2></div><div class="wk-card">
+      <p class="wk-title">${esc(c ? c.title : 'Sharpen your big calls')}</p>
+      <p class="help">${c ? esc(c.text) : 'No clear leaks in your hands, so this week is about pricing your calls.'}</p>
+      <p class="wk-what">${esc(PLAN_DRILLS[parts.drill].name)}, ${PLAN_HANDS} of your hands and one rule for the table. In a week you see if it moved.</p>
+      <button type="button" class="btn primary" data-act="plan-start">Start this week</button>
+      ${cs.length > 1 ? '<button type="button" class="btn quiet" data-act="plan-other">Pick a different leak</button>' : ''}</div>${lastPlanHTML()}</section>`;
+  }
+  const st = planState(p), D = PLAN_DRILLS[st.parts.drill], drilled = st.rounds >= PLAN_ROUNDS, read = st.ids.length > 0 && st.seen >= st.ids.length;
+  return `<section class="sec week"><div class="sec-h"><h2>This week</h2><span class="wk-day">${st.over ? 'Week’s up' : `Day ${st.day} of ${PLAN_DAYS}`}</span></div><div class="wk-card">
+    <p class="wk-title">${esc(p.title)}</p>
+    <blockquote class="wk-rule"><small>Your rule at the table</small>${esc(st.parts.rule)}</blockquote>
+    <button type="button" class="wk-row" data-act="plan-drill">${tick(drilled)}<span><b>${esc(D.name)}</b><small>${Math.min(st.rounds, PLAN_ROUNDS)} of ${PLAN_ROUNDS} rounds</small></span>${ICON.next}</button>
+    ${st.ids.length ? `<button type="button" class="wk-row" data-act="plan-hands">${tick(read)}<span><b>${st.ids.length === 1 ? 'One hand' : `${st.ids.length} hands`} to review</b><small>${st.seen} of ${st.ids.length} opened</small></span>${ICON.next}</button>` : ''}
+    ${planNumberHTML(st)}
+    ${st.over ? '<button type="button" class="btn primary" data-act="plan-next">Plan the next week</button>' : '<button type="button" class="btn quiet" data-act="plan-stop">Stop this plan</button>'}</div></section>`;
+}
+/** What came of the last week you finished. */
+function lastPlanHTML() {
+  const p = DB.plans[DB.plans.length - 1];
+  if (!p || !p.ended) return '';
+  const st = planState(p), v = planVerdict(st);
+  return `<p class="help wk-last">Last plan: ${esc(p.title.charAt(0).toLowerCase() + p.title.slice(1))}. ${st.parts.num ? `${esc(st.parts.num)}: ${planPct(st.before)} before, ${planPct(st.since)} that week. ${v && v.k !== 'few' ? esc(v.t) : 'Too few chances to judge.'}` : ''}</p>`;
+}
+function planTodo() {
+  const p = HANDS && HANDS.length ? activePlan() : null;
+  if (!p) return null;
+  const st = planState(p);
+  if (st.over) return ['This week', 'Your week is up: see if it moved', p.title];
+  const left = [st.rounds < PLAN_ROUNDS ? plural(PLAN_ROUNDS - st.rounds, 'round') + ' of practice' : null, st.seen < st.ids.length ? `${plural(st.ids.length - st.seen, 'hand')} to review` : null].filter(Boolean);
+  return ['This week', p.title, left.length ? `Day ${st.day}: ${left.join(', ')} left` : `Day ${st.day}: all done, now keep to your rule`];
+}
+function planHandsBody() {
+  const p = activePlan();
+  if (!p) return '';
+  const recs = new Map(HANDS.map((h) => [h.id, h])), st = planState(p), rt = handRater(linkedHands());
+  return st.ids.map((id) => `<div class="wk-hand${p.seen.includes(id) ? ' seen' : ''}" data-plan-hand="${esc(id)}">${handRowHTML(recs.get(id), rt, st.ids)}</div>`).join('');
+}
+Object.assign(ACTIONS, {
+  'plan-start': () => { planStart(); save(); render(); toast('This week’s plan is set'); },
+  'plan-other': () => { UI.planPick = (UI.planPick || 0) + 1; render(); },
+  'plan-drill': () => { const p = activePlan(); if (p) { const parts = planParts(p.key, p.dir); PLAN_DRILLS[parts.drill].open(parts.seat); } },
+  'plan-hands': () => openSheet({ title: 'Hands to review', tall: true, body: `<p class="help" style="margin:0 0 10px">Hands behind this leak that lost the most. In each one, find the moment your rule would have changed.</p><div class="hh-list" data-plan-hands>${planHandsBody()}</div>` }),
+  'plan-next': () => { const p = activePlan(); if (p) { p.ended = Date.now(); save(); render(); } },
+  'plan-stop': async () => {
+    const k = await dialog({ title: 'Stop this plan?', text: 'You can start another one straight away. Your practice and hands stay.', buttons: [['cancel', 'Keep going'], ['ok', 'Stop it', 'danger']] });
+    const p = activePlan();
+    if (k !== 'ok' || !p) return;
+    DB.plans.pop(); save(); render();
+  },
+});
+// opening one of the plan's hands ticks it off
+document.addEventListener('click', (e) => {
+  const w = e.target.closest && e.target.closest('[data-plan-hand]'), p = w && activePlan();
+  if (!p || p.seen.includes(w.dataset.planHand)) return;
+  p.seen.push(w.dataset.planHand); save(); w.classList.add('seen'); render();
+}, true);
 
 /* ---------- start (last, so every module above has loaded) */
 init();
