@@ -35,7 +35,8 @@ and your sessions are stored only on your phone.
 - Copied hands: the Unibet phone app only copies one hand at a time, so one tap adds each copied hand to a pile that's kept until you import it in one go
 - Imported hands are kept for your own analysis: results by seat with VPIP and PFR, a starting-hand grid, an all-in luck graph that compares what you won with what your all-ins were worth, your biggest hands, and a hand replayer. Other players appear only as seats, never by name
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
-- A black, ivory and gold look with clear Manrope figures and Bodoni headings, plus a light version under Settings → Appearance
+- A black, ivory and gold look with clear Manrope figures and Bodoni headings, plus a light version under Settings → Appearance, with hands played on a felt table
+- Animations that answer what you do: cards turn over, bets slide to the pot, graphs draw, numbers roll, and sheets pull down to close. They follow your phone's Reduce Motion setting and can be turned off in Settings → Appearance
 
 ## Finding your way around
 
