@@ -12,6 +12,7 @@ and your sessions are stored only on your phone.
 - A focus rating for each session, a leak finder that spots what costs you money, and a variance simulator
 - A study log that sits next to your results month by month
 - Your bankroll split between cash and each site, with rakeback and moves between sites
+- Log any amount in pounds, dollars or euros; totals stay in pounds, using the European Central Bank's daily rate from the day you played (fetched from the free Frankfurter API)
 - Hand notes with a card picker, bankroll tracking, goals, backups and a shareable graph image
 
 ## Put it on your iPhone

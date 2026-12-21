@@ -949,6 +949,16 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 .sign-btn { height: 48px; border-radius: 10px; background: var(--seg); font-size: 20px; font-weight: 600; }
 .chart .ln.quiet { stroke-width: 1.1; }
 
+/* ---------- pounds, dollars and euros */
+.cur-seg button { font-size: 15px; }
+.samt small { display: block; margin-top: 1px; text-align: right; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.rp-r { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.rp-r small { margin-top: 4px; font-size: 14px; font-weight: 560; color: var(--ink-2); }
+.rp-r small:empty { display: none; }
+.fx-mini { font-size: 15px; color: var(--ink-2); }
+.fx-rate { font-variant-numeric: tabular-nums; font-weight: 680; }
+@media (max-width: 389px) { .cur-seg button { font-size: 13.5px; padding: 0 4px; } }
+
 </style>
 </head>
 <body>
@@ -964,7 +974,7 @@ table.vs { width: 100%; border-collapse: collapse; margin-top: 10px; font-varian
 (function () {
 'use strict';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -980,6 +990,13 @@ const CURRENCIES = [
   ['NOK', 'Norwegian krone'], ['DKK', 'Danish krone'], ['PLN', 'Polish zloty'], ['CZK', 'Czech koruna'],
   ['HUF', 'Hungarian forint'], ['JPY', 'Japanese yen'], ['INR', 'Indian rupee'], ['ZAR', 'South African rand'],
 ];
+/** You can log anything in these; totals are always in the main currency. */
+const FX_CURS = ['GBP', 'USD', 'EUR'];
+const CUR_WORD = { GBP: 'Pounds', USD: 'Dollars', EUR: 'Euros' };
+const NARROW = new Set(FX_CURS); // shown as £, $ and € (other currencies keep their full symbol, like CA$)
+/** Built-in rates in pounds, from the European Central Bank's 18 Dec 2026 reference rates, used until the app can fetch new ones. */
+const FX_SEED = { GBP: 1, USD: 0.78146, EUR: 0.83647 };
+const FX_SEED_DATE = '2026-12-18';
 const RANGES = [
   ['all', 'All time', 'all time'], ['month', 'This month', 'this month'], ['30d', 'Last 30 days', 'last 30 days'],
   ['90d', 'Last 90 days', 'last 90 days'], ['ytd', 'This year', 'this year'], ['12m', 'Last 12 months', 'last 12 months'],
@@ -1099,7 +1116,10 @@ function defaultDB() {
     live: null,
     settings: {
       currency: 'GBP',
-      rates: {},
+      rates: { USD: FX_SEED.USD, EUR: FX_SEED.EUR },
+      fxAuto: true,
+      fxAt: null,
+      fxDate: FX_SEED_DATE,
       theme: 'system',
       hide: false,
       defaults: {
@@ -1154,6 +1174,7 @@ function cleanSession(s, baseCur) {
     entrants: numOrNull(s.entrants),
     hands: numOrNull(s.hands),
     focus: [1, 2, 3, 4, 5].includes(Number(s.focus)) ? Number(s.focus) : null,
+    ...cleanFx(s),
     currency: typeof s.currency === 'string' && /^[A-Z]{3}$/.test(s.currency) ? s.currency : baseCur,
     tags: Array.isArray(s.tags) ? s.tags.map((t) => String(t).trim().slice(0, 30)).filter(Boolean).slice(0, 12) : [],
     notes: String(s.notes || '').slice(0, 4000),
@@ -1170,9 +1191,18 @@ function cleanTxn(t, baseCur) {
     currency: typeof t.currency === 'string' && /^[A-Z]{3}$/.test(t.currency) ? t.currency : baseCur,
     account: String(t.account || '').slice(0, 80),
     to: t.type === 'transfer' ? String(t.to || '').slice(0, 80) : '',
+    ...cleanFx(t),
     note: String(t.note || '').slice(0, 300),
     demo: !!t.demo,
   };
+}
+/** The exchange rate an entry was converted at: units of fxBase for 1 of the entry's currency. */
+function cleanFx(x) {
+  const fx = Number(x.fx);
+  return fx > 0 && typeof x.fxBase === 'string' && /^[A-Z]{3}$/.test(x.fxBase) ? { fx, fxBase: x.fxBase } : { fx: null, fxBase: null };
+}
+function seedRate(cur, baseCur) {
+  return FX_SEED[cur] && FX_SEED[baseCur] ? Math.round((FX_SEED[cur] / FX_SEED[baseCur]) * 1e6) / 1e6 : null;
 }
 function cleanStudy(x) {
   if (!x || typeof x !== 'object' || !isFinite(Number(x.ms))) return null;
@@ -1245,6 +1275,9 @@ function normalize(d) {
   const settings = deepMerge(def.settings, d.settings || {});
   if (!/^[A-Z]{3}$/.test(settings.currency)) settings.currency = 'GBP';
   if (!settings.rates || typeof settings.rates !== 'object') settings.rates = {};
+  // pounds, dollars and euros always have a rate, even before the first update
+  FX_CURS.forEach((c) => { if (c !== settings.currency && !(Number(settings.rates[c]) > 0)) { const r = seedRate(c, settings.currency); if (r) settings.rates[c] = r; } });
+  settings.fxAuto = settings.fxAuto !== false;
   const out = {
     v: 1,
     settings,
@@ -1297,8 +1330,11 @@ function nf(cur, o = {}) {
   const k = cur + '|' + JSON.stringify(o);
   let f = NFC.get(k);
   if (!f) {
-    try { f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: cur, ...o }); }
-    catch (e) { f = new Intl.NumberFormat(LOCALE, { ...o, style: 'decimal' }); }
+    try { f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: cur, ...(NARROW.has(cur) ? { currencyDisplay: 'narrowSymbol' } : {}), ...o }); }
+    catch (e) {
+      try { f = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: cur, ...o }); }
+      catch (e2) { f = new Intl.NumberFormat(LOCALE, { ...o, style: 'decimal' }); }
+    }
     NFC.set(k, f);
   }
   return f;
@@ -1336,7 +1372,12 @@ function blind(v, cur) {
 /* ---------- session maths (amounts in the session's own currency unless noted) */
 const costOf = (s) => sum(s.buyIns) + (Number(s.fee) || 0);
 const resultRaw = (s) => (Number(s.cashOut) || 0) - costOf(s);
-const result = (s) => resultRaw(s) * rate(s.currency); // in the main currency
+/** Rate for one entry: the rate locked in on its own day, or today's rate until that's known. */
+function rateFor(x) {
+  if (!x || !x.currency || x.currency === base()) return 1;
+  return x.fx > 0 && x.fxBase === base() ? x.fx : rate(x.currency);
+}
+const result = (s) => resultRaw(s) * rateFor(s); // in the main currency
 const hoursOf = (s) => (s.endMs && s.endMs > s.startMs ? (s.endMs - s.startMs) / HOUR : 0);
 const gameShort = (g) => GAME_SHORT[g] || g;
 const isTour = (s) => s.format !== 'cash';
@@ -1370,7 +1411,7 @@ function describe(s) {
     if (s.position > 0) t += `, ${ordinal(s.position)}${s.entrants ? ' of ' + s.entrants : ''}`;
     else t += `, ${stakesLabel(s).replace(/ (tournament|sit & go)$/, '')}`;
   }
-  if (s.currency && s.currency !== base()) t += ` (${s.currency})`;
+  if (s.currency && s.currency !== base() && !NARROW.has(s.currency)) t += ` (${s.currency})`;
   return t;
 }
 
@@ -1468,7 +1509,7 @@ function cashStats(list) {
   return {
     n: c.length, profit: sm.profit, hourly: sm.hourly, hours: sm.hours,
     hands, handsN: withHands.length, bb100: hands > 0 ? (bbWon / hands) * 100 : null,
-    avgIn: sum(c.map((s) => sum(s.buyIns) * rate(s.currency))) / c.length,
+    avgIn: sum(c.map((s) => sum(s.buyIns) * rateFor(s))) / c.length,
     rebuyRate: c.filter((s) => s.buyIns.length > 1).length / c.length,
   };
 }
@@ -1476,8 +1517,8 @@ function cashStats(list) {
 function tourneyStats(list) {
   const t = list.filter(isTour);
   if (!t.length) return null;
-  const cost = sum(t.map((s) => costOf(s) * rate(s.currency)));
-  const prizes = sum(t.map((s) => (Number(s.cashOut) || 0) * rate(s.currency)));
+  const cost = sum(t.map((s) => costOf(s) * rateFor(s)));
+  const prizes = sum(t.map((s) => (Number(s.cashOut) || 0) * rateFor(s)));
   const fin = t.filter((s) => s.position > 0 && s.entrants >= s.position);
   return {
     n: t.length,
@@ -1488,7 +1529,7 @@ function tourneyStats(list) {
     itmN: t.filter((s) => s.cashOut > 0).length,
     best: fin.length ? fin.reduce((a, s) => (s.position < a.position || (s.position === a.position && s.entrants > a.entrants) ? s : a)) : null,
     avgPct: fin.length ? sum(fin.map((s) => s.position / s.entrants)) / fin.length : null,
-    biggest: t.reduce((a, s) => (!a || s.cashOut * rate(s.currency) > a.cashOut * rate(a.currency) ? s : a), null),
+    biggest: t.reduce((a, s) => (!a || s.cashOut * rateFor(s) > a.cashOut * rateFor(a) ? s : a), null),
   };
 }
 
@@ -1629,7 +1670,7 @@ function bankrollCalc() {
   const events = [];
   DB.sessions.forEach((s) => { if (s.startMs >= startMs) events.push({ ms: s.endMs || s.startMs, v: result(s), s }); });
   // moving money between sites doesn't change the bankroll, so it isn't an event here
-  DB.txns.forEach((t) => { if (t.ms >= startMs && t.type !== 'transfer') events.push({ ms: t.ms, v: (t.type === 'withdrawal' ? -1 : 1) * t.amount * rate(t.currency), t }); });
+  DB.txns.forEach((t) => { if (t.ms >= startMs && t.type !== 'transfer') events.push({ ms: t.ms, v: (t.type === 'withdrawal' ? -1 : 1) * t.amount * rateFor(t), t }); });
   events.sort((a, b) => a.ms - b.ms);
   let cur = startAmt;
   const firstX = isFinite(startMs) ? startMs : events.length ? events[0].ms - 60000 : Date.now();
@@ -2076,7 +2117,7 @@ function sessionRow(s) {
     <span class="smain"><span class="stitle"><span class="st-t">${esc(s.venue || WHERE_NAME[s.where] + ' game')}</span>${s.demo ? '<span class="badge">Sample</span>' : ''}</span>
       <span class="ssub">${esc(describe(s))}${h ? ', ' + fmtDur(h) : ''}</span>
       <span class="sr">${esc(DF.dmy.format(s.startMs))}</span></span>
-    <span class="samt ${pol(r)}">${esc(money(r, { sign: true }))}</span></button>`;
+    <span class="samt ${pol(r)}">${esc(money(r, { sign: true }))}${s.currency !== base() ? `<small>${esc(money(resultRaw(s), { sign: true, cur: s.currency }))}</small>` : ''}</span></button>`;
 }
 function kvHTML(items, cls = '') {
   return `<dl class="kv ${cls}">${items.filter(Boolean).map(([k, v, small, c]) => `<div><dt>${esc(k)}</dt><dd class="${c || ''}">${esc(v)}${small ? `<small>${esc(small)}</small>` : ''}</dd></div>`).join('')}</dl>`;
@@ -2376,7 +2417,7 @@ function bankrollHTML() {
   </section>
   <section class="sec"><div class="sec-h"><h2>Deposits, withdrawals and rakeback</h2></div>
     <p class="sec-note">Money you add to or take out of your bankroll, rakeback you earn, and money you move between sites.</p>
-    ${txns.map((t) => `<button class="srow" data-act="edit-txn" data-id="${esc(t.id)}"><span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(t.ms)}</span><span class="sw">${DF.mon.format(t.ms)}</span></span><span class="smain"><span class="stitle"><span class="st-t">${esc(txnLabel(t))}</span>${t.demo ? '<span class="badge">Sample</span>' : ''}</span><span class="ssub">${esc(t.note || DF.dmy.format(t.ms))}</span></span><span class="samt ${t.type === 'transfer' ? 'mute' : pol(txnSigned(t))}">${esc(t.type === 'transfer' ? money(t.amount, { cur: t.currency }) : money(txnSigned(t), { sign: true, cur: t.currency }))}</span></button>`).join('')}
+    ${txns.map((t) => `<button class="srow" data-act="edit-txn" data-id="${esc(t.id)}"><span class="sdate" aria-hidden="true"><span class="sd">${DF.day.format(t.ms)}</span><span class="sw">${DF.mon.format(t.ms)}</span></span><span class="smain"><span class="stitle"><span class="st-t">${esc(txnLabel(t))}</span>${t.demo ? '<span class="badge">Sample</span>' : ''}</span><span class="ssub">${esc(t.note || DF.dmy.format(t.ms))}</span></span><span class="samt ${t.type === 'transfer' ? 'mute' : pol(txnSigned(t))}">${esc(t.type === 'transfer' ? money(t.amount * rateFor(t)) : money(txnSigned(t) * rateFor(t), { sign: true }))}${t.currency !== base() ? `<small>${esc(t.type === 'transfer' ? money(t.amount, { cur: t.currency }) : money(txnSigned(t), { sign: true, cur: t.currency }))}</small>` : ''}</span></button>`).join('')}
     <button class="btn secondary" style="margin-top:16px" data-act="add-txn">${ICON.plus}Add a deposit, withdrawal or rakeback</button>
   </section>`;
 }
@@ -2605,8 +2646,6 @@ function sessionFormHTML(m, mode) {
   const live = mode === 'live-start', edit = mode === 'edit';
   const tour = m.format !== 'cash';
   const cur = m.currency;
-  const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
-  if (!curs.includes(cur)) curs.push(cur);
   const auto = mode === 'new' || live ? ' data-auto="1"' : '';
   return `<form class="form" data-form="${mode}" data-id="${esc(m.id || '')}" data-demo="${m.demo ? 1 : 0}" novalidate>
   <div class="field"><span class="lbl">Where you’re playing</span>${segHTML('where', [['live', 'IRL'], ['online', 'Online']], m.where)}</div>
@@ -2615,6 +2654,7 @@ function sessionFormHTML(m, mode) {
   <div class="field"><span class="lbl" id="f-venue-l" data-lbl-live="Venue" data-lbl-online="Site">${m.where === 'online' ? 'Site' : 'Venue'}</span>
     <div class="chips wrap site-chips" role="group" aria-labelledby="f-venue-l" data-chips="venue">${venueChipsHTML(m.where, m.venue)}</div>
     <input class="in" id="f-venue" data-f="venue" value="${esc(m.venue)}"${auto} aria-labelledby="f-venue-l" autocomplete="off" autocapitalize="words" maxlength="80" placeholder="${m.where === 'online' ? 'Name of the site' : 'Name of the venue'}"${isSiteOf(m.venue, m.where) || !m.venue ? ' hidden' : ''}></div>
+  ${curFieldHTML(cur, auto)}
   <div class="field" data-show="cash"${tour ? ' hidden' : ''}><span class="lbl">Blinds</span>
     <div class="row2">${moneyInput('f-sb', 'sb', m.sb, cur, `aria-label="Small blind" placeholder="Small"${auto}`)}${moneyInput('f-bb', 'bb', m.bb, cur, `aria-label="Big blind" placeholder="Big"${auto}`)}</div>
     <div class="chips" data-chips="stakes">${stakesChipsHTML(m.where, m.venue)}</div>
@@ -2627,13 +2667,12 @@ function sessionFormHTML(m, mode) {
     <div class="field row2" data-show="tour"${tour ? '' : ' hidden'}>
       <div class="field"><label class="lbl" for="f-pos">Finished</label><input class="in" id="f-pos" data-f="position" inputmode="numeric" value="${esc(m.position ?? '')}" placeholder="e.g. 12"></div>
       <div class="field"><label class="lbl" for="f-ent">Players</label><input class="in" id="f-ent" data-f="entrants" inputmode="numeric" value="${esc(m.entrants ?? '')}" placeholder="e.g. 180"></div></div>
-    <div class="result-preview"><span>Result</span><strong class="amt" data-result>—</strong></div>`}
+    <div class="result-preview"><span>Result</span><span class="rp-r"><strong class="amt" data-result>—</strong><small data-result-base></small></span></div>`}
   ${live ? `<div class="field"><label class="lbl" for="f-start">Started at</label><input class="in" type="time" id="f-start" data-f="start" value="${hhmm(Date.now())}"><p class="help">Change this if you sat down a while ago.</p></div>`
     : `<div class="field"><label class="lbl" for="f-date">Date</label><input class="in" type="date" id="f-date" data-f="date" value="${ymd(m.startMs)}"></div>
     <div class="row2"><div class="field"><label class="lbl" for="f-start">Started</label><input class="in" type="time" id="f-start" data-f="start" value="${hhmm(m.startMs)}"></div>
       <div class="field"><label class="lbl" for="f-end">Finished</label><input class="in" type="time" id="f-end" data-f="end" value="${m.endMs ? hhmm(m.endMs) : ''}"></div></div>
     <p class="help" data-dur style="margin:6px 0 18px"></p>`}
-  ${curs.length > 1 ? `<div class="field"><label class="lbl" for="f-cur">Currency</label><select class="in" id="f-cur" data-f="currency"${auto}>${curs.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(cur)}">`}
   ${live ? '' : focusHTML(m.focus)}
   ${live ? '' : `<details class="more"${m.hands || m.tags.length || m.notes ? ' open' : ''}><summary>More details${ICON.chev}</summary>
     <div class="field" data-show="cash"${tour ? ' hidden' : ''}><label class="lbl" for="f-hands">Hands played</label><input class="in" id="f-hands" data-f="hands" inputmode="numeric" value="${esc(m.hands ?? '')}" placeholder="From the poker client"><p class="help">Adds bb/100 to your stats for cash games.</p></div>
@@ -2672,8 +2711,12 @@ function formUpdate(form) {
   if (kind === 'cashout') {
     const co = parseAmount(form.querySelector('[data-f="cashOut"]').value);
     const rp = form.querySelector('[data-result]');
-    if (co != null && isFinite(co)) { const r = co - Number(rp.dataset.total); rp.textContent = money(r, { cur: DB.live.currency, sign: true, mask: false }); rp.className = 'amt ' + pol(r); }
-    else { rp.textContent = '—'; rp.className = 'amt'; }
+    const rb = form.querySelector('[data-result-base]'), lc = DB.live.currency;
+    if (co != null && isFinite(co)) {
+      const r = co - Number(rp.dataset.total);
+      rp.textContent = money(r, { cur: lc, sign: true, mask: false }); rp.className = 'amt ' + pol(r);
+      if (rb) rb.textContent = lc === base() ? '' : `About ${money(r * rate(lc), { sign: true, mask: false })}`;
+    } else { rp.textContent = '—'; rp.className = 'amt'; if (rb) rb.textContent = ''; }
     return;
   }
   if (kind === 'site') { siteFormUpdate(form); return; }
@@ -2694,6 +2737,7 @@ function formUpdate(form) {
   const curEl = form.querySelector('[data-f="currency"]');
   const cur = curEl ? curEl.value : base();
   form.querySelectorAll('[data-cur-sym]').forEach((el) => { el.textContent = curSym(cur); });
+  updateFxNote(form);
   const val = (f) => { const el = form.querySelector(`[data-f="${f}"]`); return el && !el.closest('[hidden]') ? parseAmount(el.value) : null; };
   const ins = [val('buyin0'), ...$$('[data-f="rebuy"]', form).map((el) => parseAmount(el.value))].filter((v) => v > 0);
   const fee = tour ? val('fee') || 0 : 0;
@@ -2703,8 +2747,12 @@ function formUpdate(form) {
   const rp = form.querySelector('[data-result]');
   if (rp) {
     const co = val('cashOut');
-    if (co != null && isFinite(co) && co >= 0) { const r = co - totalIn; rp.textContent = money(r, { cur, sign: true, mask: false }); rp.className = 'amt ' + pol(r); }
-    else { rp.textContent = '—'; rp.className = 'amt'; }
+    const rb = form.querySelector('[data-result-base]');
+    if (co != null && isFinite(co) && co >= 0) {
+      const r = co - totalIn;
+      rp.textContent = money(r, { cur, sign: true, mask: false }); rp.className = 'amt ' + pol(r);
+      if (rb) rb.textContent = cur === base() ? '' : `About ${money(r * rate(cur), { sign: true, mask: false })}`;
+    } else { rp.textContent = '—'; rp.className = 'amt'; if (rb) rb.textContent = ''; }
   }
   const dh = form.querySelector('[data-dur]');
   if (dh) {
@@ -2807,7 +2855,8 @@ function saveSessionForm(form) {
   rememberGame(game);
   const id = form.dataset.id;
   if (!id) rememberSite(s.venue, s.where);
-  const clean = cleanSession({ ...s, id: id || uid(), demo: !!id && form.dataset.demo === '1' }, base());
+  const old = id ? DB.sessions.find((x) => x.id === id) : null;
+  const clean = lockFx(cleanSession({ ...s, id: id || uid(), demo: !!id && form.dataset.demo === '1' }, base()), old);
   if (id) {
     const i = DB.sessions.findIndex((x) => x.id === id);
     if (i >= 0) DB.sessions[i] = clean; else DB.sessions.push(clean);
@@ -2816,6 +2865,7 @@ function saveSessionForm(form) {
   closeAllSheets();
   render();
   toast(id ? 'Changes saved' : `Session saved: ${money(result(clean), { sign: true })}`);
+  if (clean.currency !== base() && !clean.fx) syncFx(true);
 }
 async function deleteSession(id) {
   const s = DB.sessions.find((x) => x.id === id);
@@ -2862,7 +2912,7 @@ function liveBodyHTML() {
   const asSession = { ...L, buyIns: L.buyIns.map((b) => b.amt) };
   return `<div class="live-top"><p class="live-where">${esc(L.venue || WHERE_NAME[L.where] + ' game')}</p><p class="help" style="margin:2px 0 0">${esc(describe(asSession))}</p>
     <p class="live-clock" data-live-timer aria-live="off">${fmtClock(Date.now() - L.startMs)}</p>
-    <p class="live-in">In for <strong>${esc(money(totalIn, { cur: L.currency }))}</strong></p></div>
+    <p class="live-in">In for <strong>${esc(money(totalIn, { cur: L.currency }))}</strong>${L.currency !== base() ? ` <span class="fx-mini">about ${esc(money(totalIn * rate(L.currency)))}</span>` : ''}</p></div>
     <ul class="bi-list">${L.buyIns.map((b, i) => `<li><span>${i === 0 ? 'Buy-in' : word} at ${hhmm(b.ms)}</span><span class="amt">${esc(money(b.amt, { cur: L.currency }))}</span>${i ? `<button class="rb-x" data-act="live-rebuy-remove" data-i="${i}" aria-label="Remove this ${word.toLowerCase()}">${ICON.close}</button>` : ''}</li>`).join('')}</ul>
     <div class="row2">${last > 0 ? `<button class="btn secondary" data-act="live-rebuy" data-amt="${last}">${ICON.plus}${esc(moneyTidy(last, L.currency, false))}</button>` : ''}<button class="btn secondary" data-act="live-rebuy-other"${last > 0 ? '' : ' style="grid-column:1/-1"'}>${last > 0 ? 'Other amount' : 'Add a ' + word.toLowerCase()}</button></div>
     ${liveAlertsHTML(L)}
@@ -2907,7 +2957,7 @@ function cashOutHTML() {
     <p class="help" style="margin:0 0 16px">In for ${esc(money(totalIn, { cur: L.currency, mask: false }))} over ${esc(fmtDur((Date.now() - L.startMs) / HOUR) || 'less than a minute')}.</p>
     <div class="field"><label class="lbl" for="c-co">${tour ? 'Prize won' : 'Cashed out with'}</label>${moneyInput('c-co', 'cashOut', null, L.currency)}<p class="help">${tour ? 'Enter 0 if you didn’t cash.' : 'Count all your chips. Enter 0 if you lost it all.'}</p></div>
     ${tour ? `<div class="field row2"><div class="field"><label class="lbl" for="c-pos">Finished</label><input class="in" id="c-pos" data-f="position" inputmode="numeric" placeholder="e.g. 12"></div><div class="field"><label class="lbl" for="c-ent">Players</label><input class="in" id="c-ent" data-f="entrants" inputmode="numeric" placeholder="e.g. 180"></div></div>` : ''}
-    <div class="result-preview"><span>Result</span><strong class="amt" data-result data-total="${totalIn}">—</strong></div>
+    <div class="result-preview"><span>Result</span><span class="rp-r"><strong class="amt" data-result data-total="${totalIn}">—</strong><small data-result-base></small></span></div>
     <div class="field"><label class="lbl" for="c-end">Finished at</label><input class="in" type="time" id="c-end" data-f="end" value="${hhmm(Date.now())}"></div>
     ${tour ? '' : '<div class="field"><label class="lbl" for="c-hands">Hands played</label><input class="in" id="c-hands" data-f="hands" inputmode="numeric" placeholder="Optional, from the poker client"></div>'}
     ${focusHTML(null)}
@@ -2954,7 +3004,7 @@ function saveCashOut(form) {
   }
   const tags = [...new Set(q('tags').value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 12);
   const focus = Number(q('focus').value) || null;
-  const s = cleanSession({ ...L, id: L.id || uid(), endMs, buyIns: L.buyIns.map((b) => b.amt), cashOut: round2(co), position, entrants, hands, focus, tags, notes: L.notes || '', demo: false }, base());
+  const s = lockFx(cleanSession({ ...L, id: L.id || uid(), endMs, buyIns: L.buyIns.map((b) => b.amt), cashOut: round2(co), position, entrants, hands, focus, tags, notes: L.notes || '', demo: false }, base()));
   DB.sessions.push(s);
   DB.live = null;
   save();
@@ -3080,9 +3130,6 @@ function saveRules(form) {
 /* ---------- settings */
 function settingsBodyHTML() {
   const st = DB.settings;
-  const others = Object.keys(st.rates).filter((c) => c !== st.currency);
-  const addable = CURRENCIES.filter(([c]) => c !== st.currency && !others.includes(c));
-  const missing = [...new Set([...DB.sessions.map((s) => s.currency), ...DB.txns.map((t) => t.currency)])].filter((c) => c !== st.currency && !(Number(st.rates[c]) > 0));
   const storageText = STORAGE_OK
     ? 'Everything is saved on this phone, inside this app. Nothing is uploaded anywhere.'
     : 'This copy can’t save to your phone. Open the app from your Home Screen icon to keep your data.';
@@ -3092,15 +3139,7 @@ function settingsBodyHTML() {
     <div class="field" style="margin-top:10px"><div class="seg full" role="group" aria-label="Theme">${[['system', 'Match phone'], ['dark', 'Dark'], ['light', 'Light']].map(([v, l]) => `<button type="button" data-act="set-theme" data-v="${v}" aria-pressed="${st.theme === v}">${l}</button>`).join('')}</div></div>
     <div class="set-row"><span>Hide amounts when the app opens<small>Handy if you show your stats to friends. The eye button in the top bar does this too.</small></span><button type="button" class="chip" data-act="set-hide-default" aria-pressed="${!!st.hide}">${st.hide ? 'On' : 'Off'}</button></div>
   </div>
-  <div class="set-group"><h3>Money</h3>
-    <div class="field" style="margin-top:10px"><label class="lbl" for="s-cur">Main currency</label><select class="in" id="s-cur" data-set="currency">${CURRENCIES.map(([c, n]) => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${c}, ${esc(n)}</option>`).join('')}</select><p class="help">Totals, graphs and stats are shown in this currency.</p></div>
-    ${missing.length ? note('warn', `Set an exchange rate for ${missing.join(', ')} so those sessions count correctly. Until then they’re counted one to one.`) : ''}
-    <p class="set-sub">Other currencies</p>
-    ${others.length ? others.map((c) => `<div class="set-row"><span>1 ${c} =</span><div style="display:flex;gap:8px;align-items:center">${moneyInput('', 'x', st.rates[c], st.currency, `data-set="rate" data-cur="${c}" aria-label="Value of 1 ${c} in ${st.currency}"`)}<button type="button" class="rb-x" data-act="cur-remove" data-cur="${c}" aria-label="Remove ${c}">${ICON.close}</button></div></div>`).join('') : '<p class="help" style="margin:0 0 10px">Add one if you play some games in another currency, like USDT online. You type in the exchange rate yourself.</p>'}
-    <div class="row2" style="margin-top:12px"><select class="in" data-new-cur aria-label="Currency to add">${addable.map(([c, n]) => `<option value="${c}">${c}, ${esc(n)}</option>`).join('')}</select>${moneyInput('', 'x', null, st.currency, `data-new-rate aria-label="What 1 unit is worth in ${st.currency}" placeholder="e.g. 0.79"`)}</div>
-    <p class="help">The box on the right is what 1 of that currency is worth in ${esc(st.currency)}.</p>
-    <button type="button" class="btn secondary" style="margin-top:10px" data-act="cur-add">${ICON.plus}Add currency</button>
-  </div>
+  ${moneySettingsHTML()}
   <div class="set-group"><h3>Goals and limits</h3>
     <div class="set-row"><span>Monthly goals and loss limit<small>${[st.goals.profit ? 'Profit ' + money(st.goals.profit, { mask: false }) : '', st.goals.hours ? 'Hours ' + st.goals.hours : '', st.goals.lossLimit ? 'Limit ' + money(st.goals.lossLimit, { mask: false }) : '', st.goals.sessionLimit ? 'Session limit ' + money(st.goals.sessionLimit, { mask: false }) : '', st.goals.sessionHours ? 'Break after ' + st.goals.sessionHours + ' h' : ''].filter(Boolean).join(', ') || 'None set'}</small></span><button type="button" class="chip" data-act="open-goals">Edit</button></div>
     <div class="set-row"><span>Bankroll rules<small>${st.bankroll.cashBuyIns} buy-ins for cash, ${st.bankroll.mttBuyIns} for tournaments</small></span><button type="button" class="chip" data-act="open-rules">Edit</button></div>
@@ -3161,7 +3200,10 @@ function changeBaseCurrency(next) {
   }
   st.rates = rates;
   st.currency = next;
-  toast(toNew ? `Main currency is now ${next}` : `Main currency is now ${next}. Add a rate for ${prev} below.`);
+  FX_CURS.forEach((c) => { if (c !== next && !(Number(st.rates[c]) > 0)) { const r = seedRate(c, next); if (r) st.rates[c] = r; } });
+  st.fxAt = null; // fetch rates against the new main currency
+  toast(`Main currency is now ${next}`);
+  syncFx(true);
 }
 const round6 = (v) => Math.round(v * 1e6) / 1e6;
 
@@ -3247,11 +3289,11 @@ function csvCell(v) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCSV() {
-  const head = ['date', 'start', 'end', 'hours', 'where', 'format', 'game', 'venue', 'small_blind', 'big_blind', 'buy_ins', 'total_buy_in', 'fee', 'cash_out', 'result', 'currency', `result_${base()}`, 'position', 'players', 'hands', 'focus', 'tags', 'notes'];
+  const head = ['date', 'start', 'end', 'hours', 'where', 'format', 'game', 'venue', 'small_blind', 'big_blind', 'buy_ins', 'total_buy_in', 'fee', 'cash_out', 'result', 'currency', `result_${base()}`, 'position', 'players', 'hands', 'focus', 'tags', 'notes', `rate_to_${base()}`];
   const rows = DB.sessions.map((s) => [
     ymd(s.startMs), hhmm(s.startMs), s.endMs ? hhmm(s.endMs) : '', hoursOf(s) ? round2(hoursOf(s)) : '', s.where, s.format, s.game, s.venue,
     s.sb ?? '', s.bb ?? '', s.buyIns.join(' + '), round2(sum(s.buyIns)), s.fee || '', s.cashOut, round2(resultRaw(s)), s.currency, round2(result(s)),
-    s.position ?? '', s.entrants ?? '', s.hands ?? '', s.focus ?? '', s.tags.join('; '), s.notes,
+    s.position ?? '', s.entrants ?? '', s.hands ?? '', s.focus ?? '', s.tags.join('; '), s.notes, s.currency === base() ? 1 : round6(rateFor(s)),
   ]);
   const csv = [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
   shareOrDownload(`stacked-sessions-${ymd(Date.now())}.csv`, '\ufeff' + csv, 'text/csv');
@@ -3448,6 +3490,7 @@ const ACTIONS = {
     g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
     const f = el.closest('form');
     if (g.dataset.seg === 'where' && f) onFormWhere(f, el.dataset.v);
+    if (g.dataset.seg === 'currency' && f) { setFormCurrency(f, el.dataset.v); g.dataset.auto = '0'; }
     formUpdate(f);
   },
   'pick-stakes': (el) => {
@@ -3506,16 +3549,6 @@ const ACTIONS = {
   'set-theme': (el) => { DB.settings.theme = el.dataset.v; save(); applyTheme(); render(); refreshSettings(); },
   'set-hide-default': () => { DB.settings.hide = !DB.settings.hide; UI.hide = DB.settings.hide; save(); render(); refreshSettings(); },
   'set-def-where': (el) => { DB.settings.defaults.where = el.dataset.v; save(); refreshSettings(); },
-  'cur-add': (el) => {
-    const sh = el.closest('.sheet');
-    const sel = sh.querySelector('[data-new-cur]'), rateEl = sh.querySelector('[data-new-rate]');
-    const c = sel && sel.value;
-    if (!c) return;
-    const r = parseAmount(rateEl.value);
-    if (r == null || !isFinite(r) || r <= 0) { toast(`Enter what 1 ${c} is worth in ${base()}, like 0.79.`); rateEl.focus(); return; }
-    DB.settings.rates[c] = r;
-    save(); refreshSettings(); render(); toast(`${c} added`);
-  },
   'cur-remove': (el) => {
     const c = el.dataset.cur;
     if (DB.sessions.some((s) => s.currency === c) || DB.txns.some((t) => t.currency === c) || (DB.live && DB.live.currency === c)) { toast(`Some of your entries use ${c}, so it has to stay.`); return; }
@@ -3592,7 +3625,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('storage', (e) => { if (e.key === STORE_KEY) { load(); applyTheme(); render(); } });
 let lastW = window.innerWidth;
 window.addEventListener('resize', debounce(() => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; mountCharts(); } }, 150));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLiveTimers(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { updateLiveTimers(); syncFx(false); } });
 if (darkMQ) {
   const onScheme = () => { if (DB.settings.theme === 'system') applyTheme(); };
   if (darkMQ.addEventListener) darkMQ.addEventListener('change', onScheme); else if (darkMQ.addListener) darkMQ.addListener(onScheme);
@@ -3609,9 +3642,10 @@ function init() {
     navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
   }
   if (STORAGE_OK && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  setTimeout(() => syncFx(false), 1200);
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc() };
+  window.__stacked = { get DB() { return DB; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx };
 }
 
 /* ---------- hand notes */
@@ -4236,7 +4270,7 @@ async function confirmOverLimit(amt) {
   const L = DB.live;
   const lim = Number(DB.settings.goals.sessionLimit);
   if (!L || !(lim > 0)) return true;
-  const after = (liveIn(L) + amt) * rate(L.currency);
+  const after = (liveIn(L) + amt) * rateFor(L);
   if (after <= lim + 0.004) return true;
   const k = await dialog({
     title: 'That’s past your session limit',
@@ -4271,7 +4305,7 @@ function liveAlertsHTML(L) {
   if (!(lim > 0) && !(hrs > 0)) return `<p class="help" style="margin:4px 0 0">Want a warning if a session gets away from you? <button class="link-btn" style="padding:0;font-size:inherit" data-act="open-goals">Set a session limit</button></p>`;
   let h = '';
   if (lim > 0) {
-    const inBase = liveIn(L) * rate(L.currency);
+    const inBase = liveIn(L) * rateFor(L);
     const used = clamp(inBase / lim, 0, 1);
     h += `<div class="meter"><div class="meter-top"><span>Session limit</span><span>${esc(money(inBase))} of ${esc(money(lim))}</span></div><div class="meter-track"><div class="meter-fill${used >= 1 ? ' neg' : ''}" style="width:${(used * 100).toFixed(1)}%"></div></div></div>`;
   }
@@ -4352,8 +4386,8 @@ function applySiteDefaults(form, name) {
   set('sb', d.sb);
   set('bb', d.bb);
   set('buyin0', d.buyIn);
-  const cur = form.querySelector('select[data-f="currency"]');
-  if (cur && cur.dataset.auto === '1') cur.value = d.currency && [...cur.options].some((o) => o.value === d.currency) ? d.currency : base();
+  const seg = form.querySelector('[data-seg="currency"]');
+  if (seg && seg.dataset.auto === '1') setFormCurrency(form, d.currency && seg.querySelector(`[data-v="${d.currency}"]`) ? d.currency : base());
 }
 function setSite(form, name, explicit) {
   const vin = form.querySelector('[data-f="venue"]');
@@ -4467,7 +4501,7 @@ function siteRowHTML(x, counts) {
   if (x.bb > 0) bits.push((x.sb > 0 ? blind(x.sb, cur) + '/' : '') + blind(x.bb, cur));
   if (x.buyIn > 0) bits.push(moneyTidy(x.buyIn, cur, false) + ' buy-in');
   if (!bits.length) bits.push(n ? 'Stakes from your last session' : 'No stakes set');
-  if (x.currency && x.currency !== base()) bits.push('in ' + x.currency);
+  if (x.currency && x.currency !== base()) bits.push('in ' + curWord(x.currency));
   bits.push(n ? plural(n, 'session') : 'no sessions yet');
   const def = defaultSiteName(x.where) === x.name;
   return `<button type="button" class="site-row" data-act="edit-site" data-k="${esc(siteKey(x.name))}"><span class="sr-main"><span class="sr-name">${esc(x.name)}${def ? '<span class="badge">Default</span>' : ''}</span><small>${esc(bits.join(', '))}</small></span>${ICON.next}</button>`;
@@ -4491,8 +4525,6 @@ function openSiteEditor(key) {
   const m = x || { name: '', where: 'online', sb: null, bb: null, buyIn: null, currency: null };
   const n = x ? siteCounts().get(key) || 0 : 0;
   const isDef = !!x && defaultSiteName(x.where) === x.name;
-  const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
-  if (m.currency && !curs.includes(m.currency)) curs.push(m.currency);
   const cur = m.currency || base();
   const wLabel = (w) => (w === 'online' ? 'online' : 'IRL');
   openSheet({
@@ -4505,7 +4537,7 @@ function openSiteEditor(key) {
       <p class="help" style="margin:-4px 0 12px">Filled in when you pick this site for a new session. Leave them blank to use the stakes from your last session there.</p>
       <div class="row2">${moneyInput('st-sb', 'sb', m.sb, cur, 'aria-label="Small blind" placeholder="Small blind"')}${moneyInput('st-bb', 'bb', m.bb, cur, 'aria-label="Big blind" placeholder="Big blind"')}</div>
       <div class="field" style="margin-top:14px"><label class="lbl" for="st-bi">Buy-in</label>${moneyInput('st-bi', 'buyIn', m.buyIn, cur)}</div>
-      ${curs.length > 1 ? `<div class="field"><label class="lbl" for="st-cur">Currency</label><select class="in" id="st-cur" data-f="currency">${curs.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select><p class="help">New sessions here are logged in this currency.</p></div>` : ''}
+      ${curFieldHTML(cur, '', 'st-cur').replace('<p class="help" data-fx-note', '<p class="help">New sessions here start in this currency.</p><p class="help" data-fx-note')}
       ${isDef ? `<p class="help" data-def-note style="margin:4px 0 20px">New ${wLabel(m.where)} sessions start with this site.</p>`
     : `<div class="set-row" style="margin-bottom:20px"><span data-def-lbl>Start new ${wLabel(m.where)} sessions here</span><button type="button" class="chip" data-act="site-default" data-f="isDefault" aria-pressed="false">Off</button></div>`}
       <button type="button" class="btn primary" data-act="save-site">${x ? 'Save changes' : 'Add site'}</button>
@@ -4521,6 +4553,7 @@ function siteFormUpdate(form) {
   const curEl = form.querySelector('[data-f="currency"]');
   const cur = curEl ? curEl.value : base();
   form.querySelectorAll('[data-cur-sym]').forEach((el) => { el.textContent = curSym(cur); });
+  updateFxNote(form);
 }
 function renameSite(oldName, newName) {
   const k = siteKey(oldName);
@@ -4555,7 +4588,7 @@ function saveSite(form) {
   if (errs.length) return;
   const where = segValue(form, 'swhere');
   const curEl = q('currency');
-  const site = cleanSite({ name, where, sb, bb, buyIn, currency: curEl && curEl.value !== base() ? curEl.value : null });
+  const site = cleanSite({ name, where, sb, bb, buyIn, currency: curEl && curEl.value && curEl.value !== base() ? curEl.value : null });
   const makeDefault = !!form.querySelector('[data-f="isDefault"][aria-pressed="true"]');
   let renamed = 0;
   if (old) {
@@ -4637,7 +4670,7 @@ function placeBalances() {
   DB.sessions.forEach((s) => { if (s.startMs >= startMs) add(placeOfSession(s), result(s), s.currency, resultRaw(s)); });
   DB.txns.forEach((t) => {
     if (t.ms < startMs) return;
-    const v = t.amount * rate(t.currency);
+    const v = t.amount * rateFor(t);
     if (t.type === 'transfer') { add(placeOfAccount(t.account), -v, t.currency, -t.amount); add(placeOfAccount(t.to), v, t.currency, t.amount); return; }
     const sg = t.type === 'withdrawal' ? -1 : 1;
     add(placeOfAccount(t.account), sg * v, t.currency, sg * t.amount);
@@ -4670,7 +4703,7 @@ function bonusTotal() {
   if (f.where === 'live' || f.format !== 'all' || f.game !== 'all') return null;
   const from = rangeStart(f.range);
   const list = DB.txns.filter((t) => t.type === 'bonus' && t.ms >= from && (f.site === 'all' || placeOfAccount(t.account) === f.site));
-  return list.length ? sum(list.map((t) => t.amount * rate(t.currency))) : null;
+  return list.length ? sum(list.map((t) => t.amount * rateFor(t))) : null;
 }
 function txnLabel(t) {
   const at = t.account ? ', ' + t.account : '';
@@ -4701,9 +4734,9 @@ function openTxn(id, type = 'deposit') {
   const t = id ? DB.txns.find((x) => x.id === id) : null;
   if (id && !t) return;
   const site = defaultSiteName('online') || 'Cash';
-  const m = t || { type, amount: null, ms: Date.now(), currency: base(), account: type === 'transfer' ? 'Cash' : site, to: site === 'Cash' ? '' : site, note: '' };
-  const curs = [base(), ...Object.keys(DB.settings.rates).filter((c) => c !== base())];
-  if (!curs.includes(m.currency)) curs.push(m.currency);
+  const acc = type === 'transfer' ? 'Cash' : site;
+  const accSite = findSite(acc);
+  const m = t || { type, amount: null, ms: Date.now(), currency: (accSite && accSite.currency) || base(), account: acc, to: site === 'Cash' ? '' : site, note: '' };
   const help = TXN_HELP[m.type];
   openSheet({
     title: t ? 'Edit entry' : 'Money in or out',
@@ -4711,7 +4744,7 @@ function openTxn(id, type = 'deposit') {
     body: `<form class="form" data-form="txn" data-id="${esc(t ? t.id : '')}" data-last-type="${m.type}" novalidate>
       <div class="field">${segHTML('type', [['deposit', 'Deposit'], ['withdrawal', 'Withdrawal'], ['transfer', 'Move'], ['bonus', 'Rakeback']], m.type)}<p class="help" data-txn-help>${esc(help[1])}</p></div>
       <div class="field"><label class="lbl" for="t-amt">Amount</label>${moneyInput('t-amt', 'amount', m.amount, m.currency)}</div>
-      ${curs.length > 1 ? `<div class="field"><label class="lbl" for="t-cur">Currency</label><select class="in" id="t-cur" data-f="currency">${curs.map((c) => `<option${c === m.currency ? ' selected' : ''}>${c}</option>`).join('')}</select></div>` : `<input type="hidden" data-f="currency" value="${esc(m.currency)}">`}
+      ${curFieldHTML(m.currency, t ? '' : ' data-auto="1"', 't-cur')}
       ${placeFieldHTML('account', help[0], m.account || 'Cash')}
       ${placeFieldHTML('to', 'To', m.to || (placeOfAccount(m.account) === CASH ? site : 'Cash'), m.type !== 'transfer')}
       <div class="field"><label class="lbl" for="t-date">Date</label><input class="in" type="date" id="t-date" data-f="date" value="${ymd(m.ms)}"></div>
@@ -4741,6 +4774,7 @@ function txnFormUpdate(form) {
   const curEl = form.querySelector('[data-f="currency"]');
   const cur = curEl ? curEl.value : base();
   form.querySelectorAll('[data-cur-sym]').forEach((el) => { el.textContent = curSym(cur); });
+  updateFxNote(form);
 }
 function saveTxn(form) {
   const q = (f) => form.querySelector(`[data-f="${f}"]`);
@@ -4756,13 +4790,15 @@ function saveTxn(form) {
   showErrors(form, errs);
   if (errs.length) return;
   const id = form.dataset.id;
-  const t = cleanTxn({ id: id || uid('t'), ms, type, amount: round2(n), currency: q('currency').value, account, to, note: q('note').value.trim() }, base());
+  const old = id ? DB.txns.find((x) => x.id === id) : null;
+  const t = lockFx(cleanTxn({ id: id || uid('t'), ms, type, amount: round2(n), currency: q('currency').value, account, to, note: q('note').value.trim() }, base()), old);
   if (id) { const i = DB.txns.findIndex((x) => x.id === id); if (i >= 0) DB.txns[i] = t; else DB.txns.push(t); }
   else DB.txns.push(t);
   save();
   closeAllSheets();
   render();
   toast({ deposit: 'Deposit saved', withdrawal: 'Withdrawal saved', transfer: 'Move saved', bonus: 'Rakeback saved' }[t.type]);
+  if (t.currency !== base() && !t.fx) syncFx(true);
 }
 
 Object.assign(ACTIONS, {
@@ -4773,6 +4809,13 @@ Object.assign(ACTIONS, {
     f.querySelectorAll(`[data-place="${g}"] .chip`).forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
     const host = el.closest('.field');
     if (host && host.classList.contains('has-err')) { host.classList.remove('has-err'); const e = host.querySelector('.err'); if (e) e.remove(); }
+    // a site that you play in dollars or euros brings its currency with it, until you pick one yourself
+    const seg = f.querySelector('[data-seg="currency"]');
+    if (g === 'account' && seg && seg.dataset.auto === '1') {
+      const s = findSite(el.dataset.v);
+      setFormCurrency(f, s && s.currency ? s.currency : base());
+      formUpdate(f);
+    }
   },
 });
 
@@ -5211,6 +5254,142 @@ Object.assign(ACTIONS, {
     simSoon(el.closest('form'));
   },
 });
+
+/* ---------- pounds, dollars and euros
+   Rates are the European Central Bank's daily reference rates, from the free Frankfurter API. Each session
+   and bankroll entry keeps the rate from its own day (fx, in the main currency per unit), so past totals stay
+   put when rates move. An entry logged for an older date gets that day's rate the next time the app is online. */
+const FX_API = 'https://api.frankfurter.dev/v1/';
+function entryCurrencies(extra) {
+  const list = [...new Set([base(), ...FX_CURS])];
+  if (extra && !list.includes(extra)) list.push(extra);
+  return list;
+}
+const curLabel = (c) => `${curSym(c)} ${CUR_WORD[c] || c}`;
+const curWord = (c) => (CUR_WORD[c] || c).toLowerCase();
+function fxNoteText(cur) {
+  if (!cur || cur === base()) return '';
+  return `Totals stay in ${curWord(base())}, at ${curSym(cur)}1 = ${money(rate(cur), { dp: 2, mask: false })}.`;
+}
+function curFieldHTML(cur, auto = '', id = 'f-cur') {
+  return `<div class="field"><span class="lbl" id="${id}-l">Currency</span>
+    <div class="seg full cur-seg" role="group" aria-labelledby="${id}-l" data-seg="currency"${auto}>${entryCurrencies(cur).map((c) => `<button type="button" data-act="fseg" data-v="${c}" aria-pressed="${c === cur}">${esc(curLabel(c))}</button>`).join('')}</div>
+    <input type="hidden" data-f="currency" value="${esc(cur)}">
+    <p class="help" data-fx-note${cur === base() ? ' hidden' : ''}>${esc(fxNoteText(cur))}</p></div>`;
+}
+function setFormCurrency(form, cur) {
+  const seg = form.querySelector('[data-seg="currency"]'), input = form.querySelector('[data-f="currency"]');
+  if (!seg || !input || !seg.querySelector(`[data-v="${cur}"]`)) return;
+  input.value = cur;
+  seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === cur)));
+}
+function updateFxNote(form) {
+  const el = form.querySelector('[data-fx-note]'), input = form.querySelector('[data-f="currency"]');
+  if (!el || !input) return;
+  el.textContent = fxNoteText(input.value);
+  el.hidden = input.value === base();
+}
+/** Lock in the rate for a new or changed entry. Kept as is when its currency and day haven't changed. */
+function lockFx(x, old) {
+  const ms = (e) => (e ? e.startMs ?? e.ms : null);
+  if (!x.currency || x.currency === base()) { x.fx = null; x.fxBase = null; return x; }
+  if (old && old.currency === x.currency && old.fx > 0 && old.fxBase === base() && ymd(ms(old)) === ymd(ms(x))) { x.fx = old.fx; x.fxBase = old.fxBase; return x; }
+  const st = DB.settings;
+  const near = st.fxDate && Math.abs(ms(x) - toMs(st.fxDate, '12:00')) < 4 * DAY;
+  if (!st.fxAuto || near) { x.fx = rate(x.currency); x.fxBase = base(); }
+  else { x.fx = null; x.fxBase = null; } // that day's rate comes in the next time the app is online
+  return x;
+}
+
+async function fxGet(path) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(FX_API + path, { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+let FX_BUSY = false, FX_TRIED = 0;
+/** Fetch today's rates (at most every 6 hours) and fill in the rate for entries that don't have one yet. */
+async function syncFx(force = false) {
+  if (FX_BUSY || (!force && Date.now() - FX_TRIED < 60000)) return 'skip';
+  if (navigator.onLine === false) return 'offline';
+  const st = DB.settings;
+  if (!st.fxAuto) return 'manual';
+  FX_BUSY = true; FX_TRIED = Date.now();
+  let changed = false, ok = true;
+  try {
+    const others = [...new Set([...entryCurrencies(), ...Object.keys(st.rates)])].filter((c) => c !== base());
+    if (force || !st.fxAt || Date.now() - st.fxAt > 6 * HOUR) {
+      const j = await fxGet(`latest?base=${base()}&symbols=${others.join(',')}`);
+      others.forEach((c) => { const v = Number(j.rates && j.rates[c]); if (v > 0) st.rates[c] = Math.round((1 / v) * 1e6) / 1e6; });
+      st.fxAt = Date.now();
+      if (j.date) st.fxDate = j.date;
+      changed = true;
+    }
+    const need = [...DB.sessions, ...DB.txns].filter((x) => x.currency !== base() && !(x.fx > 0 && x.fxBase === base()));
+    if (need.length) {
+      const from = ymd(Math.min(...need.map((x) => x.startMs ?? x.ms)) - 7 * DAY);
+      const curs = [...new Set(need.map((x) => x.currency))];
+      const j = await fxGet(`${from}..?base=${base()}&symbols=${curs.join(',')}`);
+      const days = Object.keys(j.rates || {}).sort();
+      if (days.length) {
+        need.forEach((x) => {
+          const d = ymd(x.startMs ?? x.ms);
+          let lo = 0, hi = days.length - 1, k = 0; // the latest published day on or before the entry's day
+          while (lo <= hi) { const mid = (lo + hi) >> 1; if (days[mid] <= d) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+          const v = Number(j.rates[days[k]] && j.rates[days[k]][x.currency]);
+          if (v > 0) { x.fx = Math.round((1 / v) * 1e6) / 1e6; x.fxBase = base(); changed = true; }
+        });
+      }
+    }
+  } catch (e) {
+    ok = false;
+  } finally {
+    FX_BUSY = false;
+  }
+  if (changed) { save(); render(); refreshSettings(); }
+  return ok ? 'ok' : 'fail';
+}
+
+/* ---------- settings: Money */
+function moneySettingsHTML() {
+  const st = DB.settings;
+  const others = entryCurrencies().filter((c) => c !== st.currency);
+  const legacy = Object.keys(st.rates).filter((c) => c !== st.currency && !others.includes(c));
+  const from = st.fxDate ? DF.dmy.format(toMs(st.fxDate, '12:00')) : null;
+  const status = st.fxAt ? `Last updated ${relDays(st.fxAt)}, with rates from ${from}.` : from ? `Using rates from ${from} until the app can update them.` : '';
+  const rateRow = (c, editable) => editable
+    ? `<div class="set-row"><span>${esc(curSym(c))}1 =</span><div style="display:flex;gap:8px;align-items:center">${moneyInput('', 'x', st.rates[c], st.currency, `data-set="rate" data-cur="${c}" aria-label="Value of 1 ${esc(curWord(c))} in ${esc(curWord(st.currency))}"`)}${legacy.includes(c) ? `<button type="button" class="rb-x" data-act="cur-remove" data-cur="${c}" aria-label="Remove ${c}">${ICON.close}</button>` : ''}</div></div>`
+    : `<div class="set-row"><span>${esc(curSym(c))}1 =</span><strong class="fx-rate">${esc(money(st.rates[c], { dp: 4, mask: false }))}</strong></div>`;
+  return `<div class="set-group"><h3>Money</h3>
+    <div class="field" style="margin-top:10px"><label class="lbl" for="s-cur">Main currency</label><select class="in" id="s-cur" data-set="currency">${CURRENCIES.map(([c, n]) => `<option value="${c}"${c === st.currency ? ' selected' : ''}>${c}, ${esc(n)}</option>`).join('')}</select>
+      <p class="help">Totals, graphs and stats are shown in this currency. You can still log any session or deposit in pounds, dollars or euros.</p></div>
+    <p class="set-sub">Exchange rates</p>
+    ${others.map((c) => rateRow(c, !st.fxAuto)).join('')}
+    ${legacy.map((c) => rateRow(c, true)).join('')}
+    <div class="set-row"><span>Update rates automatically<small>Daily rates from the European Central Bank, fetched when the app is open and online. ${esc(status)}</small></span><button type="button" class="chip" data-act="fx-auto" aria-pressed="${st.fxAuto}">${st.fxAuto ? 'On' : 'Off'}</button></div>
+    ${st.fxAuto ? '<button type="button" class="btn secondary" style="margin-top:14px" data-act="fx-update">Update rates now</button>' : ''}
+    <p class="help" style="margin-top:10px">Each session and deposit keeps the rate from its own day, so past results don’t change when rates move.${st.fxAuto ? '' : ' Type your own rates above. New entries use them.'}</p>
+  </div>`;
+}
+
+Object.assign(ACTIONS, {
+  'fx-auto': () => {
+    DB.settings.fxAuto = !DB.settings.fxAuto;
+    save(); refreshSettings();
+    if (DB.settings.fxAuto) syncFx(true);
+  },
+  'fx-update': async (el) => {
+    el.disabled = true;
+    el.textContent = 'Updating…';
+    const r = await syncFx(true);
+    if (document.contains(el)) { el.disabled = false; el.textContent = 'Update rates now'; }
+    toast(r === 'ok' ? 'Exchange rates updated' : r === 'offline' ? 'You’re offline. Rates will update when you’re back online.' : 'Couldn’t reach the exchange rate service. Try again later.');
+  },
+});
+window.addEventListener('online', () => { if (DB) syncFx(false); });
 
 /* ---------- start (last, so every module above has loaded) */
 init();
