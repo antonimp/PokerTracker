@@ -1493,6 +1493,22 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 .tilt-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .rv-box { padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
 .hero-value[style] { font-size: min(82px, 19vw, calc((min(100vw, 680px) - 42px) / var(--em, 5))); }
+/* ---------- 2.10: lines to know */
+.ln-list { margin: 14px 0 8px; border-top: 1px solid var(--line); }
+.ln-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 12px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.ln-row:active { opacity: 0.6; }
+.ln-row > span { flex: 1; min-width: 0; }
+.ln-row b { display: block; font-size: 16px; font-weight: 600; }
+.ln-row small { font-size: 13.5px; color: var(--ink-2); }
+.ln-row > svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.ln-fit { flex: none; display: inline-block; padding: 3px 9px; border-radius: 8px; background: var(--seg); color: var(--ink-2); font-style: normal; font-size: 12.5px; font-weight: 550; }
+.ln-row .ln-fit { max-width: 84px; text-align: center; line-height: 1.25; }
+.ln-fit.often { color: var(--ink); } .ln-fit.rare { background: var(--loss-wash); color: var(--loss); }
+.ln-rules { margin: 26px 0 18px; } .ln-rules ol { margin: 8px 0 22px; padding-left: 22px; font-size: 16px; line-height: 1.5; } .ln-rules li { margin-bottom: 6px; }
+.ln-lead { margin: 8px 0 16px; font-size: 18px; line-height: 1.4; }
+.ln-block { padding: 14px 0; border-top: 1px solid var(--line); } .ln-block .set-sub, .ln-mine .set-sub { margin: 0 0 6px; } .ln-block p:last-child, .ln-mine p { margin: 0; font-size: 16px; line-height: 1.5; }
+.ln-mine { padding: 14px 0; border-top: 1px solid var(--line); }
+.ln-row .ln-fit, .ln-row .ln-fit.rare { padding: 0; background: none; text-align: right; }
 
 </style>
 </head>
@@ -1510,7 +1526,7 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 (function () {
 'use strict';
 
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1782,11 +1798,11 @@ function cleanReviewItem(x) {
 /** Practice rounds, and the hands you've missed (so they come up again). */
 function cleanDrills(x) {
   const o = x && typeof x === 'object' ? x : {};
-  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot', 'mine', 'range'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
+  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot', 'mine', 'range', 'lines'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
     .map((r) => ({ id: String(r.id || uid('d')).slice(0, 40), kind: r.kind, ms: Number(r.ms), n: Math.round(Number(r.n)), right: clamp(Math.round(Number(r.right) || 0), 0, Math.round(Number(r.n))), secs: Math.max(0, Math.round(Number(r.secs) || 0)), ...(r.kind === 'range' ? { off: clamp(Number(r.off) || 0, 0, 100) } : {}) }))
     .sort((a, b) => a.ms - b.ms).slice(-300);
   const miss = {};
-  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs|mine)\|/.test(k) && k.length < 90 && n > 0) miss[k] = Math.min(9, n); });
+  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs|mine|lines)\|/.test(k) && k.length < 90 && n > 0) miss[k] = Math.min(9, n); });
   return { rounds, miss };
 }
 function cleanPlan(x) {
@@ -4416,7 +4432,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, lineHits, lineRecord, nlLinked: () => nlLinked(), get LINES() { return LINES; }, get LQ() { return LQ; }, get lq() { return UI.lq; }, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -9287,6 +9303,7 @@ const PR_ICON = {
   mine: prIcon('<rect x="4.5" y="6" width="11" height="15" rx="2" transform="rotate(-10 10 13.5)"/><rect x="12.5" y="7" width="11" height="15" rx="2" transform="rotate(8 18 14.5)"/>'),
   range: prIcon('<path d="M4 18.5a10 10 0 0 1 20 0"/><path d="M14 18.5l5-6.5"/><path d="M8 22.5h12"/>'),
   open: prIcon('<circle cx="14" cy="14" r="9.5"/><circle cx="14" cy="14" r="5"/><path d="M14 4.5v4M14 19.5v4M4.5 14h4M19.5 14h4"/>'),
+  lines: prIcon('<path d="M5 21l5-7 4.5 3.5L23 7"/><path d="M17.5 7H23v5.5"/>'),
   vs: prIcon('<path d="M8.5 22V7M4.5 11l4-4 4 4M19.5 6v15M15.5 17l4 4 4-4"/>'),
   odds: prIcon('<path d="M21 7L7 21"/><circle cx="9" cy="9" r="3"/><circle cx="19" cy="19" r="3"/>'),
   pot: prIcon('<ellipse cx="14" cy="8.5" rx="8.5" ry="3.5"/><path d="M5.5 8.5v5.5c0 1.9 3.8 3.5 8.5 3.5s8.5-1.6 8.5-3.5V8.5M5.5 14v5.5c0 1.9 3.8 3.5 8.5 3.5s8.5-1.6 8.5-3.5V14"/>'),
@@ -9300,6 +9317,7 @@ function practiseHTML() {
   return `<section class="sec pr"><div class="sec-h"><h2>Practise</h2></div>
     <div class="pr-grid">${card('mine-open', 'mine', 'Your own hands', 'Real spots from your imports, stopped at your decision')}
       ${card('rt-open', 'range', 'Range trainer', 'Guess how often your hand wins against what they could have')}
+      ${card('lq-open', 'lines', 'Know your lines', 'Bluff or give up, call or fold: the common spots')}
       ${card('drill-open', 'open', 'Preflop trainer', 'Raise or fold from each seat, against the opening chart')}
       ${card('drill-open', 'vs', 'Facing a raise', 'Fold, call or 3-bet when someone raises before you')}
       ${card('odds-open', '', 'Odds calculator', 'Each hand’s chance to win, before or after the flop')}
@@ -9470,7 +9488,7 @@ const PLACES = (() => {
   put(['improve', 'leaks'], ['This week', 'After a big loss', 'Leaks to fix', 'Leak finder']);
   put(['improve', 'review'], ['Costliest decisions', 'Hands to review', 'Saved hands', 'Session reviews']);
   put(['improve', 'practise'], ['Practise']);
-  put(['improve', 'study'], ['Study and results', 'What you studied', 'Log']);
+  put(['improve', 'study'], ['Lines to know', 'Study and results', 'What you studied', 'Log']);
   put(['bankroll'], ['Where your money is', 'Move-up planner', 'Money in and out', 'Expenses']);
   return m;
 })();
@@ -9518,7 +9536,7 @@ function improveHTML() {
   const v = IMPROVE_VIEWS.some(([k]) => k === UI.improveView) ? UI.improveView : 'leaks';
   const seg = `<div class="seg full view-seg" role="group" aria-label="Improve">${IMPROVE_VIEWS.map(([k, t]) => segBtn('improve-view', k, t, v)).join('')}</div>`;
   if (v === 'practise') return seg + practiseHTML();
-  if (v === 'study') return seg + studyHTML();
+  if (v === 'study') return seg + linesHTML() + studyHTML();
   if (v === 'review') return seg + reviewPageHTML();
   return seg + leaksPageHTML();
 }
@@ -10978,6 +10996,220 @@ Object.assign(ACTIONS, {
   'tilt-set': (el) => { DB.settings.tilt = cleanTiltRule({ ...tiltRule(), [el.dataset.k]: Number(el.dataset.v) }); save(); const b = document.querySelector('[data-tilt-rule]'); if (b) b.innerHTML = tiltRuleSheetHTML(); render(); },
 });
 setInterval(tiltWatch, 1000);
+
+/* ---------- lines to know: the common bluffs, how to get paid, and what opponents' lines usually mean at low stakes, each
+   with a hand played out. From your imports: how often each bluff has worked for you. And a quiz on the same spots. */
+const LINE_FIT = { often: 'Works often', some: 'Pick your spots', rare: 'Rarely at low stakes' };
+/** seat and from: who you are and who raised, for the starting hand. bet and pot: the last bet, which the folds needed come from. */
+const LINES = {
+  bluff: [
+    { k: 'steal', t: 'Stealing the blinds', s: 'Raise when everyone folds to you late', fit: 'often', seat: 'Button', role: 'open', hole: 'Kh9h', board: '', story: [['Preflop', 'Everyone folds to you on the button, you raise to 2.5 bb']], bet: 2.5, pot: 1.5,
+      when: 'Everyone has folded and you’re in the cutoff, on the button or in the small blind. There are only a few hands left to get past.', not: 'The blinds call or re-raise a lot. Then stick to hands you’re happy to play after the flop.' },
+    { k: 'threebet', t: 'The 3-bet bluff', s: 'Re-raise with a suited ace', fit: 'some', seat: 'Button', from: 'Cutoff', role: 'tb', hole: 'As5s', board: '', story: [['Preflop', 'The cutoff raises to 2.5 bb, you 3-bet to 7.5 bb on the button']], bet: 7.5, pot: 4,
+      when: 'They raise a lot of hands from late position. Your ace makes it less likely they have aces or ace-king, and a suited hand still plays well if they call.', not: 'They hardly ever fold to a re-raise. Against them, 3-bet only your strong hands.' },
+    { k: 'squeeze', t: 'The squeeze', s: 'Re-raise a raise and a call', fit: 'some', seat: 'Big blind', from: 'Cutoff', role: 'tb', hole: 'Ad4d', board: '', story: [['Preflop', 'The cutoff raises to 2.5 bb, the button calls, you raise to 13 bb from the big blind']], bet: 12, pot: 6.5,
+      when: 'Someone raises light and someone else just calls. The caller would usually have re-raised a great hand, so only the raiser is a worry.', not: 'Either of them calls everything. Go bigger than a normal 3-bet, and only with one caller.' },
+    { k: 'cbet', t: 'The continuation bet', s: 'Raise before the flop, then bet it', fit: 'often', seat: 'Button', role: 'open', hole: 'QsJs', board: 'Kh7c2d', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 1.8 bb into 5.5 bb']], bet: 1.8, pot: 5.5,
+      when: 'One opponent and a dry flop, like one high card and two low ones. They miss most flops, and your raise says you could have the king. A small bet is enough.', not: 'Two or more opponents, or a flop like 9 8 7 that suits the caller better than you.' },
+    { k: 'double', t: 'The second barrel', s: 'Bet the turn again when it helps your story', fit: 'some', seat: 'Button', role: 'open', hole: 'JsTs', board: '8d5c2sAh', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 1.8 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 6 bb into 9.1 bb']], bet: 6, pot: 9.1,
+      when: 'The turn is an ace or king that suits your raise more than their call, or it gives you a draw. The pairs that called the flop now look weak.', not: 'The turn is a small card that changes nothing. Most players who call the flop will call again.' },
+    { k: 'triple', t: 'The third barrel', s: 'Bet all three streets with nothing', fit: 'rare', seat: 'Cutoff', role: 'open', hole: 'JhTh', board: 'Qc9d4s2sAd', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the big blind calls'], ['Flop', 'They check, you bet 2.8 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 7.5 bb into 11.1 bb, they call'], ['River', 'They check, you bet 18 bb into 26.1 bb']], bet: 18, pot: 26.1,
+      when: 'The river is a scary card for them, checking can’t win, and your cards make their calling hands less likely. Here your jack and ten make QJ and QT rarer.', not: 'Nearly always, if they’ve called twice and the river changes nothing. Low-stakes players don’t like folding a pair.' },
+    { k: 'delayed', t: 'The delayed bet', s: 'Check a bad flop, bet the turn', fit: 'often', seat: 'Button', role: 'open', hole: 'AdKc', board: '9s8s7d2h', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'You both check'], ['Turn', 'They check again, you bet 3.7 bb into 5.5 bb']], bet: 3.7, pot: 5.5,
+      when: 'You raised, the flop was better for them so you checked, and now they check a second time. Two checks usually mean they don’t have much.', not: 'The turn finishes an obvious draw, or this player likes to check strong hands twice.' },
+    { k: 'probe', t: 'The probe bet', s: 'Bet the turn after the raiser checks', fit: 'often', seat: 'Big blind', from: 'Button', role: 'call', hole: 'QsTs', board: 'Kd7s3c5s', story: [['Preflop', 'The button raises to 2.5 bb, you call in the big blind'], ['Flop', 'You both check'], ['Turn', 'You bet 3.7 bb into 5.5 bb']], bet: 3.7, pot: 5.5,
+      when: 'They raised before the flop, then checked it back. Most players bet their good hands there, so what’s left is often weak. Even better if you’ve picked up a draw, like here.', not: 'They often check back ace high and then call. Bet only your draws and pairs against them.' },
+    { k: 'float', t: 'The float', s: 'Call the flop to take the pot on the turn', fit: 'some', seat: 'Button', from: 'Hijack', role: 'call', hole: 'AcJc', board: 'Td6c3s2h', story: [['Preflop', 'The hijack raises to 2.5 bb, you call on the button'], ['Flop', 'They bet 2.2 bb into 6.5 bb, you call'], ['Turn', 'They check, you bet 6.5 bb into 10.9 bb']], bet: 6.5, pot: 10.9,
+      when: 'You act last, their flop bet is small, and you have two higher cards or a draw to fall back on. If they check the turn, they’ve usually given up.', not: 'You act first, or they bet the turn as well. Then let it go.' },
+    { k: 'checkraise', t: 'The check-raise with a draw', s: 'Raise the flop when you can still get there', fit: 'some', seat: 'Big blind', from: 'Button', role: 'call', hole: '8h7h', board: '9h6c2h', story: [['Preflop', 'The button raises to 2.5 bb, you call in the big blind'], ['Flop', 'You check, they bet 1.8 bb into 5.5 bb, you raise to 7 bb']], bet: 7, pot: 7.3,
+      when: 'You have a big draw, so you can win two ways: they fold now, or you hit. Because you still win some of the time when called, it pays with fewer folds than this.', not: 'You have nothing at all, or they’re almost all in and won’t fold.' },
+  ],
+  value: [
+    { k: 'v3', t: 'Three bets with top pair', s: 'Where most of your money comes from', seat: 'Cutoff', role: 'open', hole: 'AsKd', board: 'Kc8d4s2h9c', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the big blind calls'], ['Flop', 'They check, you bet 3.7 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 8.5 bb into 12.9 bb, they call'], ['River', 'They check, you bet 18 bb into 29.9 bb']],
+      when: 'Top pair with a good kicker, against someone who calls too much. They call with smaller pairs, so keep betting. This earns more than any bluff.', not: 'They raise, or the board gets to four cards of a flush or straight. Slow down.' },
+    { k: 'vthin', t: 'The small river bet', s: 'A third to half the pot with a decent hand', seat: 'Button', role: 'open', hole: 'AhTh', board: 'Tc7d3s5c2d', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 2.8 bb into 5.5 bb, they call'], ['Turn', 'You both check'], ['River', 'They check, you bet 4.5 bb into 11.1 bb']],
+      when: 'You’re probably ahead, but not by enough for a big bet. A small one gets called by worse pairs that would fold to more.', not: 'You can’t name a worse hand that calls. Then check.' },
+    { k: 'vraise', t: 'Raising a set straight away', s: 'Build the pot while they still like their hand', seat: 'Big blind', from: 'Cutoff', role: 'call', hole: '6s6d', board: 'Kh6c5h', story: [['Preflop', 'The cutoff raises to 2.5 bb, you call in the big blind'], ['Flop', 'You check, they bet 2.8 bb into 5.5 bb, you raise to 9 bb']],
+      when: 'There are draws out there or they could have top pair. Both will pay you now, and a scary turn card could stop them.', not: 'The board is dry and they bluff a lot. Then calling keeps their bluffs in.' },
+    { k: 'vtrap', t: 'The slow-play', s: 'Check a hand nobody can catch', seat: 'Button', role: 'open', hole: 'KcKd', board: 'Kh4s4d9c', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'You both check'], ['Turn', 'They bet 3.5 bb into 5.5 bb, you call']],
+      when: 'Your hand is so strong that they can’t have much, and no turn card hurts you. Give them a chance to bluff or catch something.', not: 'Any time there’s a flush or straight draw. Checking good hands is one of the most common ways to win too little.' },
+    { k: 'vbig', t: 'The big river bet with a monster', s: 'Pot or more when you can’t be beaten', seat: 'Cutoff', role: 'open', hole: 'As9s', board: 'Ks8s4d2c3s', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the big blind calls'], ['Flop', 'They check, you bet 2.8 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 7.5 bb into 11.1 bb, they call'], ['River', 'They check, you bet 30 bb into 26.1 bb']],
+      when: 'You have the best hand, or close to it, and they could have a strong second best, like a smaller flush. Players who love their hand often call a big bet too.', not: 'They probably have one pair. Bet a size that a pair calls.' },
+  ],
+  theirs: [
+    { k: 'traise', t: 'They raise the river', s: 'Two pair or better, nearly always', when: 'Low-stakes players very rarely bluff by raising the river. It’s the most reliable sign of strength there is.', do: 'Fold one pair, even aces.' },
+    { k: 'tturn', t: 'They check, then raise the turn', s: 'A strong hand, often two pair or a set', when: 'They waited for you to put more in first. Now and then it’s a big draw.', do: 'Fold one pair unless the price is very good. Carry on with a big draw or better.' },
+    { k: 'tthree', t: 'They bet big on all three streets', s: 'At least a strong top pair', when: 'Most players slow down with a medium hand. Three big bets say they aren’t worried.', do: 'Fold second pair. With top pair, work out the price first.' },
+    { k: 'tmin', t: 'They make a minimum raise after the flop', s: 'Usually strong, trying to keep you in', when: 'A raise that small doesn’t want you to fold.', do: 'The price is often good enough to call with a draw. Don’t re-raise with one pair.' },
+    { k: 'tlimp', t: 'They limp, then re-raise', s: 'Usually a very big pair', when: 'They called the minimum hoping someone would raise, so they could raise again.', do: 'Fold everything but your best hands.' },
+    { k: 'tdonk', t: 'They bet small into you on the flop', s: 'Often a weak pair or a draw', when: 'They called your raise, then bet first instead of checking to you. A small bet is often trying to see the next card cheaply.', do: 'Raise your good hands. Call with draws and two high cards.' },
+    { k: 'tcheck', t: 'They check twice', s: 'Rarely strong', when: 'With a good hand, most players would have bet by now.', do: 'Bet the turn: that’s the delayed bet or the float.' },
+    { k: 'ttiny', t: 'They make a tiny river bet', s: 'A medium hand that wants a cheap showdown', when: 'They’re worried you’ll bet more, so they set the price themselves.', do: 'Raise your strong hands. Call with most others, because it’s so cheap.' },
+    { k: 'tmiss', t: 'The draw misses and they bet big', s: 'Where bluffs are most likely', when: 'They called along with a draw possible, it missed, and suddenly they bet. Some are good hands, but plenty are busted draws.', do: 'Work out the price, and call more often with a pair that beats a bluff.' },
+  ],
+};
+const LINE_GROUPS = [['bluff', 'Bluffs'], ['value', 'Getting paid'], ['theirs', 'What theirs mean']];
+const LINE_BY = Object.fromEntries(Object.values(LINES).flat().map((l) => [l.k, l]));
+const foldsFor = (bet, pot) => bet / (bet + pot);
+
+/* ---------- your own record with each bluff */
+/** The lines you took in a hand after the flop: which one, on which street, the size, what you held, and whether all folded. */
+function lineHits(rec) {
+  const me = rec.me, hole = cardsOf(rec.cards[me] || ''), board = cardsOf(rec.b1 || '');
+  if (rec.game !== "No-Limit Hold'em" || rec.bomb || rec.b2 || hole.length !== 2 || hole.includes(-1) || board.length < 3 || board.includes(-1)) return [];
+  const f = heroFacts(rec), acts = rec.acts, street = {}, out = [];
+  let st = 0, top = 0, pot = 0, pfr = null;
+  // for each street: did anyone bet, did you bet first, did you call, did you check first, did the raiser bet first
+  const S = [0, 1, 2, 3].map(() => ({ bet: false, open: false, call: false, check: false, by: null, theyChecked: false }));
+  acts.forEach(([s0, s, k, amt], i) => {
+    if (s0 !== st) { st = s0; Object.keys(street).forEach((x) => { street[x] = 0; }); top = 0; }
+    const cur = street[s] || 0, forced = k === 'p' || k === 'd' || k === 'u';
+    const after = k === 'r' ? amt : k === 'u' ? cur - amt : k === 'p' || k === 'c' || k === 'b' || k === 'A' ? cur + amt : cur;
+    const raise = !forced && after > top + 1e-9, owe = top - cur, t = S[st];
+    if (st === 0) { if (raise) pfr = s; } else if (!forced) {
+      const add = (key) => out.push({ k: key, st, s: (after - cur) / pot, kind: comboKind(hole[0], hole[1], board.slice(0, st + 2)),
+        folds: !f.sd && acts.slice(i + 1).every(([x, y, z]) => z === 'u' || (x === st && y !== me && z === 'f')) });
+      if (s === me && raise && board.length >= st + 2 && pot > 0) {
+        if (owe < 1e-9) {
+          if (pfr === me && st === 1) add('cbet');
+          if (pfr === me && st === 2 && S[1].open) add('double');
+          if (pfr === me && st === 3 && S[1].open && S[2].open) add('triple');
+          if (pfr === me && st === 2 && !S[1].bet) add('delayed');
+          if (pfr !== null && pfr !== me && st === 2 && !S[1].bet) add('probe');
+          if (pfr !== null && pfr !== me && st === 2 && S[1].by === pfr && S[1].call && t.theyChecked) add('float');
+        } else if (t.check && st < 3) add('checkraise');
+      }
+      if (raise) { if (!t.bet) { t.bet = true; t.by = s; if (s === me) t.open = true; } }
+      else if (s === me && k === 'c') t.call = true;
+      else if (k === 'x') { if (s === me) t.check = true; else if (s === pfr) t.theyChecked = true; }
+    }
+    pot += k === 'd' ? amt : after - cur; street[s] = after; top = Math.max(top, after);
+  });
+  return out;
+}
+/** Each bluff with no pair in your hands: tries, how many got folds, the folds your sizes needed, and the hands. */
+function lineRecord(list) {
+  const by = {};
+  list.forEach((h) => {
+    lineHits(h).filter((x) => x.kind >= 3).forEach((x) => { const r = by[x.k] || (by[x.k] = { n: 0, folds: 0, need: 0, ids: [] }); r.n++; r.folds += x.folds ? 1 : 0; r.need += x.s / (1 + x.s); if (r.ids[r.ids.length - 1] !== h.id) r.ids.push(h.id); });
+    const f = heroFacts(h);
+    if (f.steal && f.stealChance) { const r = by.steal || (by.steal = { n: 0, folds: 0, need: 0, ids: [] }); r.n++; r.folds += f.openWon ? 1 : 0; r.ids.push(h.id); }
+  });
+  Object.entries(by).forEach(([k, r]) => { r.need = k === 'steal' ? null : r.need / r.n; });
+  return by;
+}
+let LINE_REC = { src: null, by: {} };
+function myLines() { if (LINE_REC.src !== HANDS) LINE_REC = { src: HANDS, by: lineRecord(nlLinked()) }; return LINE_REC.by; }
+const LINE_MIN = 15;
+function lineMineHTML(l) {
+  if (!nlLinked().length || !['steal', 'cbet', 'double', 'triple', 'delayed', 'probe', 'float', 'checkraise'].includes(l.k)) return '';
+  const r = myLines()[l.k], what = l.k === 'steal' ? 'with any hand' : 'with no pair';
+  if (!r) return `<div class="ln-mine"><p class="set-sub">In your hands</p><p class="help">You haven’t done this ${what} in the hands you’ve imported.</p></div>`;
+  const z = r.need != null ? (r.folds / r.n - r.need) / Math.sqrt((r.need * (1 - r.need)) / r.n) : 0;
+  const say = r.n < LINE_MIN ? 'Too few to judge yet.' : r.need == null ? '' : z >= 1 ? 'It’s been working for you.' : z <= -1 ? 'It hasn’t got enough folds to pay by itself.' : 'That’s about break-even by itself.';
+  return `<div class="ln-mine"><p class="set-sub">In your hands</p><p>You’ve done this ${what} ${r.n === 1 ? 'once' : `${r.n.toLocaleString(LOCALE)} times`}, and everyone folded ${r.folds === 0 ? 'none of the time' : `${pctInt(r.folds / r.n)}% of the time`}.${r.need != null ? ` Your sizes needed ${pctInt(r.need)}%.` : ''} ${say}</p>
+    <button type="button" class="link-btn" data-act="line-hands" data-k="${l.k}">See ${r.ids.length === 1 ? 'the hand' : `the ${r.ids.length.toLocaleString(LOCALE)} hands`}</button></div>`;
+}
+
+/* ---------- on screen */
+const lineCards = (l) => { const cs = (x) => pairsOf(x).map((c) => cardHTML(c, 'lg')).join(''); return `<div class="rt-cards"><div><span class="lbl">You</span><span class="rt-row">${cs(l.hole)}</span></div>${l.board ? `<div><span class="lbl">Board</span><span class="rt-row">${cs(l.board)}</span></div>` : ''}</div>`; };
+const lineStory = (st) => `<dl class="mine-story">${st.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t)}</dd></div>`).join('')}</dl>`;
+function linesHTML() {
+  const g = LINE_GROUPS.some(([k]) => k === UI.lineGroup) ? UI.lineGroup : 'bluff';
+  const note = { bluff: 'The bluffs worth knowing, starting before the flop. At low stakes, the early small ones earn more than big river bluffs.', value: 'Low-stakes players call too much, so this is where most of your profit is.', theirs: 'What it usually means when a low-stakes player does this. Not always, so weigh it against what you’ve seen.' }[g];
+  return `<section class="sec lines"><div class="sec-h"><h2>Lines to know</h2></div><p class="sec-note">${note}</p>
+    <div class="chips" role="group" aria-label="Which lines">${LINE_GROUPS.map(([k, t]) => `<button type="button" class="chip" data-act="line-group" data-v="${k}" aria-pressed="${g === k}">${t}</button>`).join('')}</div>
+    <div class="ln-list">${LINES[g].map((l) => `<button type="button" class="ln-row" data-act="line-open" data-k="${l.k}"><span><b>${esc(l.t)}</b><small>${esc(l.s)}</small></span>${l.fit ? `<em class="ln-fit ${l.fit}">${LINE_FIT[l.fit]}</em>` : ''}${ICON.next}</button>`).join('')}</div>
+    ${g === 'bluff' ? `<div class="ln-rules"><p class="set-sub">Before any bluff</p><ol><li>Can this player fold? If they call everything, don’t.</li><li>Is there only one opponent?</li><li>Would you play a strong hand the same way?</li><li>If you check, can you still win? If so, usually check.</li></ol>
+      <p class="set-sub">How often they need to fold</p>${tableHTML(['Your bet', 'Folds needed'], [['A third of the pot', 1 / 3], ['Half the pot', 0.5], ['Two-thirds of the pot', 2 / 3], ['The whole pot', 1], ['One and a half pots', 1.5]].map(([t, s]) => [t, `${pctInt(foldsFor(s, 1))}%`]))}<p class="help">If you have a draw, it pays with fewer folds, because you can still win when they call.</p></div>` : ''}
+    <button type="button" class="btn secondary" data-act="lq-open">Quiz me on these</button></section>`;
+}
+function openLine(k) {
+  const l = LINE_BY[k];
+  if (!l) return;
+  const block = (h, t) => `<div class="ln-block"><p class="set-sub">${h}</p><p>${esc(t)}</p></div>`;
+  const theirs = !l.hole;
+  openSheet({ title: l.t, tall: !theirs, body: `<div class="ln">${l.fit ? `<em class="ln-fit ${l.fit}">${LINE_FIT[l.fit]}</em>` : ''}<p class="ln-lead">${esc(l.s)}.</p>
+    ${theirs ? block('Why', l.when) + block('What to do', l.do) : `${lineCards(l)}${lineStory(l.story)}${block('When it works', l.when)}${block('When not to', l.not)}
+      ${l.fit ? `<div class="ln-block"><p class="set-sub">Folds needed</p><p>You risk ${bbT(l.bet)} to win ${bbT(l.pot)}, so everyone has to fold ${pctInt(foldsFor(l.bet, l.pot))}% of the time for it to pay by itself.</p></div>` : ''}${lineMineHTML(l)}`}</div>` });
+}
+
+/* ---------- the quiz: the same ideas in new hands */
+const LQ_N = 10;
+const LQ = [
+  { id: 'c1', line: 'cbet', seat: 'Button', role: 'open', hole: 'AcQd', board: 'Ks8d3c', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, and the pot is 5.5 bb']], opts: ['Check', 'Bet small'], a: 1, why: 'One opponent, a dry board, and a king that suits your raise. A small bet wins this often enough.' },
+  { id: 'c2', line: 'cbet', seat: 'Cutoff', role: 'open', hole: 'AsQs', board: '9h8h6c', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the button and big blind call'], ['Flop', 'The big blind checks, and the pot is 8 bb']], opts: ['Check', 'Bet'], a: 0, why: 'Two opponents, and a board full of pairs and draws for the hands that call. Someone usually has a piece, so check.' },
+  { id: 'd1', line: 'double', seat: 'Button', role: 'open', hole: 'JcTc', board: '8s4d2cKh', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 1.8 bb into 5.5 bb, they call'], ['Turn', 'They check, and the pot is 9.1 bb']], opts: ['Check', 'Bet again'], a: 1, why: 'The king fits your raise much better than their call. A pair of eights or fours now has a hard decision.' },
+  { id: 'd2', line: 'double', seat: 'Button', role: 'open', hole: 'Ad5d', board: '9s7c4h7h', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 1.8 bb into 5.5 bb, they call'], ['Turn', 'They check, and the pot is 9.1 bb']], opts: ['Check', 'Bet again'], a: 0, why: 'The second seven helps them, not you, and gives a pair no reason to fold. Check, and see the river for free.' },
+  { id: 't1', line: 'triple', seat: 'Button', role: 'open', hole: 'KhJh', board: 'Th6h2c8s3d', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 2.8 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 7.5 bb into 11.1 bb, they call'], ['River', 'They check, and the pot is 26.1 bb']], opts: ['Give up', 'Bet big'], a: 0, why: 'They’ve called twice and the river changes nothing. Your hearts also make it less likely they had the missed flush draw that would fold.' },
+  { id: 's1', line: 'triple', seat: 'Cutoff', role: 'open', hole: '9s9d', board: 'KcJh4d4s2c', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the big blind calls'], ['Flop', 'You both check'], ['Turn', 'You both check'], ['River', 'They check, and the pot is 5.5 bb']], opts: ['Check', 'Bet big'], a: 0, why: 'Your nines may already be the best hand. A big bet folds out everything worse and gets called by kings and jacks. Check and show it down.' },
+  { id: 'p1', line: 'probe', seat: 'Big blind', from: 'Button', role: 'call', hole: 'JsTs', board: 'Ad8s4c2s', story: [['Preflop', 'The button raises to 2.5 bb, you call in the big blind'], ['Flop', 'You both check'], ['Turn', 'You’re first to act, and the pot is 5.5 bb']], opts: ['Check', 'Bet'], a: 1, why: 'The raiser didn’t bet an ace-high flop, so they often don’t have one. You’ve picked up a flush draw as well, so you can win two ways.' },
+  { id: 'e1', line: 'delayed', seat: 'Button', role: 'open', hole: 'AsQc', board: '8c7c6d2s', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'You both check'], ['Turn', 'They check again, and the pot is 5.5 bb']], opts: ['Check', 'Bet'], a: 1, why: 'Checking that flop was right. But they’ve now passed up two chances to bet, so they’re rarely strong.' },
+  { id: 'r1', line: 'checkraise', seat: 'Big blind', from: 'Button', role: 'call', hole: '6s5s', board: '7s4h2s', story: [['Preflop', 'The button raises to 2.5 bb, you call in the big blind'], ['Flop', 'You check, they bet 1.8 bb into 5.5 bb']], opts: ['Fold', 'Raise'], a: 1, why: 'A straight draw and a flush draw together. They fold a lot, and when they don’t you still hit often. Calling is fine too, but folding isn’t.' },
+  { id: 'r2', line: 'checkraise', seat: 'Big blind', from: 'Button', role: 'call', hole: 'KdTc', board: '8c5s2h', story: [['Preflop', 'The button raises to 2.5 bb, you call in the big blind'], ['Flop', 'You check, they bet 3.7 bb into 5.5 bb']], opts: ['Fold', 'Raise as a bluff'], a: 0, why: 'No pair and no draw, and it’s a big bet. If they call your raise you have almost nothing to fall back on.' },
+  { id: 'v1', line: 'v3', seat: 'Cutoff', role: 'open', hole: 'AdKc', board: 'Kh9s5c2d7c', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the big blind calls'], ['Flop', 'They check, you bet 3.7 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 8.5 bb into 12.9 bb, they call'], ['River', 'They check, and the pot is 29.9 bb']], opts: ['Check', 'Bet again'], a: 1, why: 'Top pair with the best kicker, and they’ve only called. Weaker kings and smaller pairs will often pay a third time.' },
+  { id: 'v2', line: 'vthin', seat: 'Button', role: 'open', hole: 'AcJc', board: 'Jd8s3h4c2d', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 2.8 bb into 5.5 bb, they call'], ['Turn', 'You both check'], ['River', 'They check, and the pot is 11.1 bb']], opts: ['Check', 'Bet small'], a: 1, why: 'You’re nearly always ahead when they check twice. A small bet gets paid by eights and weaker jacks.' },
+  { id: 'v3', line: 'vraise', seat: 'Big blind', from: 'Cutoff', role: 'call', hole: '5s5h', board: 'JsTs5c', story: [['Preflop', 'The cutoff raises to 2.5 bb, you call in the big blind'], ['Flop', 'You check, they bet 3.7 bb into 5.5 bb']], opts: ['Just call', 'Raise'], a: 1, why: 'Plenty of draws and top pairs will pay you now. Lots of turn cards would either beat you or stop them calling.' },
+  { id: 'x1', line: 'traise', seat: 'Cutoff', role: 'open', hole: 'AhAc', board: 'Qs8d5cJh2s', story: [['Preflop', 'You raise to 2.5 bb from the cutoff, the big blind calls'], ['Flop', 'They check, you bet 3.7 bb into 5.5 bb, they call'], ['Turn', 'They check, you bet 8.5 bb into 12.9 bb, they call'], ['River', 'They check, you bet 15 bb into 29.9 bb, they raise to 55 bb']], opts: ['Fold', 'Call'], a: 0, why: 'It hurts, but a low-stakes river raise is two pair or better nearly every time. Aces are just one pair.' },
+  { id: 'x2', line: 'tlimp', seat: 'Cutoff', role: 'open', hole: 'AdJs', board: '', story: [['Preflop', 'An early player limps, you raise to 4.5 bb from the cutoff, they re-raise to 16 bb']], opts: ['Fold', 'Call'], a: 0, why: 'Limping and then re-raising is usually a very big pair. AJ is a long way behind that.' },
+  { id: 'x3', line: 'tmiss', seat: 'Button', role: 'open', hole: 'QcJc', board: 'Qh7h3s2d5c', story: [['Preflop', 'You raise to 2.5 bb from the button, the big blind calls'], ['Flop', 'They check, you bet 2.8 bb into 5.5 bb, they call'], ['Turn', 'You both check'], ['River', 'They bet 8 bb into 11.1 bb']], opts: ['Fold', 'Call'], a: 1, why: 'The hearts missed and you showed weakness on the turn, so this is where people bluff. You need to win about 30% of the time, and top pair does.' },
+  { id: 'b1', line: 'steal', seat: 'Button', role: 'open', hole: 'Qd9d', board: '', story: [['Preflop', 'Everyone folds to you on the button']], opts: ['Fold', 'Raise'], a: 1, why: 'Only two hands left to get past, and you’ll act last after the flop. The chart raises it.' },
+];
+const LQ_BY = Object.fromEntries(LQ.map((q) => [q.id, q]));
+function lqStart() {
+  // spots you've missed come first, then a shuffle of the rest
+  const pool = LQ.slice(), order = [];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(drnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  pool.sort((a, b) => (DB.drills.miss[`lines|${b.id}`] ? 1 : 0) - (DB.drills.miss[`lines|${a.id}`] ? 1 : 0));
+  order.push(...pool.slice(0, LQ_N));
+  UI.lq = { qs: order, i: 0, right: 0, picked: null, missed: [], start: Date.now(), finished: false, logged: false };
+}
+function lqAnswer(v) {
+  const d = UI.lq;
+  if (!d || d.picked != null) return;
+  const q = d.qs[d.i], ok = v === q.a, miss = DB.drills.miss, k = `lines|${q.id}`;
+  d.picked = v;
+  if (ok) { d.right++; if (miss[k]) { miss[k]--; if (!miss[k]) delete miss[k]; } } else { d.missed.push(q); miss[k] = Math.min(9, (miss[k] || 0) + 1); }
+  if (d.i + 1 >= d.qs.length) {
+    DB.drills.rounds.push({ id: uid('d'), kind: 'lines', ms: Date.now(), n: d.qs.length, right: d.right, secs: Math.round((Date.now() - d.start) / 1000) });
+    DB.drills.rounds = DB.drills.rounds.slice(-300);
+  }
+  save();
+}
+function lqBodyHTML() {
+  const d = UI.lq, q = d.qs[d.i], done = d.picked != null;
+  return `<div class="tr-progress" aria-label="Question ${d.i + 1} of ${d.qs.length}"><span style="width:${((d.i + (done ? 1 : 0)) / d.qs.length) * 100}%"></span></div>
+    <p class="tr-count">Question ${d.i + 1} of ${d.qs.length}<span>${d.right} right</span></p>${lineCards(q)}${lineStory(q.story)}<p class="tr-prompt">What do you do?</p>
+    <div class="tr-choices n2">${q.opts.map((t, i) => `<button type="button" class="btn secondary tr-choice${!done ? '' : i === q.a ? ' right' : i === d.picked ? ' wrong' : ' dim'}" data-act="lq-answer" data-v="${i}"${done ? ' aria-disabled="true"' : ''}>${esc(t)}</button>`).join('')}</div>
+    ${done ? `<div class="tr-feedback ${d.picked === q.a ? 'ok' : 'no'}" role="status"><strong>${d.picked === q.a ? 'Right.' : 'Not this time.'}</strong> ${esc(q.why)}</div>
+      <button type="button" class="btn primary" data-act="lq-next">${d.i + 1 >= d.qs.length ? 'See how you did' : 'Next'}</button>
+      <button type="button" class="btn quiet" data-act="line-open" data-k="${q.line}">Read about: ${esc(LINE_BY[q.line].t.charAt(0).toLowerCase() + LINE_BY[q.line].t.slice(1))}</button>` : ''}`;
+}
+function lqSummaryHTML() {
+  const d = UI.lq, ks = [...new Set(d.missed.map((q) => q.line))];
+  return `<div class="tr-done"><p class="tr-score">${d.right} <small>of ${d.qs.length}</small></p>
+    ${ks.length ? `<p class="set-sub">Worth reading again</p><div class="ln-list" style="text-align:left">${ks.map((k) => `<button type="button" class="ln-row" data-act="line-open" data-k="${k}"><span><b>${esc(LINE_BY[k].t)}</b><small>${esc(LINE_BY[k].s)}</small></span>${ICON.next}</button>`).join('')}</div>` : '<p class="help">All right.</p>'}
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="lq-again">Practise again</button>
+      ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="lq-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+}
+function refreshLq(top = false) {
+  const host = document.getElementById('lq');
+  if (!host || !UI.lq) return;
+  const was = trainerBefore('lq');
+  host.innerHTML = UI.lq.finished ? lqSummaryHTML() : lqBodyHTML();
+  trainerMotion(host, was);
+  if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
+}
+Object.assign(ACTIONS, {
+  'line-group': (el) => { UI.lineGroup = el.dataset.v; render(); },
+  'line-open': (el) => openLine(el.dataset.k),
+  'line-hands': (el) => { const r = myLines()[el.dataset.k], ids = new Set(r ? r.ids : []); openHandList(LINE_BY[el.dataset.k].t, nlLinked().filter((h) => ids.has(h.id)).reverse(), 'Hands where you played this line.'); },
+  'lq-open': () => { lqStart(); openSheet({ title: 'Know your lines', tall: true, body: `<div id="lq" class="tr">${lqBodyHTML()}</div>` }); },
+  'lq-answer': (el) => { lqAnswer(Number(el.dataset.v)); refreshLq(); },
+  'lq-next': () => { const d = UI.lq; if (!d || d.picked == null) return; if (d.i + 1 >= d.qs.length) d.finished = true; else { d.i++; d.picked = null; } refreshLq(true); if (d.finished) render(); },
+  'lq-again': () => { lqStart(); refreshLq(true); },
+  'lq-log': () => { const d = UI.lq; if (d.logged) return; logPractice(d, `Know your lines: ${d.right} of ${d.qs.length} right.`); refreshLq(); },
+});
 
 /* ---------- start (last, so every module above has loaded) */
 init();
