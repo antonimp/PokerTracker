@@ -1408,6 +1408,34 @@ html[data-theme="light"] .rp-felt { box-shadow: 0 0 0 5px #2B241A, 0 0 0 6px rgb
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 .btn.tall { padding-top: 10px; padding-bottom: 10px; }
 html[data-theme="light"] .pr-card, html[data-theme="light"] .todo-row { box-shadow: inset 0 0 0 1px var(--line), var(--lift); }
+/* ---------- 2.8: tilt breaker */
+.tilt-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; margin-top: 24px; padding: 10px 16px; border-radius: 14px; text-align: left; background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--line-strong), var(--lift); transition: transform 0.18s; }
+.tilt-btn:active { transform: scale(0.98); }
+.tilt-btn > span { flex: 1; min-width: 0; }
+.tilt-btn b { display: block; font-size: 16px; font-weight: 600; }
+.tilt-btn small { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tilt-btn > svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.tilt-btn.on { box-shadow: inset 0 0 0 1.5px var(--up); }
+.tilt-btn.on small { color: var(--up); }
+.tilt-card { margin-bottom: 18px; } .tilt-card .wk-rule { margin-top: 0; } .tilt-card .tilt-btn { margin-top: 12px; }
+.tilt-cost { margin: 16px 0; } .tilt-cost strong { font-weight: 600; } .tilt-cost strong.neg { color: var(--loss); } .tilt-cost strong.pos { color: var(--up); }
+.hh-t.bl-mistake { color: var(--loss); }
+#tilt { position: fixed; inset: 0; z-index: 66; overflow-y: auto; background: radial-gradient(110% 70% at 50% 34%, #15110A 0%, #000000 70%); color: #F5F2EB; outline: none; --ink: #F5F2EB; --ink-2: #B5AFA3; --ink-3: #8A8479; --line: rgba(245, 242, 235, 0.14); --line-strong: rgba(245, 242, 235, 0.3); --up: #D4B06E; --seg: #1B1916; --sheet: #0E0D0B; --raised: #1B1916; --card-bg: #1B1916; }
+.tilt-in { min-height: 100%; max-width: 440px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: center; }
+#tilt h2 { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1.15; }
+.tilt-hide { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; min-height: 44px; padding: 0 12px; color: var(--ink-2); font-size: 16px; }
+.tilt-ring { position: relative; width: min(270px, 72vw); aspect-ratio: 1; margin: 6px auto; display: grid; place-items: center; }
+.tilt-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tilt-ring circle { fill: none; stroke-width: 3; } .tilt-ring .tr-bg { stroke: rgba(245, 242, 235, 0.12); } .tilt-ring .tr-fg { stroke: var(--up); stroke-linecap: round; transition: stroke-dashoffset 0.3s linear; }
+.tilt-breath { position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(212, 176, 110, 0.3), rgba(212, 176, 110, 0.05) 70%); animation: tilt-breath 10s cubic-bezier(0.4, 0, 0.5, 1) infinite; }
+@keyframes tilt-breath { 0%, 100% { transform: scale(0.62); } 40% { transform: scale(1.05); } }
+.tilt-mid { position: relative; } .tilt-mid b { display: block; font-size: 58px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; } .tilt-mid span { font-size: 16px; color: var(--ink-2); }
+.tilt-say { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink-2); } .tilt-say.big { font-size: 19px; color: var(--ink); }
+#tilt .btn { width: 100%; margin: 0; flex: none; } #tilt .btn.secondary { color: var(--ink); } #tilt .btn.quiet { color: var(--ink-2); } #tilt .btn:disabled { opacity: 0.4; }
+.tilt-q p { margin: 0 0 10px; font-size: 18px; } .tilt-q { margin-bottom: 8px; } .tilt-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#tilt .tilt-yn .btn[aria-pressed="true"], #tilt .rate button[aria-pressed="true"] { background: #F5F2EB; color: #000000; }
+.sheet .tilt-btn { margin: 4px 0 6px; }
+[data-bigloss] .hh-row { min-height: 87px; } [data-bigloss] .hh-s { white-space: normal; }
 
 </style>
 </head>
@@ -1425,7 +1453,7 @@ html[data-theme="light"] .pr-card, html[data-theme="light"] .todo-row { box-shad
 (function () {
 'use strict';
 
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1576,11 +1604,14 @@ function defaultDB() {
     drills: { rounds: [], miss: {} },
     plans: [],
     costSeen: null,
+    tilts: [],
+    tiltSeen: null,
     live: null,
     settings: {
       currency: 'GBP',
       rates: { USD: FX_SEED.USD, EUR: FX_SEED.EUR },
       motion: true,
+      tilt: { bb: 50, mins: 10, strikes: 2 },
       fxAuto: true,
       fxAt: null,
       fxDate: FX_SEED_DATE,
@@ -1793,6 +1824,7 @@ function normalize(d) {
   else if (Array.isArray(settings.msSeen)) settings.msSeen = settings.msSeen.map(String).slice(0, 500);
   settings.askReview = settings.askReview !== false;
   settings.motion = settings.motion !== false;
+  settings.tilt = cleanTiltRule(settings.tilt);
   settings.mainGame = typeof settings.mainGame === 'string' && settings.mainGame.trim() ? settings.mainGame.trim().slice(0, 60) : "No-Limit Hold'em";
   const out = {
     v: 1,
@@ -1806,6 +1838,8 @@ function normalize(d) {
     drills: cleanDrills(d.drills),
     plans: Array.isArray(d.plans) ? d.plans.map(cleanPlan).filter(Boolean).sort((a, b) => a.start - b.start).slice(-60) : [],
     costSeen: typeof d.costSeen === 'string' ? d.costSeen.slice(0, 60) : null,
+    tilts: Array.isArray(d.tilts) ? d.tilts.map(cleanTilt).filter(Boolean).sort((a, b) => a.ms - b.ms).slice(-400) : [],
+    tiltSeen: typeof d.tiltSeen === 'string' ? d.tiltSeen.slice(0, 60) : null,
     live: d.live ? cleanLive(d.live, settings.currency) : null,
   };
   out.sessions.sort((a, b) => a.startMs - b.startMs);
@@ -2721,6 +2755,7 @@ function homeHTML() {
     <div class="seg" role="group" aria-label="Horizontal axis">${segBtn('graph-x', 'date', 'Date', gs.x)}${segBtn('graph-x', 'n', 'Sessions', gs.x)}</div>
     <button class="mini-btn icon-only" data-act="toggle-table" data-id="cum" aria-label="${UI.tables.cum ? 'Show as graph' : 'Show as table'}" title="${UI.tables.cum ? 'Show as graph' : 'Show as table'}">${UI.tables.cum ? ICON.chart : ICON.table}</button>
   </div>
+  ${tiltBtnHTML()}
   ${kvHTML([
     ['Sessions won', sm.winRate == null ? '—' : pct(sm.winRate), `${sm.wins} of ${sm.n}`],
     ['Average session', money(sm.avg, { sign: true }), null, pol(sm.avg)],
@@ -3138,6 +3173,7 @@ function openAddMenu() {
       <button class="btn chipred tall" data-act="live-start">Start a live session<span class="sub">Track it as you play, with a timer and rebuys</span></button>
       <button class="btn secondary tall" data-act="add-session">Log a finished session<span class="sub">Add one after you’ve played, IRL or online</span></button>
       ${last ? `<button class="btn secondary tall" data-act="add-like" data-id="${esc(last.id)}">Log another like the last one<span class="sub">${esc((last.venue ? last.venue + ', ' : '') + describe(last))}</span></button>` : ''}
+      ${DB.sessions.length || DB.live ? tiltBtnHTML() : ''}
       <p class="add-h">From your poker sites</p>
       <button class="btn secondary tall" data-act="import-open">Import hand histories<span class="sub">Your sessions and hands from CoinPoker or Unibet files</span></button>
       <button class="btn secondary tall" data-act="pile-add">Add a copied hand<span class="sub">${pileCount() ? `${esc(plural(pileCount(), 'hand'))} waiting to import` : 'For hands copied one at a time in the Unibet app'}</span></button>
@@ -3523,6 +3559,7 @@ function liveBodyHTML() {
     <p class="live-in">In for <strong>${esc(money(totalIn, { cur: L.currency }))}</strong>${L.currency !== base() ? ` <span class="fx-mini">about ${esc(money(totalIn * rate(L.currency)))}</span>` : ''}</p></div>
     <ul class="bi-list">${L.buyIns.map((b, i) => `<li><span>${i === 0 ? 'Buy-in' : word} at ${hhmm(b.ms)}</span><span class="amt">${esc(money(b.amt, { cur: L.currency }))}</span>${i ? `<button class="rb-x" data-act="live-rebuy-remove" data-i="${i}" aria-label="Remove this ${word.toLowerCase()}">${ICON.close}</button>` : ''}</li>`).join('')}</ul>
     <div class="row2">${last > 0 ? `<button class="btn secondary" data-act="live-rebuy" data-amt="${last}">${ICON.plus}${esc(moneyTidy(last, L.currency, false))}</button>` : ''}<button class="btn secondary" data-act="live-rebuy-other"${last > 0 ? '' : ' style="grid-column:1/-1"'}>${last > 0 ? 'Other amount' : 'Add a ' + word.toLowerCase()}</button></div>
+    ${L.format === 'cash' ? tiltBtnHTML() : ''}
     ${liveAlertsHTML(L)}
     <button class="btn secondary" style="margin-top:14px" data-act="hand-add" data-session="live">Save a hand${DB.hands.filter((h) => h.sessionId === L.id).length ? ` (${DB.hands.filter((h) => h.sessionId === L.id).length} saved)` : ''}</button>
     <div class="field" style="margin-top:20px"><label class="lbl" for="l-start">Started at</label><input class="in" type="time" id="l-start" data-live-start value="${hhmm(L.startMs)}"></div>
@@ -3755,6 +3792,7 @@ function settingsBodyHTML() {
   ${moneySettingsHTML()}
   <div class="set-group"><h3>Goals and limits</h3>
     <div class="set-row"><span>Monthly goals and loss limit<small>${[st.goals.profit ? 'Profit ' + money(st.goals.profit, { mask: false }) : '', st.goals.hours ? 'Hours ' + st.goals.hours : '', st.goals.lossLimit ? 'Limit ' + money(st.goals.lossLimit, { mask: false }) : '', st.goals.sessionLimit ? 'Session limit ' + money(st.goals.sessionLimit, { mask: false }) : '', st.goals.sessionHours ? 'Break after ' + st.goals.sessionHours + ' h' : ''].filter(Boolean).join(', ') || 'None set'}</small></span><button type="button" class="chip" data-act="open-goals">Edit</button></div>
+    <div class="set-row"><span>Tilt rule<small>${esc(tiltRuleText())}</small></span><button type="button" class="chip" data-act="tilt-rule">Edit</button></div>
     <div class="set-row"><span>Bankroll rules<small>${st.bankroll.cashBuyIns} buy-ins for cash, ${st.bankroll.mttBuyIns} for tournaments</small></span><button type="button" class="chip" data-act="open-rules">Edit</button></div>
     <div class="set-row"><span>Starting bankroll<small>${st.bankroll.start != null ? money(st.bankroll.start, { mask: false }) : 'Not set'}</small></span><button type="button" class="chip" data-act="open-bankroll-start">Edit</button></div>
   </div>
@@ -3903,6 +3941,8 @@ async function restoreFile(file) {
     const haveD = new Set(DB.drills.rounds.map((x) => x.id));
     DB.drills.rounds = [...DB.drills.rounds, ...incoming.drills.rounds.filter((x) => !haveD.has(x.id))].sort((a, b) => a.ms - b.ms).slice(-300);
     Object.entries(incoming.drills.miss).forEach(([k, v]) => { DB.drills.miss[k] = Math.max(DB.drills.miss[k] || 0, v); });
+    const haveB = new Set(DB.tilts.map((x) => x.id));
+    DB.tilts = [...DB.tilts, ...incoming.tilts.filter((x) => !haveB.has(x.id)).map((x) => ({ ...x, end: x.end || 'left' }))].sort((a, b) => a.ms - b.ms).slice(-400);
     const haveW = new Set(DB.plans.map((x) => x.id));
     DB.plans = [...incoming.plans.filter((x) => !haveW.has(x.id)).map((x) => ({ ...x, ended: x.ended || x.start })), ...DB.plans].slice(-60);
     DB.settings.msSeen = null;
@@ -4307,7 +4347,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
 }
 
 /* ---------- hand notes */
@@ -8245,11 +8285,11 @@ function drawShowdown(host) {
   });
 }
 
-/* ---------- after a big loss: the half hour after you lose 50 big blinds or more in a hand, against the rest */
-const BIG_LOSS = 50, TILT_WINDOW = 30 * 60000;
+/* ---------- after a big loss: the half hour after a big loss (your tilt rule says how big), against the rest */
+const TILT_WINDOW = 30 * 60000;
 function afterBigLoss(list) {
   const hands = list.filter((h) => h.bb > 0);
-  const trig = hands.filter((h) => h.net / h.bb <= -BIG_LOSS);
+  const trig = hands.filter((h) => h.net / h.bb <= -tiltRule().bb);
   const after = new Set();
   let kept = 0, j = 0;
   trig.forEach((t) => { // hands are in time order, so each window starts where the last one's search left off
@@ -8265,14 +8305,14 @@ function afterLossHTML(list) {
   const r = afterBigLoss(list);
   const head = `<section class="sec"><div class="sec-h"><h2>After a big loss</h2></div>`;
   if (r.trig < 3 || r.a.n < 100) {
-    return `${head}<p class="sec-note">This compares how you play in the half hour after losing ${BIG_LOSS} big blinds or more in a hand with the rest of the time. ${r.trig ? `You’ve had ${plural(r.trig, 'loss', 'losses')} like that, with ${plural(r.a.n, 'hand')} after them.` : 'You haven’t had a loss that big yet.'} It needs at least 3 of them and 100 hands after them to say anything.</p></section>`;
+    return `${head}<p class="sec-note">This compares how you play in the half hour after losing ${tiltRule().bb} big blinds or more in a hand with the rest of the time. ${r.trig ? `You’ve had ${plural(r.trig, 'loss', 'losses')} like that, with ${plural(r.a.n, 'hand')} after them.` : 'You haven’t had a loss that big yet.'} It needs at least 3 of them and 100 hands after them to say anything.</p></section>`;
   }
   const z = (r.a.wr - r.o.wr) / Math.sqrt(r.a.se * r.a.se + r.o.se * r.o.se || 1);
   const verdict = z <= -Z95 ? 'You do worse in the half hour after a big loss, and that’s very unlikely to be luck. A short break after a big pot could save you money.'
     : z >= Z95 ? 'You do better after a big loss, so there’s no sign of tilt in your results.'
       : 'There’s no clear difference in your results yet: the gap could be luck.';
   const looser = r.a.vpip != null && r.o.vpip != null && r.a.vpip - r.o.vpip >= 0.05;
-  return `${head}<p class="sec-note">The half hour after you lose ${BIG_LOSS} big blinds or more in a hand, next to the rest of the time. ${esc(verdict)}${looser ? ` You also play more hands then (VPIP ${esc(pct(r.a.vpip))} against ${esc(pct(r.o.vpip))}), which can be a sign of tilt.` : ''}</p>
+  return `${head}<p class="sec-note">The half hour after you lose ${tiltRule().bb} big blinds or more in a hand, next to the rest of the time. ${esc(verdict)}${looser ? ` You also play more hands then (VPIP ${esc(pct(r.a.vpip))} against ${esc(pct(r.o.vpip))}), which can be a sign of tilt.` : ''}</p>
     ${kvHTML([
       ['Half hour after', `${bbFmt(r.a.wr)} bb/100`, `${plural(r.a.n, 'hand')}, VPIP ${pct(r.a.vpip)}, PFR ${pct(r.a.pfr)}`, pol(r.a.wr)],
       ['The rest of the time', `${bbFmt(r.o.wr)} bb/100`, `${plural(r.o.n, 'hand')}, VPIP ${pct(r.o.vpip)}, PFR ${pct(r.o.pfr)}`, pol(r.o.wr)],
@@ -9353,7 +9393,7 @@ const PLACES = (() => {
   put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'River play', 'Your bet sizes']);
   put(['stats', 'hands', 'preflop'], ['Starting hands', 'Your opens', 'Facing a raise']);
   put(['stats', 'hands', 'hands'], ['Biggest hands']);
-  put(['improve', 'leaks'], ['This week', 'Leaks to fix', 'Leak finder', 'After a big loss']);
+  put(['improve', 'leaks'], ['This week', 'After a big loss', 'Leaks to fix', 'Leak finder']);
   put(['improve', 'review'], ['Costliest decisions', 'Hands to review', 'Saved hands', 'Session reviews']);
   put(['improve', 'practise'], ['Practise']);
   put(['improve', 'study'], ['Study and results', 'What you studied', 'Log']);
@@ -9388,7 +9428,7 @@ function goTo(title) {
 
 /* ---------- Home: what needs you */
 function todoHTML() {
-  const items = [planTodo(), costTodo()].filter(Boolean);
+  const items = [planTodo(), costTodo(), tiltTodo()].filter(Boolean);
   const rv = pendingReview().length;
   if (rv) items.push(['Hands to review', `${plural(rv, 'hand')} to review`, 'Flagged in the replayer']);
   const lk = DB.leaks.filter((l) => !l.fixed).length;
@@ -9414,9 +9454,9 @@ function leaksPageHTML() {
   const hands = sc ? sc.list : [];
   const sessions = DB.sessions.length ? filtered() : [];
   return `${planHTML()}
+    ${tiltSectionHTML(hands)}
     ${leakTrackerHTML(hands)}
-    ${leakFinderHTML(sessions, hands)}
-    ${hands.length ? afterLossHTML(hands) : ''}`;
+    ${leakFinderHTML(sessions, hands)}`;
 }
 function reviewPageHTML() {
   const flagged = reviewListHTML();
@@ -10161,7 +10201,7 @@ Object.assign(ACTIONS, {
 /* ---------- costliest decisions: every bet you faced and every river check or bet against one opponent, run through the
    same numbers as the practice spots. Clear mistakes are listed by what they cost on average, whatever happened next. */
 const COST_MIN = 1, COST_TOP = 5; // big blinds; how many to show
-const COST = { src: null, own: null, by: new Map(), job: null };
+const COST = { src: null, own: null, by: new Map(), jobs: new Map() };
 const nlLinked = () => { const map = linkedHands(); return (HANDS || []).filter((h) => map.has(h.id) && h.game === "No-Limit Hold'em"); };
 function bluffRecord(list) {
   const bl = list.map((h) => heroFacts(h).rvBet).filter((x) => x && x.str === 'weak');
@@ -10176,9 +10216,10 @@ function spotCost(rec, s, own) {
   const call = o.r.eq * (s.pot + s.call) - s.call; // what calling is worth against folding
   return s.did === 'c' ? Math.max(0, -call) : Math.max(0, call);
 }
+const costKey = (hands) => `${hands.length}-${strHash(hands.map((h) => h.id).join())}`;
 function costReset() {
   if (COST.src === HANDS) return;
-  COST.src = HANDS; COST.by = new Map(); COST.job = null; COST.own = bluffRecord(nlLinked());
+  COST.src = HANDS; COST.by = new Map(); COST.jobs = new Map(); COST.own = bluffRecord(nlLinked());
 }
 function lastHandSession() {
   const stored = storedIds(), ok = DB.sessions.filter((s) => s.imp && s.format === 'cash' && s.game === "No-Limit Hold'em" && s.imp.ids.some((id) => stored.has(id)));
@@ -10194,17 +10235,21 @@ function costsOf(hands, done) {
   costReset();
   const left = hands.filter((h) => !COST.by.has(h.id));
   if (left.length) {
-    const job = COST.job = { left, total: hands.length, src: HANDS };
+    // the same hands asked for again while they're being worked on: one job, the newest caller is told
+    const key = costKey(hands), going = COST.jobs.get(key);
+    if (going) { going.done = done; return null; }
+    const job = { left, total: hands.length, src: HANDS, done };
+    COST.jobs.set(key, job);
     const step = () => {
-      if (COST.job !== job || job.src !== HANDS) return;
+      if (job.src !== HANDS) return;
       const t0 = performance.now();
       while (job.left.length && performance.now() - t0 < 24) {
         const h = job.left.shift();
+        if (COST.by.has(h.id)) continue;
         COST.by.set(h.id, heroSpots(h).map((s) => ({ s: { t: s.t, i: s.i, st: s.st, did: s.did, ans: s.ans, id: h.id }, cost: spotCost(h, s, COST.own) })));
       }
-      const el = document.querySelector('[data-cost-prog]');
-      if (el) el.textContent = `Checking your decisions: ${job.total - job.left.length} of ${plural(job.total, 'hand')}`;
-      if (job.left.length) setTimeout(step, 8); else { COST.job = null; if (done) done(); }
+      $$(`[data-cost-prog="${key}"]`).forEach((el) => { el.textContent = `Checking your decisions: ${job.total - job.left.length} of ${plural(job.total, 'hand')}`; });
+      if (job.left.length) setTimeout(step, 8); else { COST.jobs.delete(key); if (job.done) job.done(); }
     };
     setTimeout(step, 30);
     return null;
@@ -10231,7 +10276,7 @@ function costBodyHTML(scope) {
   const hands = costHands(scope);
   if (!hands.length) return `<p class="help">${scope === '30' ? 'No imported No-Limit Hold’em hands in the last 30 days.' : 'Import a No-Limit Hold’em session and its costliest decisions show here.'}</p>`;
   const r = costsOf(hands, () => refreshCosts());
-  if (!r) return `<p class="help" data-cost-prog role="status">Checking your decisions in ${esc(plural(hands.length, 'hand'))}</p>`;
+  if (!r) return `<p class="help" data-cost-prog="${costKey(hands)}" role="status">Checking your decisions in ${esc(plural(hands.length, 'hand'))}</p>`;
   const ses = scope === '30' ? null : linkedHands().get(hands[0].id);
   const when = ses ? `${DF.wdm.format(ses.startMs)}, ${plural(hands.length, 'hand')}` : plural(hands.length, 'hand');
   const total = sum(r.top.map((x) => x.cost));
@@ -10646,9 +10691,224 @@ function splashOff() {
 }
 Object.assign(ACTIONS, { 'set-motion': () => { DB.settings.motion = DB.settings.motion === false; save(); applyTheme(); refreshSettings(); } });
 
+/* ---------- tilt breaker: a rule you set while you're calm, one tap to start it after a big lost pot, a check before you
+   go back, and what your own hands say about it afterwards. The app can't see or stop a game, so it's all on your tap. */
+const TILT_BB = [30, 50, 75, 100], TILT_MINS = [5, 10, 15, 30], TILT_STRIKES = [1, 2, 3, 0];
+const TILT_GRACE = 2 * 60000; // hands already under way at other tables don't count as playing on
+function cleanTiltRule(r) {
+  const pick = (v, set, d) => (set.includes(Number(v)) && v != null ? Number(v) : d);
+  return { bb: pick(r && r.bb, TILT_BB, 50), mins: pick(r && r.mins, TILT_MINS, 10), strikes: pick(r && r.strikes, TILT_STRIKES, 2) };
+}
+function cleanTilt(x) {
+  if (!x || typeof x !== 'object' || !(Number(x.ms) > 0)) return null;
+  return { id: String(x.id || uid('b')).slice(0, 40), ms: Number(x.ms), until: Number(x.until) > 0 ? Number(x.until) : null, strike: !!x.strike, feel: x.feel >= 1 && x.feel <= 5 ? Math.round(x.feel) : null, chase: typeof x.chase === 'boolean' ? x.chase : null, end: ['back', 'stop', 'early', 'anyway', 'left'].includes(x.end) ? x.end : null, endMs: Number(x.endMs) > 0 ? Number(x.endMs) : null };
+}
+const tiltRule = () => DB.settings.tilt;
+const TIMES = ['', 'once', 'twice', 'three times'];
+function tiltRuleText(r = tiltRule()) {
+  const stop = r.strikes === 1 ? ' and I’m done for the day.' : `, I sit out for ${r.mins} minutes.${r.strikes ? ` If it happens ${TIMES[r.strikes]}, I’m done for the day.` : ''}`;
+  return `If I lose a pot of ${r.bb} big blinds or more${r.strikes === 1 ? ', I sit out' : ''}${stop}`;
+}
+/** A poker day runs from 6am to 6am, so a late night counts as one. */
+const pokerDay = (ms) => { const d = new Date(ms - 6 * HOUR); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+const tiltsToday = () => { const k = pokerDay(Date.now()); return DB.tilts.filter((t) => pokerDay(t.ms) === k); };
+function activeTilt() {
+  const t = DB.tilts[DB.tilts.length - 1];
+  if (!t || t.end) return null;
+  if (Date.now() - t.ms > 6 * HOUR) { t.end = 'left'; t.endMs = Date.now(); save(); return null; } // never answered
+  return t;
+}
+const stoppedToday = () => { const t = tiltsToday(); return t.length > 0 && t[t.length - 1].end === 'stop'; };
+function tiltStart() {
+  if (!activeTilt()) {
+    const r = tiltRule(), n = tiltsToday().length + 1, strike = r.strikes > 0 && n >= r.strikes, now = Date.now();
+    DB.tilts.push(cleanTilt({ id: uid('b'), ms: now, until: strike ? null : now + r.mins * 60000, strike }));
+    DB.tilts = DB.tilts.slice(-400);
+    save();
+  }
+  UI.tiltStep = null;
+  showTilt();
+}
+function tiltEnd(end) {
+  const t = activeTilt();
+  // undone within 15 seconds: a tap by mistake, so it doesn't count
+  if (t && end === 'early' && Date.now() - t.ms < 15000) { DB.tilts.pop(); save(); } else if (t) { t.end = end; t.endMs = Date.now(); save(); }
+  UI.tiltStep = null; hideTilt(); render();
+}
+
+/* ---------- the screen */
+const RING = 2 * Math.PI * 112;
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function tiltStage(t) { return t.strike ? 'strike' : UI.tiltStep === 'verdict' ? 'verdict' : Date.now() < t.until ? 'wait' : 'check'; }
+function tiltScreenHTML(t, stage) {
+  const live = !!DB.live;
+  if (stage === 'wait') {
+    return `<button type="button" class="tilt-hide" data-act="tilt-hide">Hide</button>
+      <h2>Sit out at every table</h2>
+      <div class="tilt-ring"><svg viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="112" class="tr-bg"/><circle cx="120" cy="120" r="112" class="tr-fg" style="stroke-dasharray:${RING}" transform="rotate(-90 120 120)"/></svg>
+        <i class="tilt-breath" aria-hidden="true"></i><div class="tilt-mid"><b role="timer" data-tilt-left></b><span data-tilt-breath aria-hidden="true"></span></div></div>
+      <p class="tilt-say">Losing a big pot doesn’t mean you played it badly. When you import the hand, Stacked shows you which it was.</p>
+      <button type="button" class="btn quiet" data-act="tilt-end" data-v="early">Go back early</button>`;
+  }
+  if (stage === 'strike') {
+    const n = tiltsToday().length;
+    return `<h2>That’s you done for today</h2><p class="tilt-say big">${n === 1 ? 'Your rule is one big loss, then stop.' : `That’s ${n} big pots today, and your rule is to stop at ${tiltRule().strikes || n}.`} You decided that when you were calm.</p>
+      <p class="tilt-say">The games are there tomorrow. What you lose trying to win it back isn’t.</p>
+      <button type="button" class="btn chipred" data-act="tilt-stop">${live ? 'Stop and cash out' : 'I’m stopping'}</button>
+      <button type="button" class="btn quiet" data-act="tilt-end" data-v="anyway">Play on anyway</button>`;
+  }
+  if (stage === 'check') {
+    return `<h2>Before you go back</h2>
+      <div class="tilt-q"><p id="tilt-f">How do you feel?</p><div class="rate" role="group" aria-labelledby="tilt-f">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-act="tilt-feel" data-v="${n}" aria-pressed="${t.feel === n}">${n}</button>`).join('')}</div><div class="rate-ends" aria-hidden="true"><span>Tilted</span><span>Calm</span></div></div>
+      <div class="tilt-q"><p id="tilt-c">Are you going back to win the money back?</p><div class="tilt-yn" role="group" aria-labelledby="tilt-c">${[['1', 'Yes, partly'], ['0', 'No']].map(([v, l]) => `<button type="button" class="btn secondary" data-act="tilt-chase" data-v="${v}" aria-pressed="${t.chase === (v === '1')}">${l}</button>`).join('')}</div></div>
+      <button type="button" class="btn chipred" data-act="tilt-check"${t.feel && t.chase != null ? '' : ' disabled'}>Continue</button>`;
+  }
+  if (tiltShouldStop(t)) {
+    return `<h2>Stop here today</h2><p class="tilt-say big">${t.chase ? 'Playing to win it back is how one bad pot turns into a bad night.' : 'You’re still tilted, and that’s fine. It just isn’t the time to play.'}</p>
+      <button type="button" class="btn chipred" data-act="tilt-stop">${live ? 'Stop and cash out' : 'I’m stopping'}</button>
+      <button type="button" class="btn secondary" data-act="tilt-more">Take another ${tiltRule().mins} minutes</button>
+      <button type="button" class="btn quiet" data-act="tilt-end" data-v="anyway">Play on anyway</button>`;
+  }
+  return `<h2>You’re good to go back</h2><p class="tilt-say big">For the first 20 hands, play only what the charts play, and price every call.</p>
+    <button type="button" class="btn chipred" data-act="tilt-end" data-v="back">Back to the table</button>
+    <button type="button" class="btn quiet" data-act="tilt-stop">${live ? 'Stop and cash out instead' : 'I’ll stop for today instead'}</button>`;
+}
+function tiltShouldStop(t) { return t.feel <= 2 || t.chase === true; }
+function showTilt() {
+  const t = activeTilt();
+  if (!t) { hideTilt(); return; }
+  let el = document.getElementById('tilt');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'tilt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Tilt breaker'); el.tabIndex = -1;
+    document.body.append(el);
+    if (motionOK()) anim(el, [{ opacity: 0 }, { opacity: 1 }], 260);
+    el.focus({ preventScroll: true });
+  }
+  const stage = tiltStage(t);
+  el.dataset.stage = stage;
+  el.innerHTML = `<div class="tilt-in">${tiltScreenHTML(t, stage)}</div>`;
+  UI.breathAt = Date.now();
+  clearInterval(UI.tiltTick);
+  if (stage === 'wait') { UI.tiltTick = setInterval(tiltTick, 250); tiltTick(); }
+}
+function tiltTick() {
+  const t = activeTilt(), el = document.getElementById('tilt');
+  if (!t || !el) { hideTilt(); return; }
+  const left = t.until - Date.now();
+  if (left <= 0) { showTilt(); return; }
+  el.querySelector('[data-tilt-left]').textContent = mmss(left);
+  el.querySelector('.tr-fg').style.strokeDashoffset = String(RING * (1 - left / Math.max(1, t.until - t.ms)));
+  el.querySelector('[data-tilt-breath]').textContent = (Date.now() - UI.breathAt) % 10000 < 4000 ? 'Breathe in' : 'Breathe out';
+}
+function hideTilt() { clearInterval(UI.tiltTick); const el = document.getElementById('tilt'); if (el) el.remove(); }
+/** Once a second: keep Home's countdown right, and bring the check up when the time's over. */
+function tiltWatch() {
+  const t = DB.tilts.length ? activeTilt() : null;
+  if (!t || document.hidden) return;
+  const left = t.until ? t.until - Date.now() : 0;
+  $$('[data-tilt-home]').forEach((x) => { x.textContent = left > 0 ? `${mmss(left)} left` : 'Time’s up'; });
+  if (left <= 0 && !document.getElementById('tilt')) showTilt();
+}
+/** The button on Home and in a live session. */
+function tiltBtnHTML() {
+  const t = activeTilt(), r = tiltRule();
+  if (t) return `<button type="button" class="tilt-btn on" data-act="tilt-show"><span><b>Sitting out</b><small data-tilt-home>${t.until ? `${mmss(t.until - Date.now())} left` : 'Done for today'}</small></span>${ICON.next}</button>`;
+  if (stoppedToday()) return `<button type="button" class="tilt-btn" data-act="tilt-start"><span><b>You stopped for today</b><small>By your own rule. Tap if you played on and lost another big one</small></span>${ICON.next}</button>`;
+  return `<button type="button" class="tilt-btn" data-act="tilt-start"><span><b>I just lost a big pot</b><small>${r.strikes === 1 ? 'Stop for the day, like you decided' : `Sit out for ${r.mins} minutes, starting now`}</small></span>${ICON.next}</button>`;
+}
+
+/* ---------- what your hands say */
+/** After each big loss: did you sit out for as long as your rule says, and if not, how did the next half hour go? */
+function tiltRecord(list, rule = tiltRule()) {
+  const hands = list.filter((h) => h.bb > 0), on = new Set();
+  const trig = hands.filter((h) => h.net / h.bb <= -rule.bb);
+  let sat = 0;
+  trig.forEach((t) => {
+    const later = hands.filter((h) => h.ms > t.ms + TILT_GRACE && h.ms < t.ms + rule.mins * 60000);
+    if (!later.length) { sat++; return; }
+    hands.forEach((h) => { if (h.ms > t.ms && h.ms <= t.ms + TILT_WINDOW) on.add(h.id); });
+  });
+  const played = hands.filter((h) => on.has(h.id)), rt = handRater(linkedHands());
+  return { n: trig.length, sat, on: trig.length - sat, hands: played.length, bb: sum(played.map((h) => h.net / h.bb)), money: sum(played.map((h) => h.net * rt(h))), trig };
+}
+/** Was a big lost pot a mistake? A clear one if a decision cost 1 bb or more; unlucky if you were ahead when the money went in. */
+function bigLossVerdict(rec) {
+  const xs = COST.by.get(rec.id) || [], worst = xs.reduce((a, x) => (x.cost > (a ? a.cost : 0) ? x : a), null);
+  if (worst && worst.cost >= COST_MIN) return { k: 'mistake', t: 'A clear mistake', sub: `${costTitle(worst.s)}: cost about ${bbT(worst.cost)}`, i: worst.s.i };
+  if (rec.ai && rec.ai.eq >= 0.5) return { k: 'unlucky', t: 'Unlucky', sub: `You were ${pctInt(rec.ai.eq)}% to win when the money went in` };
+  if (xs.some(({ s }) => (s.t === 'rfi' || s.t === 'vs') && s.did !== s.ans)) return { k: 'chart', t: 'Off the chart before the flop', sub: 'The hand started with a play the charts don’t make' };
+  if (xs.some(({ s }) => s.t === 'face' || s.t === 'bet')) return { k: 'fine', t: 'No clear mistake', sub: rec.ai ? `You were ${pctInt(rec.ai.eq)}% to win when the money went in` : 'Your decisions were right or close' };
+  return { k: 'unsure', t: 'Can’t tell', sub: 'More than one opponent, or all in before the flop' };
+}
+function bigLossListHTML(list) {
+  const trig = list.filter((h) => h.bb > 0 && h.net / h.bb <= -tiltRule().bb && h.game === "No-Limit Hold'em").slice(-5).reverse();
+  if (!trig.length) return '';
+  const r = costsOf(trig, () => { const b = document.querySelector('[data-bigloss]'); if (b) b.innerHTML = bigLossRows(trig); tiltSeen(); });
+  return `<p class="set-sub">Your last big lost pots</p><div data-bigloss style="min-height:${trig.length * 87}px">${r ? bigLossRows(trig) : `<p class="help" data-cost-prog="${costKey(trig)}">Checking how you played them</p>`}</div>`;
+}
+function bigLossRows(trig) {
+  return `<div class="hh-list">${trig.map((h) => {
+    const v = bigLossVerdict(h);
+    return `<button class="hh-row" data-act="${v.i != null ? 'cost-open' : 'replay'}" data-id="${esc(h.id)}"${v.i != null ? ` data-i="${v.i}"` : ''}><span class="hh-cards">${pairsOf(h.cards[h.me]).map((c) => cardHTML(c, 'sm')).join('')}</span>
+      <span class="hh-main"><span class="hh-t bl-${v.k}">${esc(v.t)}</span><span class="hh-s">${esc(v.sub)}. ${esc(DF.dm.format(h.ms))}, ${esc(hhmm(h.ms))}</span></span><span class="samt neg">${esc(bbFmt(h.net / h.bb))} bb</span></button>`;
+  }).join('')}</div>`;
+}
+/** Everything about big losses, in Improve › Leaks: the rule, your record, and how you play after one. */
+function tiltSectionHTML(list) {
+  const base = list.length ? afterLossHTML(list) : `<section class="sec"><div class="sec-h"><h2>After a big loss</h2></div><p class="sec-note">Import your hands to see how you play after losing a big pot, and whether you played those pots badly or got unlucky.</p></section>`;
+  const r = list.length ? tiltRecord(list) : null, done = DB.tilts.filter((t) => t.end && t.end !== 'left'), kept = done.filter((t) => t.end === 'back' || t.end === 'stop').length;
+  const rule = `<div class="wk-card tilt-card"><blockquote class="wk-rule"><small>Your tilt rule</small>${esc(tiltRuleText())}</blockquote>
+      ${done.length ? `<p class="help">You’ve started it ${done.length === 1 ? 'once' : `${done.length} times`} and kept to it ${kept === done.length ? (kept === 1 ? 'that time' : 'every time') : kept === 1 ? 'once' : `${kept} times`}.</p>` : ''}
+      ${tiltBtnHTML()}<button type="button" class="btn quiet" data-act="tilt-rule">Change the rule</button></div>`;
+  const cost = r && r.n ? `${r.on ? `<p class="help tilt-cost">You played on within ${tiltRule().mins} minutes after ${r.on} of ${plural(r.n, 'big loss', 'big losses')}. In the half hour after those you <strong class="${pol(r.bb)}">${Math.abs(r.bb) < 0.05 ? 'broke even' : `${r.bb > 0 ? 'won' : 'lost'} ${esc(money(Math.abs(r.money)))}`}</strong>${Math.abs(r.bb) < 0.05 ? '' : ` (${esc(Math.abs(r.bb) >= 100 ? `${Math.round(Math.abs(r.bb)).toLocaleString(LOCALE)} bb` : bbT(Math.abs(r.bb)))})`} over ${esc(plural(r.hands, 'hand'))}.${r.hands < 1000 ? ' That’s few enough hands for luck to decide it.' : ''}</p>` : `<p class="help tilt-cost">You sat out for ${tiltRule().mins} minutes after ${r.n === 1 ? 'your big loss' : `all ${r.n} big losses`}.</p>`}` : '';
+  setTimeout(tiltSeen, 0);
+  return base.replace('</h2></div>', () => `</h2></div>${rule}`).replace(/<\/section>$/, () => `${cost}${list.length ? bigLossListHTML(list) : ''}</section>`);
+}
+/** On Home after an import: last session's big lost pots, until you've seen the verdicts. */
+function tiltTodo() {
+  const s = HANDS && HANDS.length ? lastHandSession() : null;
+  if (!s || DB.tiltSeen === s.id) return null;
+  const n = costHands('last').filter((h) => h.bb > 0 && h.net / h.bb <= -tiltRule().bb).length;
+  return n ? ['After a big loss', n === 1 ? 'You lost a big pot: mistake or bad luck?' : `You lost ${n} big pots: mistakes or bad luck?`, `From your session on ${DF.wdm.format(s.startMs)}`] : null;
+}
+function tiltSeen() {
+  const b = document.querySelector('#screen [data-bigloss]'), s = b && !b.querySelector('[data-cost-prog]') ? lastHandSession() : null;
+  if (s && DB.tiltSeen !== s.id) { DB.tiltSeen = s.id; save(); }
+}
+function tiltRuleSheetHTML() {
+  const r = tiltRule();
+  const row = (k, label, set, f) => `<div class="field"><p class="lbl" id="tl-${k}">${label}</p><div class="chips" role="group" aria-labelledby="tl-${k}">${set.map((v) => `<button type="button" class="chip" data-act="tilt-set" data-k="${k}" data-v="${v}" aria-pressed="${r[k] === v}">${f(v)}</button>`).join('')}</div></div>`;
+  return `<blockquote class="wk-rule" style="margin-top:4px" aria-live="polite"><small>Your tilt rule</small>${esc(tiltRuleText())}</blockquote>
+    ${row('bb', 'A big loss is', TILT_BB, (v) => `${v} bb`)}${row('mins', 'Sit out for', TILT_MINS, (v) => `${v} min`)}${row('strikes', 'Stop for the day after', TILT_STRIKES, (v) => (v ? plural(v, 'loss', 'losses') : 'No limit'))}
+    <p class="help">Change this when you’re calm, not in the middle of a session. Stacked can’t see your tables or stop you playing, so it works when you tap “I just lost a big pot”. If you close the app during a break, the time keeps counting, but it can’t alert you until you open it again.</p>`;
+}
+startLiveFlow = ((f) => async function startLiveFlow() {
+  if (!DB.live && stoppedToday()) {
+    const k = await dialog({ title: 'You stopped for today', text: 'After a big loss earlier, you decided you were done. Start a session anyway?', buttons: [['cancel', 'Not today', 'primary'], ['ok', 'Start anyway']] });
+    if (k !== 'ok') return;
+  }
+  return f();
+})(startLiveFlow);
+Object.assign(ACTIONS, {
+  'tilt-start': () => { if (SHEETS.length) closeAllSheets(); tiltStart(); render(); },
+  'tilt-show': () => { if (SHEETS.length) closeAllSheets(); showTilt(); },
+  'tilt-hide': () => { hideTilt(); render(); },
+  'tilt-end': (el) => tiltEnd(el.dataset.v),
+  'tilt-feel': (el) => { const t = activeTilt(); if (t) { t.feel = Number(el.dataset.v); save(); showTilt(); } },
+  'tilt-chase': (el) => { const t = activeTilt(); if (t) { t.chase = el.dataset.v === '1'; save(); showTilt(); } },
+  'tilt-check': () => { UI.tiltStep = 'verdict'; showTilt(); },
+  'tilt-more': () => { const t = activeTilt(); if (t) { t.until = Date.now() + tiltRule().mins * 60000; t.feel = null; t.chase = null; save(); UI.tiltStep = null; showTilt(); render(); } },
+  'tilt-stop': () => { tiltEnd('stop'); if (DB.live) { openLiveSheet(); openCashOut(); } else toast('Done for today. Close the tables.'); },
+  'tilt-rule': () => openSheet({ title: 'Tilt rule', body: `<div data-tilt-rule>${tiltRuleSheetHTML()}</div>` }),
+  'tilt-set': (el) => { DB.settings.tilt = cleanTiltRule({ ...tiltRule(), [el.dataset.k]: Number(el.dataset.v) }); save(); const b = document.querySelector('[data-tilt-rule]'); if (b) b.innerHTML = tiltRuleSheetHTML(); render(); },
+});
+setInterval(tiltWatch, 1000);
+
 /* ---------- start (last, so every module above has loaded) */
 init();
 splashOff();
+if (activeTilt()) showTilt(); // reopened during a break
 
 })();
 </script>

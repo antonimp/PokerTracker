@@ -1,5 +1,5 @@
 /* Stacked offline support. Bump CACHE when you upload a new version. */
-const CACHE = 'stacked-2.7.0';
+const CACHE = 'stacked-2.8.0';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
