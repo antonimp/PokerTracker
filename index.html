@@ -1561,7 +1561,7 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 (function () {
 'use strict';
 
-const VERSION = '2.11.0';
+const VERSION = '2.11.1';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -6316,7 +6316,7 @@ function parseCoinPoker(text) {
   blocks.forEach((b) => { const m = b.match(/^Dealt to (.+?) \[/m); if (m) seen.set(m[1], (seen.get(m[1]) || 0) + 1); });
   const top = [...seen.entries()].sort((a, b) => b[1] - a[1])[0];
   const hero = top ? top[0] : null;
-  const out = { site: 'CoinPoker', hero, hands: [], tourneys: [], tourneyHands: new Map(), skippedTour: 0, bad: 0, total: blocks.length };
+  const out = { site: 'CoinPoker', hero, hands: [], tourneys: [], tourneyHands: new Map(), skippedTour: 0, bad: 0, cut: [], noHero: 0, total: blocks.length };
   if (!hero) return out;
   const H = new RegExp('^CoinPoker Hand #(\\d+):\\s*(.*?)\\s*\\(([^)]*)\\)\\s+(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2}) (\\d{1,2}):(\\d{2}):(\\d{2})' + ZONE_RE);
   const END = new RegExp('^Game ended: (\\d{4})\\/(\\d{1,2})\\/(\\d{1,2}) (\\d{1,2}):(\\d{2}):(\\d{2})' + ZONE_RE);
@@ -6377,8 +6377,8 @@ function parseUnibetSummary(b) {
   };
 }
 function parseUnibet(text) {
-  const blocks = text.replace(/\r\n?/g, '\n').split(/\n(?=Unibet (?:Hand|Tournament) #)/).map((b) => b.trim());
-  const out = { site: 'Unibet', hero: null, hands: [], tourneys: [], tourneyHands: new Map(), skippedTour: 0, bad: 0, total: 0 };
+  const blocks = text.replace(/\r\n?/g, '\n').split(/(?=Unibet (?:Hand|Tournament) #\d)/).map((b) => b.trim());
+  const out = { site: 'Unibet', hero: null, hands: [], tourneys: [], tourneyHands: new Map(), skippedTour: 0, bad: 0, cut: [], noHero: 0, total: 0 };
   const H = /^Unibet Hand #(\d+)(?:, Tournament #(\d+)[^\n]*?)? - ([\d.,]+)\/([\d.,]+) - (.+?) - (?:Total prize .*? - )?UTC (\d{1,2}):(\d{2}):(\d{2}) (\d{4})\/(\d{1,2})\/(\d{1,2})/;
   for (const b of blocks) {
     if (b.startsWith('Unibet Tournament #')) { const t = parseUnibetSummary(b); if (t) out.tourneys.push(t); else out.bad++; continue; }
@@ -6387,7 +6387,7 @@ function parseUnibet(text) {
     const m = b.match(H);
     if (!m) { out.bad++; continue; }
     const seat = b.match(/^Seat \d+: (.+?\[Unibet_[^\]\s]+\]) \(([^)]*)\)/m);
-    if (!seat) continue; // you weren't at this table
+    if (!seat) { if (/^\*\*\* Hole/m.test(b)) out.noHero++; else out.cut.push(m[1]); continue; } // you weren't at this table, or aren't marked
     const hero = seat[1];
     if (!out.hero) out.hero = hero;
     const ms = Date.UTC(+m[9], +m[10] - 1, +m[11], +m[6], +m[7], +m[8]);
@@ -6400,6 +6400,9 @@ function parseUnibet(text) {
     const q = hero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const nr = b.match(new RegExp(`^Seat \\d+: ${q}: .*net result: (\\S+)`, 'm'));
     const dealt = new RegExp(`^Dealt to ${q} \\[`, 'm').test(b), net = nr ? round2(amountOf(nr[1])) : 0;
+    // the result comes last, so a hand cut off while copying has no summary, or chips in the pot and no result for you
+    const paid = new RegExp(`^${q} (?:posts|calls|bets|raises)\\b`, 'm').test(b);
+    if (!nr && (paid || !/^Total pot /m.test(b))) { out.cut.push(m[1]); continue; }
     const hh = {
       id: 'ub:' + m[1], ms, endMs: null, guessed: false, table: (b.match(/^Table "([^"]+)"/m) || [])[1] || '?',
       game: ubGame(m[5]), variant: /banzai/i.test(m[5]) ? 'Banzai' : '', bomb: false, sb: amountOf(m[3]), bb: amountOf(m[4]),
@@ -6410,7 +6413,13 @@ function parseUnibet(text) {
   }
   return out;
 }
-function parseHH(text) {
+/** Text that has been through a notes app or a phone's paste can pick up odd spaces, curly quotes and indents. */
+function tidyHH(text) {
+  return String(text).replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '')
+    .replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/^[ \t]+/gm, '').replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n');
+}
+function parseHH(raw) {
+  const text = tidyHH(raw);
   if (/CoinPoker Hand #/.test(text)) return parseCoinPoker(text);
   if (/Unibet (?:Hand|Tournament) #/.test(text)) return parseUnibet(text);
   return null;
@@ -6523,11 +6532,14 @@ function sessionsFrom(site, hands) {
 function buildImport(results) {
   const have = new Set(DB.sessions.flatMap((s) => (s.imp ? s.imp.ids : [])));
   const out = [];
-  const info = { dup: 0, tour: 0, bad: 0, hands: 0, sites: new Map() };
+  const info = { dup: 0, twice: 0, cut: [], noHero: 0, tour: 0, bad: 0, hands: 0, sites: new Map() };
   results.forEach((r) => {
-    info.tour += r.skippedTour; info.bad += r.bad;
+    info.tour += r.skippedTour; info.bad += r.bad; info.noHero += r.noHero || 0;
     const done = new Set();
     const all = r.hands.filter((h) => !done.has(h.id) && done.add(h.id));
+    info.twice += r.hands.length - all.length;
+    info.cut.push(...new Set((r.cut || []).filter((id) => !done.has('ub:' + id) && !have.has('ub:' + id)))); // a full copy of the same hand makes up for a cut-off one
+    info.dup += new Set((r.cut || []).filter((id) => !done.has('ub:' + id) && have.has('ub:' + id))).size;
     fillEnds(all); // using every hand in the files, so a hand's end is the next one's start even if that one was imported before
     const hands = all.filter((h) => { if (have.has(h.id)) { if (h.active) info.dup++; return false; } return true; });
     const played = hands.filter((h) => h.active).length;
@@ -6570,7 +6582,7 @@ function openImport() {
         <button type="button" class="btn secondary" style="margin-top:10px" data-act="import-paste">Read pasted hands</button></details>
       <p class="set-sub">Getting the files</p>
       <p class="help"><strong>CoinPoker:</strong> in the CoinPoker app, tap your profile picture, then Hand History. Hands are grouped by session, and each session can be exported as text.</p>
-      <p class="help"><strong>Unibet:</strong> the phone app copies one hand at a time, so use Copied hands above. On a computer, the Unibet client can save every hand for you: tap the gear at the bottom right, then under General turn on Store hand history locally (only some countries have it). Hands then go to Documents › Unibet Poker › History › Exports › Automatic, and ones you export from its History tab go in the Manual folder. Add the tournament summary files too to bring in Power Spins and tournaments.</p>
+      <p class="help"><strong>Unibet:</strong> paste your hands into one plain text file (.txt) with an empty line between each, then choose it above. You can keep adding to the same file: hands already in Stacked are skipped. Or use Copied hands to add them one at a time. On a computer, the Unibet client can save every hand for you: tap the gear at the bottom right, then under General turn on Store hand history locally (only some countries have it). Hands then go to Documents › Unibet Poker › History › Exports › Automatic, and ones you export from its History tab go in the Manual folder. Add the tournament summary files too to bring in Power Spins and tournaments.</p>
       <p class="help">Save the files to iCloud Drive, or AirDrop them to your phone, then choose them here. You can pick several at once, and hands you’ve already imported are skipped.</p>`,
   });
 }
@@ -6616,6 +6628,9 @@ function showImportPreview(results, unknown = 0) {
   const notes = [];
   if (info.dup) notes.push(`Skipped ${plural(info.dup, 'hand or tournament', 'hands and tournaments')} you’d already imported.`);
   if (info.tour) notes.push(`Skipped ${plural(info.tour, 'CoinPoker tournament hand')}: for now only CoinPoker cash games can be imported.`);
+  if (info.twice) notes.push(`${plural(info.twice, 'hand')} ${info.twice === 1 ? 'was' : 'were'} in there more than once, so ${info.twice === 1 ? 'it’s' : 'they’re'} only counted once.`);
+  if (info.cut.length) notes.push(`${plural(info.cut.length, 'hand')} ${info.cut.length === 1 ? 'is' : 'are'} missing the end, so ${info.cut.length === 1 ? 'it was' : 'they were'} left out: ${info.cut.slice(0, 5).map((id) => '#' + id).join(', ')}${info.cut.length > 5 ? ` and ${info.cut.length - 5} more` : ''}. Copy ${info.cut.length === 1 ? 'it' : 'them'} again and choose the file again.`);
+  if (info.noHero) notes.push(`${plural(info.noHero, 'Unibet hand')} ${info.noHero === 1 ? 'doesn’t' : 'don’t'} show which player is you, so ${info.noHero === 1 ? 'it was' : 'they were'} skipped.`);
   if (info.bad) notes.push(`${plural(info.bad, 'hand')} couldn’t be read.`);
   if (info.guessed) notes.push('Some times in these files had no time zone, so they’re read as your phone’s time. Check the start and finish times look right.');
   if (unknown && drafts.length) notes.push(`${unknown === 1 ? 'One file wasn’t' : `${unknown} files weren’t`} a CoinPoker or Unibet hand history, so ${unknown === 1 ? 'it was' : 'they were'} skipped.`);
@@ -6624,7 +6639,7 @@ function showImportPreview(results, unknown = 0) {
   openSheet({
     title: none ? 'Nothing new to import' : 'Check before importing', tall: true,
     body: `<form class="form" data-form="import" novalidate>
-      ${none ? `<p class="help" style="margin:0 0 14px">${esc(info.dup ? 'Everything in these files is already in Stacked.' : 'No CoinPoker or Unibet hands were found. Check that these are hand history text files from either site.')}</p>`
+      ${none ? `<p class="help" style="margin:0 0 14px">${esc(info.dup ? 'There’s nothing new in these files.' : info.cut.length || info.noHero || info.bad ? 'No complete hands were found.' : 'No CoinPoker or Unibet hands were found. Check that these are hand history text files from either site.')}</p>`
     : `<p class="help" style="margin:0 0 6px">${esc(importSummary(info))} Times are in your phone’s time zone. Untick anything you don’t want.${fill.length ? ` ${plural(fill.length, 'hand')} from sessions you imported before ${fill.length === 1 ? 'is' : 'are'} added too, for stats by seat and replays.` : ''}</p>
       <div class="imp-list">${drafts.map(importRowHTML).join('')}</div>`}
       ${notes.map((n) => `<p class="help">${esc(n)}</p>`).join('')}
@@ -6678,7 +6693,7 @@ async function importTexts(texts) {
   results.forEach((r) => {
     const m = merged.get(r.site);
     if (!m) { merged.set(r.site, r); return; }
-    m.hands.push(...r.hands); m.tourneys.push(...r.tourneys); m.skippedTour += r.skippedTour; m.bad += r.bad;
+    m.hands.push(...r.hands); m.tourneys.push(...r.tourneys); m.skippedTour += r.skippedTour; m.bad += r.bad; m.cut.push(...r.cut); m.noHero += r.noHero;
     r.tourneyHands.forEach((v, k) => { const e = m.tourneyHands.get(k); m.tourneyHands.set(k, e ? { times: [...e.times, ...v.times] } : v); });
     if (!m.hero) m.hero = r.hero;
   });
@@ -7911,6 +7926,7 @@ function pileAdd(text) {
   const r = parseHH(t);
   const hands = r ? r.hands.map((h) => h.id) : [];
   const tours = r ? r.tourneys.map((x) => x.id) : [];
+  if (!hands.length && !tours.length && r && r.cut.length) { toast('That hand is missing the end. Copy the whole hand again.'); return false; }
   if (!hands.length && !tours.length) { toast('That isn’t a hand history. In the Unibet app, open the hand and copy it.'); return false; }
   const inPile = pileIds(), stored = storedIds();
   const sessIds = new Set(DB.sessions.flatMap((s) => (s.imp ? s.imp.ids : [])));
