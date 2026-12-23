@@ -1545,6 +1545,41 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 @media (max-width: 400px) { .ls-pair { gap: 12px; } .ls-cards .pc.lg { width: 40px; height: 55px; font-size: 19px; } }
 @media (max-width: 350px) { .ls-pair { gap: 8px; } .ls-cards { gap: 3px; } .ls-cards .pc.lg { width: 34px; height: 48px; font-size: 16px; } }
 
+/* ---------- 2.12: today's training, skills and time on Improve */
+.view-seg:has(button:nth-child(5)) button { font-size: 14.5px; padding: 0 2px; }
+.td-now { margin: 14px 0 0; font-size: 16px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.td-now b { font-size: 44px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--ink); margin-right: 4px; }
+.td-week { display: grid; grid-template-columns: repeat(7, 1fr); margin: 20px 0 6px; padding: 0; list-style: none; }
+.td-week li { display: grid; justify-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); }
+.td-week li.now { color: var(--ink); font-weight: 650; }
+.td-week .wk-tick { width: 30px; height: 30px; }
+.td-week li.now .wk-tick:not(.on) { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+@media (max-width: 1000px) { .td-week + .sec-note { margin-top: 18px; } }
+.today .btn { width: 100%; margin: 14px 0 4px; }
+.today .wk-row { margin-top: 10px; border-bottom: 1px solid var(--line); }
+.td-goal { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 18px 0 2px; font-size: 15px; color: var(--ink-2); }
+.td-goal .seg button { min-width: 42px; height: 38px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.sk-list { border-top: 1px solid var(--line); margin-top: 12px; }
+.sk-row { display: block; width: 100%; padding: 13px 0 15px; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); }
+.sk-row:active { opacity: 0.6; }
+.sk-t { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.sk-t b { font-size: 16px; font-weight: 600; }
+.sk-t em { font-style: normal; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sk-row .meter-track, .sk-row .meter-fill { display: block; }
+.sk-row .meter-track { height: 5px; margin-top: 10px; }
+.td-seg { display: flex; margin: 20px 0 4px; } .td-seg button { flex: 1; height: 40px; }
+.td-tag { margin: -6px 0 12px; text-align: center; font-size: 14px; color: var(--ink-2); }
+.td-tag.due { color: var(--gold); font-weight: 600; }
+.td-later { margin: 0 0 14px; }
+.td-by { margin: 18px 0 14px; border-top: 1px solid var(--line); text-align: left; }
+.td-by div { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.td-by b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cs-n { flex: none; font-style: normal; font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tr-cards + .mine-story { margin-top: 0; }
+.ln-row > .wk-tick { flex: none; }
+.meter-fill.faint { opacity: 0.35; }
+@media (max-width: 350px) { .td-goal .seg button { min-width: 38px; padding: 0 4px; } }
+
 </style>
 </head>
 <body>
@@ -1561,7 +1596,7 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 (function () {
 'use strict';
 
-const VERSION = '2.11.1';
+const VERSION = '2.12.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -1692,7 +1727,8 @@ const UI = {
   handFilter: 'all',
   statsView: 'results',
   statsPage: { results: 'overview', hands: 'winrate' },
-  improveView: 'leaks',
+  improveView: 'today',
+  trainView: 'days',
   shareKind: null,
   shareAmounts: null,
   shareFile: null,
@@ -1709,7 +1745,8 @@ function defaultDB() {
     study: [],
     review: [],
     leaks: [],
-    drills: { rounds: [], miss: {} },
+    drills: { rounds: [], miss: {}, due: {}, hist: {} },
+    train: { days: {} },
     plans: [],
     costSeen: null,
     tilts: [],
@@ -1721,6 +1758,7 @@ function defaultDB() {
       rates: { USD: FX_SEED.USD, EUR: FX_SEED.EUR },
       motion: true,
       tilt: { bb: 50, mins: 10, strikes: 2 },
+      trainMins: 10,
       fxAuto: true,
       fxAt: null,
       fxDate: FX_SEED_DATE,
@@ -1834,12 +1872,15 @@ function cleanReviewItem(x) {
 /** Practice rounds, and the hands you've missed (so they come up again). */
 function cleanDrills(x) {
   const o = x && typeof x === 'object' ? x : {};
-  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot', 'mine', 'range', 'lines', 'balance'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
+  const rounds = (Array.isArray(o.rounds) ? o.rounds : []).filter((r) => r && ['open', 'vs', 'pot', 'mine', 'range', 'lines', 'balance', 'tb', 'flop', 'daily'].includes(r.kind) && isFinite(Number(r.ms)) && Number(r.n) > 0)
     .map((r) => ({ id: String(r.id || uid('d')).slice(0, 40), kind: r.kind, ms: Number(r.ms), n: Math.round(Number(r.n)), right: clamp(Math.round(Number(r.right) || 0), 0, Math.round(Number(r.n))), secs: Math.max(0, Math.round(Number(r.secs) || 0)), ...(r.kind === 'range' ? { off: clamp(Number(r.off) || 0, 0, 100) } : {}) }))
     .sort((a, b) => a.ms - b.ms).slice(-300);
   const miss = {};
-  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs|mine|lines)\|/.test(k) && k.length < 90 && n > 0) miss[k] = Math.min(9, n); });
-  return { rounds, miss };
+  Object.entries(o.miss && typeof o.miss === 'object' ? o.miss : {}).slice(0, 600).forEach(([k, v]) => { const n = Math.round(Number(v)); if (/^(open|vs|mine|lines|tb|flop)\|/.test(k) && k.length < 90 && n > 0) miss[k] = Math.min(9, n); });
+  // from before repeats had dates: everything already missed is due now
+  const due = cleanDue(o.due);
+  if (!o.due) Object.keys(miss).slice(0, 40).forEach((k) => { due[k] = { b: 0, d: 1 }; });
+  return { rounds, miss, due, hist: cleanHist(o.hist) };
 }
 function cleanPlan(x) {
   if (!x || typeof x !== 'object' || !isFinite(Number(x.start)) || !/^[a-z]+(\|[A-Za-z ]+)?$/.test(String(x.key || ''))) return null;
@@ -1936,6 +1977,7 @@ function normalize(d) {
   settings.motion = settings.motion !== false;
   if (settings.palette !== 'gold') settings.palette = 'emerald';
   settings.tilt = cleanTiltRule(settings.tilt);
+  if (!TRAIN_MINS.includes(settings.trainMins)) settings.trainMins = 10;
   settings.mainGame = typeof settings.mainGame === 'string' && settings.mainGame.trim() ? settings.mainGame.trim().slice(0, 60) : "No-Limit Hold'em";
   const out = {
     v: 1,
@@ -1947,6 +1989,7 @@ function normalize(d) {
     review: Array.isArray(d.review) ? d.review.map(cleanReviewItem).filter(Boolean) : [],
     leaks: Array.isArray(d.leaks) ? d.leaks.map(cleanLeak).filter(Boolean) : [],
     drills: cleanDrills(d.drills),
+    train: cleanTrain(d.train),
     plans: Array.isArray(d.plans) ? d.plans.map(cleanPlan).filter(Boolean).sort((a, b) => a.start - b.start).slice(-60) : [],
     costSeen: typeof d.costSeen === 'string' ? d.costSeen.slice(0, 60) : null,
     tilts: Array.isArray(d.tilts) ? d.tilts.map(cleanTilt).filter(Boolean).sort((a, b) => a.ms - b.ms).slice(-400) : [],
@@ -2784,6 +2827,7 @@ function mountCharts() {
       else if (kind === 'winrate') drawWinrate(h);
       else if (kind === 'showdown') drawShowdown(h);
       else if (kind === 'study-h' || kind === 'study-p') drawStudy(h, kind);
+      else if (kind === 'train') drawTrain(h);
     } catch (e) { console.error(e); h.innerHTML = '<p class="help">This chart could not be drawn.</p>'; }
   });
 }
@@ -4057,6 +4101,9 @@ async function restoreFile(file) {
     const haveD = new Set(DB.drills.rounds.map((x) => x.id));
     DB.drills.rounds = [...DB.drills.rounds, ...incoming.drills.rounds.filter((x) => !haveD.has(x.id))].sort((a, b) => a.ms - b.ms).slice(-300);
     Object.entries(incoming.drills.miss).forEach(([k, v]) => { DB.drills.miss[k] = Math.max(DB.drills.miss[k] || 0, v); });
+    DB.drills.due = { ...incoming.drills.due, ...DB.drills.due };
+    Object.entries(incoming.drills.hist).forEach(([k, v]) => { if (v.length > (DB.drills.hist[k] || '').length) DB.drills.hist[k] = v; });
+    mergeTrain(incoming.train);
     DB.lessons = { ...incoming.lessons, ...DB.lessons };
     const haveB = new Set(DB.tilts.map((x) => x.id));
     DB.tilts = [...DB.tilts, ...incoming.tilts.filter((x) => !haveB.has(x.id)).map((x) => ({ ...x, end: x.end || 'left' }))].sort((a, b) => a.ms - b.ms).slice(-400);
@@ -4470,7 +4517,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, lineHits, lineRecord, nlLinked: () => nlLinked(), get LINES() { return LINES; }, get LQ() { return LQ; }, get LESSONS() { return LESSONS; }, balanceQuestion, balGrade, riverMix, get bal() { return UI.bal; }, get ls() { return UI.ls; }, get lq() { return UI.lq; }, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; } };
+  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, lineHits, lineRecord, nlLinked: () => nlLinked(), get LINES() { return LINES; }, get LQ() { return LQ; }, get LESSONS() { return LESSONS; }, balanceQuestion, balGrade, riverMix, get bal() { return UI.bal; }, get ls() { return UI.ls; }, get lq() { return UI.lq; }, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; }, tbQuestion, tbAnswer, coldAnswer, tbBuild, flopQuestion, flopBuild, flopAnswer, flopTexture, get COURSES() { return COURSES; }, nextLesson, noteAnswer, dueKeys, skillStat, dailyPlan, dailyStart, questionFromKey, newQuestion, focusKind, get daily() { return UI.daily; }, clockTick, clockFlush, get CLOCK() { return CLOCK; }, timeBucket, trainStreak, trainSecs, trainDay, chartPct };
 }
 
 /* ---------- hand notes */
@@ -5662,12 +5709,14 @@ const fmtStudy = (min) => (min > 0 ? fmtDur(min / 60) : '0 min');
 function studyMinutesThisMonth() {
   const now = new Date();
   const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  return sum(DB.study.filter((x) => x.ms >= from).map((x) => x.minutes));
+  return sum(DB.study.filter((x) => x.ms >= from).map((x) => x.minutes)) + trainMinutes(from);
 }
 /** Months from your first study or session (up to a year back) to now, with study time, hours played and profit. */
 function studyMonths() {
   const end = monthKey(Date.now());
+  const trained = Object.keys(DB.train.days).filter((k) => daySecs(DB.train.days[k]) >= 60).sort();
   const firsts = [DB.study[0], DB.sessions[0]].filter(Boolean).map((x) => monthKey(x.ms ?? x.startMs));
+  if (trained.length) firsts.push(trained[0].slice(0, 7));
   let key = firsts.length ? firsts.sort()[0] : end;
   const [ey, em] = end.split('-').map(Number);
   const back = new Date(ey, em - 12, 1);
@@ -5677,6 +5726,8 @@ function studyMonths() {
   for (let k = key; k <= end; k = nextMonthKey(k)) out.push({ key: k, minutes: 0, hours: 0, profit: 0, n: 0 });
   const at = new Map(out.map((m) => [m.key, m]));
   DB.study.forEach((x) => { const m = at.get(monthKey(x.ms)); if (m) m.minutes += x.minutes; });
+  trained.forEach((k) => { const m = at.get(k.slice(0, 7)); if (m) m.secs = (m.secs || 0) + daySecs(DB.train.days[k]); });
+  out.forEach((m) => { m.minutes += Math.round((m.secs || 0) / 60); });
   DB.sessions.forEach((s) => { const m = at.get(monthKey(s.startMs)); if (m) { m.hours += hoursOf(s); m.profit += result(s); m.n++; } });
   return out;
 }
@@ -5689,15 +5740,16 @@ function studyRow(x) {
 }
 function studyHTML() {
   const add = `<button class="btn secondary" style="margin:16px 0 4px" data-act="study-add">${ICON.plus}Log study time</button>`;
-  if (!DB.study.length) {
+  const here = trainMinutes();
+  if (!DB.study.length && !here) {
     return `${add}<section class="empty" style="padding-top:18px"><h2>No study logged yet</h2>
-      <p>Log the time you spend getting better, like training videos, books, solver work or going over hands. You’ll see it next to your results month by month.</p></section>`;
+      <p>Time on Improve counts by itself. Log the rest here, like training videos, books or solver work, and you’ll see it all next to your results month by month.</p></section>`;
   }
   const month = studyMinutesThisMonth();
-  const total = sum(DB.study.map((x) => x.minutes));
+  const total = sum(DB.study.map((x) => x.minutes)) + here;
   const g = Number(DB.settings.goals.study);
   const months = studyMonths();
-  const kinds = STUDY_KINDS.map((k) => ({ k, m: sum(DB.study.filter((x) => x.kind === k).map((x) => x.minutes)) })).filter((x) => x.m > 0).sort((a, b) => b.m - a.m);
+  const kinds = STUDY_KINDS.map((k) => ({ k, m: sum(DB.study.filter((x) => x.kind === k).map((x) => x.minutes)) })).concat({ k: 'Improve in Stacked', m: here }).filter((x) => x.m > 0).sort((a, b) => b.m - a.m);
   const groups = new Map();
   DB.study.slice().sort((a, b) => b.ms - a.ms).forEach((x) => { const k = monthKey(x.ms); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
   let log = '';
@@ -5709,7 +5761,7 @@ function studyHTML() {
   return `<section class="hero" aria-label="Study">
       <p class="hero-label">Study this month</p>
       <p class="hero-value" style="--em:${heroEm(fmtStudy(month))}">${esc(fmtStudy(month))}</p>
-      <p class="hero-sub">${esc(fmtStudy(total))} in total, over ${plural(DB.study.length, 'entry', 'entries')}.</p></section>
+      <p class="hero-sub">${esc(fmtStudy(total))} in total${here ? `, ${esc(fmtStudy(here))} of it on Improve, timed by itself` : `, over ${plural(DB.study.length, 'entry', 'entries')}`}.</p></section>
     ${g > 0 ? `<div class="meter"><div class="meter-top"><span>Study goal for ${esc(DF.my.format(Date.now()))}</span><span>${esc(fmtStudy(month))} of ${esc(fmtHours(g))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${(clamp(month / 60 / g, 0, 1) * 100).toFixed(1)}%"></div></div></div>` : ''}
     ${add}
     <section class="sec"><div class="sec-h"><h2>Study and results</h2><button class="mini-btn" data-act="toggle-table" data-id="study">${UI.tables.study ? ICON.chart + 'Charts' : ICON.table + 'Table'}</button></div>
@@ -5721,7 +5773,7 @@ function studyHTML() {
       ${kinds.map((x) => `<div class="meter"><div class="meter-top"><span>${esc(x.k)}</span><span>${esc(fmtStudy(x.m))}</span></div><div class="meter-track"><div class="meter-fill" style="width:${((x.m / kinds[0].m) * 100).toFixed(1)}%"></div></div></div>`).join('')}
       ${g > 0 ? '' : '<p class="help" style="margin-top:10px">You can set a monthly study goal in <button class="link-btn" data-act="open-goals">Goals</button>.</p>'}
     </section>
-    <section class="sec"><div class="sec-h"><h2>Log</h2></div>${log}</section>`;
+    <section class="sec"><div class="sec-h"><h2>Log</h2></div>${log || '<p class="sec-note">Time you log yourself, like videos and books, shows up here.</p>'}</section>`;
 }
 function drawStudy(host, kind) {
   const months = studyMonths();
@@ -6931,7 +6983,7 @@ function milestoneTracks() {
   let up = 0;
   [...byMonth.keys()].sort().forEach((k) => { if (k < nowKey && byMonth.get(k) > 0.004) { up++; t.months.push([monthStart(nextMonthKey(k)) - 1, up]); } });
   let mins = 0;
-  DB.study.slice().sort((a, b) => a.ms - b.ms).forEach((x) => { mins += x.minutes; t.study.push([x.ms, mins / 60]); });
+  [...DB.study, ...Object.keys(DB.train.days).map((k) => ({ ms: dayMs(k), minutes: daySecs(DB.train.days[k]) / 60 }))].filter((x) => x.minutes > 0).sort((a, b) => a.ms - b.ms).forEach((x) => { mins += x.minutes; t.study.push([x.ms, mins / 60]); });
   return t;
 }
 function milestoneData() {
@@ -8665,7 +8717,7 @@ function openReviewedList() {
 function openReviewDone(id) {
   openSheet({
     title: 'Hand reviewed',
-    body: `<p class="help" style="margin:0 0 12px">How long did you spend on it? The time goes in your study log as hand review.</p>
+    body: `<p class="help" style="margin:0 0 12px">How long did you spend on it? Time on Improve is already counted, so only add what you spent somewhere else.</p>
       <div class="chips wrap" role="group" aria-label="Time spent">${[5, 10, 15, 20, 30, 45].map((m) => `<button class="chip" data-act="review-save" data-id="${esc(id)}" data-v="${m}">${m} min</button>`).join('')}</div>
       <button class="btn quiet" style="margin-top:6px" data-act="review-save" data-id="${esc(id)}" data-v="0">Don’t log any time</button>`,
   });
@@ -9124,8 +9176,8 @@ Object.assign(ACTIONS, {
 
 /* ---------- practise: a preflop trainer (raise or fold against the opening chart), facing a raise (fold, call or 3-bet
    against the chart), and pot odds drills. Rounds and the hands you miss are kept, so missed hands come up again. */
-const DRILL_N = { open: 20, vs: 20, pot: 10 };
-const DRILL_NAME = { open: 'Preflop trainer', vs: 'Facing a raise', pot: 'Pot odds drills' };
+const DRILL_N = { open: 20, vs: 20, pot: 10, tb: 15, flop: 12 };
+const DRILL_NAME = { open: 'Preflop trainer', vs: 'Facing a raise', pot: 'Pot odds drills', tb: 'Facing a 3-bet', flop: 'Betting the flop' };
 let drillRng = null; // tests can fix the questions with a seed
 const drnd = () => (drillRng ? drillRng() : Math.random());
 const dpick = (arr) => arr[Math.floor(drnd() * arr.length)];
@@ -9169,6 +9221,9 @@ function openQuestion(o) {
   const r = drnd();
   const miss = r < 0.25 ? missedKey('open', (p) => o.seat === 'all' || p[1] === o.seat) : null;
   if (miss) { seat = miss[1]; c = miss[2]; } else c = r < 0.65 ? dpick(openEdge()) : randomClass();
+  return openBuild(seat, c);
+}
+function openBuild(seat, c) {
   const yes = chartSet(seat).has(c);
   const where = OPEN_SEATS.filter((s) => chartSet(s).has(c));
   const also = where.length === OPEN_SEATS.length ? 'It raises it from every seat.' : !where.length ? 'It folds it from every seat.' : `It raises it from: ${where.join(', ').replace('Early', 'early position')}.`;
@@ -9186,6 +9241,9 @@ function vsQuestion(o) {
   const r = drnd();
   const miss = r < 0.25 ? missedKey('vs', (p) => spots.some(([s, f]) => s === p[1] && f === p[2])) : null;
   if (miss) { [, seat, from, c] = miss; } else c = r < 0.65 ? dpick(vsEdge(seat)) : randomClass();
+  return vsBuild(seat, from, c);
+}
+function vsBuild(seat, from, c) {
   const a = vsAnswer(seat, from, c);
   const opener = from === 'Early' ? 'a player in early position' : from === 'Small blind' ? 'the small blind' : 'the ' + from.toLowerCase();
   return {
@@ -9255,7 +9313,7 @@ function potQuestion() {
 
 /* ---------- a round */
 function drillQ(d) {
-  const make = () => (d.kind === 'open' ? openQuestion(d) : d.kind === 'vs' ? vsQuestion(d) : potQuestion());
+  const make = () => (d.kind === 'open' ? openQuestion(d) : d.kind === 'vs' ? vsQuestion(d) : d.kind === 'tb' ? tbQuestion() : d.kind === 'flop' ? flopQuestion() : potQuestion());
   let q = make();
   // not the same hand twice in a row
   for (let t = 0; t < 4 && d.q && (q.key ? q.key === d.q.key : q.prompt === d.q.prompt); t++) q = make();
@@ -9271,12 +9329,9 @@ function drillAnswer(v) {
   const d = UI.drill;
   if (!d || d.picked != null || d.i >= DRILL_N[d.kind]) return;
   d.picked = v;
-  const ok = v === d.q.answer;
+  const ok = v === d.q.answer || (d.q.also || []).includes(v);
   if (ok) { d.right++; d.streak++; d.best = Math.max(d.best, d.streak); } else { d.streak = 0; d.missed.push(d.q); }
-  if (d.q.key) {
-    const m = DB.drills.miss, k = d.q.key;
-    if (ok) { if (m[k]) { m[k]--; if (!m[k]) delete m[k]; } } else m[k] = Math.min(9, (m[k] || 0) + 1);
-  }
+  noteAnswer(d.kind, d.q.key, ok);
   if (d.i + 1 >= DRILL_N[d.kind]) {
     DB.drills.rounds.push({ id: uid('d'), kind: d.kind, ms: Date.now(), n: DRILL_N[d.kind], right: d.right, secs: Math.round((Date.now() - d.start) / 1000) });
     DB.drills.rounds = DB.drills.rounds.slice(-300);
@@ -9291,7 +9346,6 @@ function drillNext() {
 }
 const lastRound = (kind) => DB.drills.rounds.filter((r) => r.kind === kind).slice(-1)[0] || null;
 const bestRound = (kind) => DB.drills.rounds.filter((r) => r.kind === kind).reduce((b, r) => (!b || r.right / r.n > b.right / b.n ? r : b), null);
-function drillMinutes(d) { return Math.max(1, Math.round((Date.now() - d.start) / 60000)); }
 
 function drillChipsHTML(d) {
   if (d.kind === 'open') {
@@ -9310,10 +9364,10 @@ function drillBodyHTML() {
   const N = DRILL_N[d.kind];
   if (d.i >= N) return '';
   const done = d.picked != null && d.i + 1 >= N;
-  const q = d.q, ok = d.picked === q.answer;
+  const q = d.q, ok = d.picked === q.answer || (q.also || []).includes(d.picked);
   const cardsRow = q.cards ? `<div class="tr-cards">${q.cards.map((c) => cardHTML(c, 'lg')).join('')}${q.board ? `<span class="tr-gap"></span>${q.board.map((c) => cardHTML(c, 'lg')).join('')}` : ''}</div>` : '';
   const btns = q.choices.map(([v, t]) => {
-    const cls = d.picked == null ? '' : v === q.answer ? ' right' : v === d.picked ? ' wrong' : ' dim';
+    const cls = d.picked == null ? '' : v === q.answer || (ok && v === d.picked) ? ' right' : v === d.picked ? ' wrong' : ' dim';
     return `<button type="button" class="btn secondary tr-choice${cls}" data-act="drill-answer" data-v="${esc(v)}"${d.picked != null ? ' aria-disabled="true"' : ''}>${esc(t)}</button>`;
   }).join('');
   const feedback = d.picked == null ? '' : `<div class="tr-feedback ${ok ? 'ok' : 'no'}" role="status"><strong>${ok ? 'Right.' : 'Not this time.'}</strong> ${esc(q.explain)}</div>`;
@@ -9321,24 +9375,25 @@ function drillBodyHTML() {
   return `${drillChipsHTML(d)}
     <div class="tr-progress" aria-label="Question ${d.i + 1} of ${N}"><span style="width:${((d.i + (d.picked != null ? 1 : 0)) / N) * 100}%"></span></div>
     <p class="tr-count">Question ${d.i + 1} of ${N}<span>${d.right} right${d.streak >= 3 ? `, ${d.streak} in a row` : ''}</span></p>
-    ${cardsRow}
+    ${cardsRow}${q.story ? lineStory(q.story) : ''}
     <p class="tr-prompt">${esc(q.prompt)}</p>
     <div class="tr-choices n${q.choices.length}">${btns}</div>
     ${feedback}${next}`;
 }
+/** What to call a missed question in a list. */
+function drillLabel(q) { return q.label || (q.kind === 'open' ? `${q.c} ${q.seat === 'Early' ? 'early' : q.seat.toLowerCase()}` : q.kind === 'vs' ? `${q.c}, ${q.seat.toLowerCase()} v ${q.from === 'Early' ? 'early' : q.from.toLowerCase()}` : null); }
 function drillSummaryHTML() {
   const d = UI.drill;
   const N = DRILL_N[d.kind];
   const best = bestRound(d.kind);
   const counts = new Map();
-  d.missed.forEach((q) => { const t = q.kind === 'open' ? `${q.c} ${q.seat === 'Early' ? 'early' : q.seat.toLowerCase()}` : q.kind === 'vs' ? `${q.c}, ${q.seat.toLowerCase()} v ${q.from === 'Early' ? 'early' : q.from.toLowerCase()}` : null; if (t) counts.set(t, (counts.get(t) || 0) + 1); });
+  d.missed.forEach((q) => { const t = drillLabel(q); if (t) counts.set(t, (counts.get(t) || 0) + 1); });
   const misses = [...counts].map(([t, n]) => (n > 1 ? `${t} ×${n}` : t));
   return `<div class="tr-done">
       <p class="tr-score">${d.right} <small>of ${N}</small></p>
       <p class="help">${d.right === N ? 'Every one right.' : `${pct(d.right / N)} right.`}${d.best >= 3 ? ` Longest run: ${d.best} in a row.` : ''}${best && best.n === N ? ` Your best round: ${best.right} of ${best.n}.` : ''}</p>
-      ${misses.length ? `<p class="set-sub">Missed</p><div class="chips wrap">${misses.map((m) => `<span class="chip static">${esc(m)}</span>`).join('')}</div><p class="help">Hands you miss come up more often until you get them right.</p>` : ''}
-      <div class="tr-actions"><button type="button" class="btn primary" data-act="drill-again">Practise again</button>
-        ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="drill-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+      ${misses.length ? `<p class="set-sub">Missed</p><div class="chips wrap">${misses.map((m) => `<span class="chip static">${esc(m)}</span>`).join('')}</div><p class="help">What you miss comes back in your daily training, starting tomorrow.</p>` : ''}
+      <div class="tr-actions"><button type="button" class="btn primary" data-act="drill-again">Practise again</button></div></div>`;
 }
 function refreshDrill() {
   const host = document.getElementById('drill');
@@ -9349,7 +9404,9 @@ function openDrill(kind, seat = 'all', from = 'all') {
   drillStart(kind, seat, from);
   const intro = kind === 'open' ? 'Raise or fold, against a common 6-max opening chart for 100 big blinds.'
     : kind === 'vs' ? 'Fold, call or 3-bet when one player has raised before you, against a common 6-max chart for 100 big blinds.'
-      : 'Pot odds, outs, and whether a call pays. Sizes are in big blinds.';
+      : kind === 'tb' ? 'Fold, call or 4-bet when someone 3-bets you, or when there’s a raise and a 3-bet before you. For 100 big blinds at low stakes. Where two answers are fine, either counts.'
+        : kind === 'flop' ? 'You raised and it’s checked to you. Check, bet small (a third of the pot) or bet big (two-thirds). Where two answers are fine, either counts.'
+          : 'Pot odds, outs, and whether a call pays. Sizes are in big blinds.';
   openSheet({ title: DRILL_NAME[kind], tall: true, body: `<p class="help" style="margin:0 0 10px">${esc(intro)}</p><div id="drill" class="tr">${drillBodyHTML()}</div>` });
 }
 const prIcon = (d) => `<svg class="pr-i" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -9359,6 +9416,8 @@ const PR_ICON = {
   open: prIcon('<circle cx="14" cy="14" r="9.5"/><circle cx="14" cy="14" r="5"/><path d="M14 4.5v4M14 19.5v4M4.5 14h4M19.5 14h4"/>'),
   lines: prIcon('<path d="M5 21l5-7 4.5 3.5L23 7"/><path d="M17.5 7H23v5.5"/>'),
   balance: prIcon('<path d="M14 5v18M9 23h10M5 9h18"/><path d="M5 9l-2.5 6.5a3 3 0 0 0 5 0L5 9zM23 9l-2.5 6.5a3 3 0 0 0 5 0L23 9z"/>'),
+  tb: prIcon('<path d="M6 21V9M2.500 12.500L6 9l3.500 3.500M14 21V6M10.500 9.500L14 6l3.500 3.500M22 21V3.500M18.500 7L22 3.500 25.500 7"/>'),
+  flop: prIcon('<rect x="3" y="8" width="6.500" height="11" rx="1.500"/><rect x="10.750" y="8" width="6.500" height="11" rx="1.500"/><rect x="18.500" y="8" width="6.500" height="11" rx="1.500"/>'),
   vs: prIcon('<path d="M8.5 22V7M4.5 11l4-4 4 4M19.5 6v15M15.5 17l4 4 4-4"/>'),
   odds: prIcon('<path d="M21 7L7 21"/><circle cx="9" cy="9" r="3"/><circle cx="19" cy="19" r="3"/>'),
   pot: prIcon('<ellipse cx="14" cy="8.5" rx="8.5" ry="3.5"/><path d="M5.5 8.5v5.5c0 1.9 3.8 3.5 8.5 3.5s8.5-1.6 8.5-3.5V8.5M5.5 14v5.5c0 1.9 3.8 3.5 8.5 3.5s8.5-1.6 8.5-3.5V14"/>'),
@@ -9376,6 +9435,8 @@ function practiseHTML() {
       ${card('bal-open', 'balance', 'Balance trainer', 'Choose which hands to bet, and get your bluffs in the right mix')}
       ${card('drill-open', 'open', 'Preflop trainer', 'Raise or fold from each seat, against the opening chart')}
       ${card('drill-open', 'vs', 'Facing a raise', 'Fold, call or 3-bet when someone raises before you')}
+      ${card('drill-open', 'tb', 'Facing a 3-bet', 'Fold, call or 4-bet when you’re re-raised, or two players raise before you')}
+      ${card('drill-open', 'flop', 'Betting the flop', 'Check, bet small or bet big, by the flop and what you have')}
       ${card('odds-open', '', 'Odds calculator', 'Each hand’s chance to win, before or after the flop')}
       ${card('drill-open', 'pot', 'Pot odds drills', 'What a call needs, how often outs hit, and when to call')}</div></section>`;
 }
@@ -9387,15 +9448,6 @@ Object.assign(ACTIONS, {
   'drill-again': () => { const d = UI.drill; drillStart(d.kind, d.seat, d.from); refreshDrill(); },
   'drill-seat': (el) => { const d = UI.drill; drillStart(d.kind, el.dataset.v, 'all'); refreshDrill(); },
   'drill-from': (el) => { const d = UI.drill; drillStart(d.kind, d.seat, el.dataset.v); refreshDrill(); },
-  'drill-log': () => {
-    const d = UI.drill;
-    if (!d || d.logged) return;
-    const mins = drillMinutes(d);
-    DB.study.push(cleanStudy({ id: uid('y'), ms: Date.now(), minutes: mins, kind: 'Drills', note: `${DRILL_NAME[d.kind]}: ${d.right} of ${DRILL_N[d.kind]} right.` }));
-    DB.study.sort((a, b) => a.ms - b.ms);
-    d.logged = true; save(); refreshDrill(); render();
-    toast(`${plural(mins, 'minute')} added to your study log`);
-  },
 });
 
 /* ---------- odds calculator: each hand's chance to win, for two to four hands, with or without a board.
@@ -9520,13 +9572,13 @@ Object.assign(ACTIONS, {
 });
 
 /* ---------- the layout: Home (results and every session), Stats (Results and Hands, in short pages),
-   Improve (leaks, review, practise, study) and Bankroll. One list says where each section lives, so links
+   Improve (today's training, leaks, review, practise, study) and Bankroll. One list says where each section lives, so links
    from anywhere in the app can take you to it. */
 const STATS_PAGES = {
   results: [['overview', 'Overview'], ['breakdown', 'Breakdown'], ['luck', 'Luck'], ['records', 'Records']],
   hands: [['winrate', 'Win rate'], ['showdowns', 'Showdowns'], ['play', 'Your play'], ['preflop', 'Preflop'], ['hands', 'Hands']],
 };
-const IMPROVE_VIEWS = [['leaks', 'Leaks'], ['review', 'Review'], ['practise', 'Practise'], ['study', 'Study']];
+const IMPROVE_VIEWS = [['today', 'Today'], ['leaks', 'Leaks'], ['review', 'Review'], ['practise', 'Practise'], ['study', 'Study']];
 /** Section heading: [tab, view, page]. */
 const PLACES = (() => {
   const m = {};
@@ -9541,10 +9593,11 @@ const PLACES = (() => {
   put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'River play', 'Your bet sizes']);
   put(['stats', 'hands', 'preflop'], ['Starting hands', 'Your opens', 'Facing a raise']);
   put(['stats', 'hands', 'hands'], ['Biggest hands']);
+  put(['improve', 'today'], ['Today’s training', 'Your skills', 'Time on Improve']);
   put(['improve', 'leaks'], ['This week', 'After a big loss', 'Leaks to fix', 'Leak finder']);
   put(['improve', 'review'], ['Costliest decisions', 'Hands to review', 'Saved hands', 'Session reviews']);
   put(['improve', 'practise'], ['Practise']);
-  put(['improve', 'study'], ['Learn to bluff', 'Lines to know', 'Study and results', 'What you studied', 'Log']);
+  put(['improve', 'study'], ['Lessons', 'Lines to know', 'Study and results', 'What you studied', 'Log']);
   put(['bankroll'], ['Where your money is', 'Move-up planner', 'Money in and out', 'Expenses']);
   return m;
 })();
@@ -9576,7 +9629,7 @@ function goTo(title) {
 
 /* ---------- Home: what needs you */
 function todoHTML() {
-  const items = [planTodo(), costTodo(), tiltTodo()].filter(Boolean);
+  const items = [trainTodo(), planTodo(), costTodo(), tiltTodo()].filter(Boolean);
   const rv = pendingReview().length;
   if (rv) items.push(['Hands to review', `${plural(rv, 'hand')} to review`, 'Flagged in the replayer']);
   const lk = DB.leaks.filter((l) => !l.fixed).length;
@@ -9589,8 +9642,9 @@ function todoHTML() {
 
 /* ---------- Improve: leaks, review, practise, study */
 function improveHTML() {
-  const v = IMPROVE_VIEWS.some(([k]) => k === UI.improveView) ? UI.improveView : 'leaks';
+  const v = IMPROVE_VIEWS.some(([k]) => k === UI.improveView) ? UI.improveView : 'today';
   const seg = `<div class="seg full view-seg" role="group" aria-label="Improve">${IMPROVE_VIEWS.map(([k, t]) => segBtn('improve-view', k, t, v)).join('')}</div>`;
+  if (v === 'today') return seg + todayHTML();
   if (v === 'practise') return seg + practiseHTML();
   if (v === 'study') return seg + courseHTML() + linesHTML() + studyHTML();
   if (v === 'review') return seg + reviewPageHTML();
@@ -10119,8 +10173,8 @@ function mineAnswer(v) {
   const s = m.q, sol = solveSpot(m.pool.recs.get(s.id), s, m.pool.own), g = mineGrade(sol, v);
   m.picked = v; m.grade = g; m[g]++; m.seen.add(s.id);
   if (s.t === 'early') m.judge++;
-  const miss = DB.drills.miss, k = spotKey(s);
-  if (g === 'wrong') { miss[k] = Math.min(9, (miss[k] || 0) + 1); m.missed.push(s); } else if (g === 'right' && miss[k]) { miss[k]--; if (!miss[k]) delete miss[k]; }
+  noteAnswer('mine', spotKey(s), g === 'close' ? null : g === 'right');
+  if (g === 'wrong') m.missed.push(s);
   m.last = m.i + 1 >= m.n || !minePick(m);
   if (m.last && m.right + m.wrong > 0) {
     DB.drills.rounds.push({ id: uid('d'), kind: 'mine', ms: Date.now(), n: m.right + m.wrong, right: m.right, secs: Math.round((Date.now() - m.start) / 1000) });
@@ -10186,12 +10240,11 @@ function mineBodyHTML() {
     <div class="tr-choices n${mineChoices(s).length}">${btns}</div>${after}`;
 }
 function mineSummaryHTML() {
-  const m = UI.mine, n = m.right + m.wrong, mins = drillMinutes(m);
+  const m = UI.mine, n = m.right + m.wrong;
   return `<div class="tr-done"><p class="tr-score">${m.right} <small>of ${n}</small></p>
     <p class="help">${n ? 'Spots with a clear answer.' : 'No spot in this round had a clear answer.'}${m.close ? ` ${m.close === 1 ? 'One more was' : `${m.close} more were`} close, or yours to judge.` : ''}</p>
-    ${m.missed.length ? `<p class="set-sub">Missed</p><div class="hh-list mine-missed">${m.missed.map((s) => handRowHTML(m.pool.recs.get(s.id), handRater(linkedHands()), m.missed.map((x) => x.id))).join('')}</div><p class="help">Tap a hand to replay it. Spots you miss come up again until you get them right.</p>` : ''}
-    <div class="tr-actions"><button type="button" class="btn primary" data-act="mine-again">Practise again</button>
-      ${m.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="mine-log">Add ${esc(plural(mins, 'minute'))} to your study log</button>`}</div></div>`;
+    ${m.missed.length ? `<p class="set-sub">Missed</p><div class="hh-list mine-missed">${m.missed.map((s) => handRowHTML(m.pool.recs.get(s.id), handRater(linkedHands()), m.missed.map((x) => x.id))).join('')}</div><p class="help">Tap a hand to replay it. Spots you miss come back in your daily training, starting tomorrow.</p>` : ''}
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="mine-again">Practise again</button></div></div>`;
 }
 function refreshMine(top = false) {
   const host = document.getElementById('mine');
@@ -10206,20 +10259,12 @@ function openMine(filter = 'mix', keys = null) {
   mineStart(filter, pool);
   openSheet({ title: 'Your own hands', tall: true, body: `<div id="mine" class="tr">${mineBodyHTML()}</div>` });
 }
-function logPractice(d, note) {
-  const mins = drillMinutes(d);
-  DB.study.push(cleanStudy({ id: uid('y'), ms: Date.now(), minutes: mins, kind: 'Drills', note }));
-  DB.study.sort((a, b) => a.ms - b.ms);
-  d.logged = true; save(); render();
-  toast(`${plural(mins, 'minute')} added to your study log`);
-}
 Object.assign(ACTIONS, {
   'mine-open': () => openMine(),
   'mine-filter': (el) => { mineStart(el.dataset.v, UI.mine.pool); refreshMine(true); },
   'mine-answer': (el) => { mineAnswer(el.dataset.v); refreshMine(); },
   'mine-next': () => { mineNext(); refreshMine(true); if (UI.mine.finished) render(); },
   'mine-again': () => { mineStart(UI.mine.filter, UI.mine.pool); refreshMine(true); },
-  'mine-log': () => { const m = UI.mine; if (m.logged) return; logPractice(m, `Your own hands: ${m.right} of ${m.right + m.wrong} right.`); refreshMine(); },
 });
 
 /* ---------- range trainer: a hand, a board and how your opponent has played it. Guess how often you win against
@@ -10283,6 +10328,7 @@ function rtAnswer(v) {
   const off = d.guess - d.q.ans;
   d.offs.push(off);
   if (Math.abs(off) <= RT_CLOSE) d.right++;
+  noteAnswer('range', null, Math.abs(off) <= RT_CLOSE);
   if (d.i + 1 >= RT_N) {
     DB.drills.rounds.push({ id: uid('d'), kind: 'range', ms: Date.now(), n: RT_N, right: d.right, secs: Math.round((Date.now() - d.start) / 1000), off: Math.round(avg(d.offs.map(Math.abs)) * 10) / 10 });
     DB.drills.rounds = DB.drills.rounds.slice(-300);
@@ -10318,8 +10364,7 @@ function rtSummaryHTML() {
   const lean = Math.abs(mean) < 4 ? 'You don’t lean high or low.' : mean > 0 ? `You lean ${Math.round(mean)} points too high: your hand wins less often than you think, so be readier to fold.` : `You lean ${Math.round(-mean)} points too low: your hand wins more often than you think, so be readier to call.`;
   return `<div class="tr-done"><p class="tr-score">${d.right} <small>of ${RT_N}</small></p>
     <p class="help">Within ${RT_CLOSE} points. You were ${Math.round(miss)} points off on average. ${lean}</p>
-    <div class="tr-actions"><button type="button" class="btn primary" data-act="rt-again">Practise again</button>
-      ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="rt-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="rt-again">Practise again</button></div></div>`;
 }
 function refreshRt(top = false) {
   const host = document.getElementById('rt');
@@ -10343,7 +10388,6 @@ Object.assign(ACTIONS, {
   'rt-check': () => { rtAnswer(UI.rt.guess); refreshRt(); },
   'rt-next': () => { rtNext(); refreshRt(true); if (UI.rt.finished) render(); },
   'rt-again': () => { rtStart(UI.rt.street); refreshRt(true); },
-  'rt-log': () => { const d = UI.rt; if (d.logged) return; logPractice(d, `Range trainer: ${d.right} of ${RT_N} within ${RT_CLOSE} points.`); refreshRt(); },
 });
 
 /* ---------- costliest decisions: every bet you faced and every river check or bet against one opponent, run through the
@@ -11223,9 +11267,10 @@ function lqStart() {
 function lqAnswer(v) {
   const d = UI.lq;
   if (!d || d.picked != null) return;
-  const q = d.qs[d.i], ok = v === q.a, miss = DB.drills.miss, k = `lines|${q.id}`;
+  const q = d.qs[d.i], ok = v === q.a;
   d.picked = v;
-  if (ok) { d.right++; if (miss[k]) { miss[k]--; if (!miss[k]) delete miss[k]; } } else { d.missed.push(q); miss[k] = Math.min(9, (miss[k] || 0) + 1); }
+  if (ok) d.right++; else d.missed.push(q);
+  noteAnswer('lines', `lines|${q.id}`, ok);
   if (d.i + 1 >= d.qs.length) {
     DB.drills.rounds.push({ id: uid('d'), kind: 'lines', ms: Date.now(), n: d.qs.length, right: d.right, secs: Math.round((Date.now() - d.start) / 1000) });
     DB.drills.rounds = DB.drills.rounds.slice(-300);
@@ -11245,8 +11290,7 @@ function lqSummaryHTML() {
   const d = UI.lq, ks = [...new Set(d.missed.map((q) => q.line))];
   return `<div class="tr-done"><p class="tr-score">${d.right} <small>of ${d.qs.length}</small></p>
     ${ks.length ? `<p class="set-sub">Worth reading again</p><div class="ln-list" style="text-align:left">${ks.map((k) => `<button type="button" class="ln-row" data-act="line-open" data-k="${k}"><span><b>${esc(LINE_BY[k].t)}</b><small>${esc(LINE_BY[k].s)}</small></span>${ICON.next}</button>`).join('')}</div>` : '<p class="help">All right.</p>'}
-    <div class="tr-actions"><button type="button" class="btn primary" data-act="lq-again">Practise again</button>
-      ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="lq-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="lq-again">Practise again</button></div></div>`;
 }
 function refreshLq(top = false) {
   const host = document.getElementById('lq');
@@ -11264,7 +11308,6 @@ Object.assign(ACTIONS, {
   'lq-answer': (el) => { lqAnswer(Number(el.dataset.v)); refreshLq(); },
   'lq-next': () => { const d = UI.lq; if (!d || d.picked == null) return; if (d.i + 1 >= d.qs.length) d.finished = true; else { d.i++; d.picked = null; } refreshLq(true); if (d.finished) render(); },
   'lq-again': () => { lqStart(); refreshLq(true); },
-  'lq-log': () => { const d = UI.lq; if (d.logged) return; logPractice(d, `Know your lines: ${d.right} of ${d.qs.length} right.`); refreshLq(); },
 });
 
 /* ---------- learn to bluff: six short lessons, each an idea and three questions. And a balance trainer: every hand you could
@@ -11305,10 +11348,9 @@ const LESSONS = [
     { q: 'Your opponent calls far too much. What do you do?', opts: ['Bluff more', 'Bluff less', 'Stay balanced'], a: 1, why: 'Bluffs lose money against someone who won’t fold. Bet your good hands and let them pay.' }] },
 ];
 const lessonDone = (k) => !!DB.lessons[k];
-const nextLesson = () => LESSONS.find((l) => !lessonDone(l.k)) || null;
 
 /* ---------- lessons on screen */
-function lessonStart(k) { UI.ls = { l: LESSONS.find((x) => x.k === k), i: 0, picked: null, right: 0, finished: false }; }
+function lessonStart(k) { UI.ls = { l: lessonBy(k), i: 0, picked: null, right: 0, finished: false }; }
 function lessonCards(q) {
   const cs = (x, size = 'lg') => pairsOf(x).map((c) => cardHTML(c, size)).join('');
   const two = (xs, label) => `<div class="ls-pair">${xs.map((x) => `<span class="ls-cards">${cs(x)}</span>`).join(`<i>${label}</i>`)}</div>`;
@@ -11318,9 +11360,10 @@ function lessonBodyHTML() {
   const d = UI.ls, l = d.l, n = l.pages.length;
   const prog = `<div class="tr-progress" aria-label="Step ${d.i + 1} of ${n}"><span style="width:${((d.i + (d.picked != null || d.finished ? 1 : 0)) / n) * 100}%"></span></div>`;
   if (d.finished) {
-    const nx = nextLesson(), of = n - 1;
+    const nx = nextLesson(courseOf(l.k)), of = n - 1;
+    const bal = courseOf(l.k).k === 'bluff' && courseDone(courseOf(l.k)) === LESSONS.length; // the whole bluffing course: on to the balance trainer
     return `${prog}<div class="tr-done"><p class="tr-score">${d.right} <small>of ${of}</small></p><p class="help">${d.right === of ? 'Lesson done.' : 'Lesson done. You can go through it again any time.'}</p>
-      <div class="tr-actions">${nx ? `<button type="button" class="btn primary" data-act="lesson-open" data-k="${nx.k}">Next: ${esc(nx.t.charAt(0).toLowerCase() + nx.t.slice(1))}</button>` : '<button type="button" class="btn primary" data-act="bal-open">Practise being balanced</button>'}
+      <div class="tr-actions">${bal || !nx ? '<button type="button" class="btn primary" data-act="bal-open">Practise being balanced</button>' : ''}${nx ? `<button type="button" class="btn ${bal ? 'secondary' : 'primary'}" data-act="lesson-open" data-k="${nx.k}">Next: ${esc(lowFirst(nx.t))}</button>` : ''}
       <button type="button" class="btn secondary" data-act="lesson-open" data-k="${l.k}">Do this one again</button></div></div>`;
   }
   const q = l.pages[d.i];
@@ -11343,7 +11386,6 @@ function refreshLesson(top = false) {
   if (t) t.textContent = UI.ls.l.t;
   if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
 }
-const lessonListHTML = () => `<div class="ln-list">${LESSONS.map((l, i) => `<button type="button" class="ln-row" data-act="lesson-open" data-k="${l.k}">${tick(lessonDone(l.k))}<span><b>${i + 1}. ${esc(l.t)}</b><small>${esc(l.s)}</small></span>${ICON.next}</button>`).join('')}</div>`;
 /** Your real river bets: how many had no pair, and what balanced would be for the sizes you used. */
 function riverMix(list) {
   const b = list.map((h) => heroFacts(h).rvBet).filter(Boolean);
@@ -11357,13 +11399,6 @@ function riverMixHTML() {
   return `<div class="bal-own"><p class="set-sub">Your real river bets</p>${mixBarHTML(share, m.target)}<p class="help">${pctInt(share)}% of your ${m.n.toLocaleString(LOCALE)} river bets were bluffs. Balanced for your sizes is about ${pctInt(m.target)}%. ${z >= 1.65 ? 'That’s too many, and more so against players who call a lot.' : z <= -1.65 ? 'That’s fewer than balanced, which is fine against players who call a lot.' : 'That’s close to balanced.'}</p></div>`;
 }
 const mixBarHTML = (share, target) => `<div class="bal-bar" role="img" aria-label="${pctInt(share)}% bluffs, balanced is ${pctInt(target)}%"><span style="width:${(Math.min(1, share) * 100).toFixed(1)}%"></span><i style="left:${(target * 100).toFixed(1)}%"></i></div><div class="bal-key"><span>Bluffs ${pctInt(share)}%</span><span>Line: balanced, ${pctInt(target)}%</span></div>`;
-function courseHTML() {
-  const n = LESSONS.filter((l) => lessonDone(l.k)).length, nx = nextLesson();
-  return `<section class="sec course"><div class="sec-h"><h2>Learn to bluff</h2><span class="wk-day">${n} of ${LESSONS.length} done</span></div>
-    <p class="sec-note">Six short lessons, a few minutes each. Then practise getting the mix right.</p>
-    <button type="button" class="btn primary" data-act="${nx ? 'lesson-open' : 'bal-open'}"${nx ? ` data-k="${nx.k}"` : ''}>${nx ? `${n ? 'Next' : 'Start'}: ${esc(nx.t.charAt(0).toLowerCase() + nx.t.slice(1))}` : 'Practise being balanced'}</button>
-    <button type="button" class="btn secondary" data-act="course-open">See all the lessons</button></section>`;
-}
 
 /* ---------- the balance trainer */
 const BAL_N = 5, BAL_TOL = 0.05;
@@ -11426,6 +11461,7 @@ function balCheck() {
   if (!d || d.done || !d.on.size) return;
   d.done = true; d.g = balGrade(d.q, d.on); d.shares.push(d.g.off);
   if (d.g.ok) d.right++;
+  noteAnswer('balance', null, d.g.ok);
   if (d.i + 1 >= BAL_N) { DB.drills.rounds.push({ id: uid('d'), kind: 'balance', ms: Date.now(), n: BAL_N, right: d.right, secs: Math.round((Date.now() - d.start) / 1000) }); DB.drills.rounds = DB.drills.rounds.slice(-300); }
   save();
 }
@@ -11464,8 +11500,7 @@ function balBodyHTML() {
 function balSummaryHTML() {
   const d = UI.bal, m = avg(d.shares), lean = Math.abs(m) < 0.03 ? 'Your mix was about right overall.' : m > 0 ? `You bluffed about ${pctInt(m)} points too much overall.` : `You bluffed about ${pctInt(-m)} points too little overall.`;
   return `<div class="tr-done"><p class="tr-score">${d.right} <small>of ${BAL_N}</small></p><p class="help">${lean}</p><p class="help">Against players who call a lot, bluff less than balanced. It’s a starting point, not a target.</p>${riverMixHTML()}
-    <div class="tr-actions"><button type="button" class="btn primary" data-act="bal-again">Practise again</button>
-      ${d.logged ? '<p class="help" style="text-align:center">Added to your study log.</p>' : `<button type="button" class="btn secondary" data-act="bal-log">Add ${esc(plural(drillMinutes(d), 'minute'))} to your study log</button>`}</div></div>`;
+    <div class="tr-actions"><button type="button" class="btn primary" data-act="bal-again">Practise again</button></div></div>`;
 }
 function refreshBal(top = false, still = false) {
   const host = document.getElementById('bal');
@@ -11476,13 +11511,12 @@ function refreshBal(top = false, still = false) {
   if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
 }
 Object.assign(ACTIONS, {
-  'course-open': () => openSheet({ title: 'Learn to bluff', tall: true, body: `<div data-course>${lessonListHTML()}</div>` }),
-  'lesson-open': (el) => { lessonStart(el.dataset.k); if (document.getElementById('ls')) refreshLesson(true); else openSheet({ title: UI.ls.l.t, tall: true, body: `<div id="ls" class="tr">${lessonBodyHTML()}</div>` }); },
-  'lesson-answer': (el) => { const d = UI.ls; if (!d || d.picked != null) return; d.picked = Number(el.dataset.v); if (d.picked === d.l.pages[d.i].a) d.right++; refreshLesson(); },
+  'lesson-open': (el) => { if (document.getElementById('daily')) closeAllSheets(); lessonStart(el.dataset.k); if (document.getElementById('ls')) refreshLesson(true); else openSheet({ title: UI.ls.l.t, tall: true, body: `<div id="ls" class="tr">${lessonBodyHTML()}</div>` }); },
+  'lesson-answer': (el) => { const d = UI.ls; if (!d || d.picked != null) return; d.picked = Number(el.dataset.v); const ok = d.picked === d.l.pages[d.i].a; if (ok) d.right++; noteAnswer('ls', `ls|${d.l.k}|${d.i}`, ok); save(); refreshLesson(); },
   'lesson-next': () => {
     const d = UI.ls;
     if (!d || (!d.l.pages[d.i].h && d.picked == null)) return;
-    if (d.i + 1 >= d.l.pages.length) { d.finished = true; DB.lessons[d.l.k] = Date.now(); save(); render(); $$('[data-course]').forEach((x) => { x.innerHTML = lessonListHTML(); }); } else { d.i++; d.picked = null; }
+    if (d.i + 1 >= d.l.pages.length) { d.finished = true; DB.lessons[d.l.k] = Date.now(); save(); render(); $$('[data-course]').forEach((x) => { x.innerHTML = courseListHTML(COURSES.find((c) => c.k === x.dataset.course)); }); } else { d.i++; d.picked = null; }
     refreshLesson(true);
   },
   'bal-open': () => { if (document.getElementById('ls')) closeAllSheets(); balStart(); openSheet({ title: 'Balance trainer', tall: true, body: `<div id="bal" class="tr">${balBodyHTML()}</div>` }); },
@@ -11490,7 +11524,636 @@ Object.assign(ACTIONS, {
   'bal-check': () => { balCheck(); refreshBal(); },
   'bal-next': () => { const d = UI.bal; if (!d || !d.done) return; if (d.i + 1 >= BAL_N) d.finished = true; else { d.i++; d.q = balanceQuestion(); d.on = new Set(); d.done = false; } refreshBal(true); if (d.finished) render(); },
   'bal-again': () => { balStart(); refreshBal(true); },
-  'bal-log': () => { const d = UI.bal; if (d.logged) return; logPractice(d, `Balance trainer: ${d.right} of ${BAL_N} balanced.`); refreshBal(); },
+});
+
+/* ---------- courses: before the flop, after the flop, and bluffing (49-bluff.js). Short lessons, each an idea and three
+   questions. A question you miss comes back in your daily training. */
+const PRE_LESSONS = [
+  { k: 'seat', t: 'Why your seat matters', s: 'Play more hands when you act last', pages: [
+    { h: 'The later you act, the more you know', p: ['After the flop, the button acts last on every street. You see what everyone does before you decide, so the same cards are worth more there.', 'That’s why the opening chart raises about one hand in five from early position and more than two in five on the button.'] },
+    { q: 'Everyone folds to you with K9 offsuit. Where is it a raise?', opts: ['Early position', 'On the button'], a: 1, why: 'On the button only the blinds are left, and you’ll act last after the flop. Early on, too many players can still have a better king.' },
+    { q: 'You’re first to act with A5 suited. What does the chart do?', opts: ['Fold', 'Raise'], a: 1, why: 'Every suited ace is a raise from every seat. It can make the best flush, and A5 can make a straight too.' },
+    { q: 'You call a raise from the big blind. Who acts first after the flop?', opts: ['You do', 'The raiser does'], a: 0, why: 'The blinds act before everyone else after the flop. That’s the price of having already put money in.' }] },
+  { k: 'raise', t: 'Raise or fold', s: 'Why you never just call first in', pages: [
+    { h: 'If a hand is good enough to play, raise it', p: ['A raise can win the blinds straight away. A call can’t. When you do get called, you’re the one who looks strong, so your flop bets work more often.', 'The usual size is 2.5 big blinds online. If someone has limped in, add about one big blind for each of them.'] },
+    { q: 'You raise to 2.5 bb and both blinds fold. How much did you win?', opts: ['1 bb', '1.5 bb', '2.5 bb'], a: 1, why: 'The small blind is half a big blind and the big blind is one. Do that a few times an hour and it adds up.' },
+    { q: 'You raise to 2.5 bb on the button to win the 1.5 bb in the blinds. How often do both need to fold for it to pay straight away?', opts: ['About 40%', 'About 63%', 'About 80%'], a: 1, why: 'You risk 2.5 to win 1.5: 2.5 out of 4 is 63%. It doesn’t have to work that often, because you still win some pots when called.' },
+    { q: 'An early player limps and you have AQ on the button. What now?', opts: ['Limp too', 'Raise to about 4 bb'], a: 1, why: 'AQ beats most hands that limp. Raise so you play a bigger pot against one weaker hand, with you acting last.' }] },
+  { k: 'three', t: 'Why you 3-bet', s: 'With your best hands and a few bluffs', pages: [
+    { h: 'The best hands and some bluffs. The middle calls', p: ['Re-raise your strongest hands because worse ones pay you. Add a few bluffs that can still do well when called: suited aces like A5 are ideal, because holding an ace makes AA and AK less likely.', 'Hands in the middle, like KJ or 88, usually prefer to call. If you 3-bet them, the worse hands fold and the better ones stay.'] },
+    { q: 'The cutoff raises and you have A5 suited in the big blind. What does the chart do?', opts: ['Fold', 'Call', '3-bet'], a: 2, why: 'It’s the classic 3-bet bluff: it blocks aces, and it can still make the best flush or a straight.' },
+    { q: 'The cutoff raises and you have K10 offsuit in the big blind. What does the chart do?', opts: ['Call', '3-bet'], a: 0, why: 'It’s a call at the bottom of the range. If you 3-bet it, KJ, KQ and AK stay in and you’re behind all of them.' },
+    { q: 'A player calls nearly every 3-bet. How do you change yours?', opts: ['More bluffs', 'Only strong hands, and bigger'], a: 1, why: 'A bluff needs folds. Against a caller, drop the bluffs and make your good hands cost more.' }] },
+  { k: 'facing', t: 'When they 3-bet you', s: 'Most of your raises should fold', pages: [
+    { h: 'You’re allowed to fold a hand you raised', p: ['A raise that wins the blinds most of the time doesn’t have to be able to call a 3-bet. People 3-bet AK, AQ, KQ and big pairs, so hands like KT and AJ offsuit are often beaten even when they hit.', 'With the best hands, 4-bet. With pairs and good suited hands, calling is fine when you act last.'] },
+    { q: 'You raise K10 offsuit from the cutoff and the big blind 3-bets. What do you do?', opts: ['Fold', 'Call'], a: 0, why: 'You’re behind most of what they 3-bet, and hitting a king or ten often costs you more.' },
+    { q: 'You raised to 2.5 bb and the big blind makes it 11. How often do you need to win to call?', opts: ['About 25%', 'About 38%', 'About 50%'], a: 1, why: 'You pay 8.5 more, and the pot with your call in it is 22.5. 8.5 out of 22.5 is 38%.' },
+    { q: 'You raise 10 10 on the button and the big blind 3-bets. What do you do?', opts: ['Fold', 'Call'], a: 1, why: 'Tens beat most of their bluffs and you’ll act last. A 4-bet mostly gets called by hands that beat you.' }] },
+  { k: 'cold', t: 'A raise and a 3-bet before you', s: 'Fold nearly everything', pages: [
+    { h: 'Two players have already said they’re strong', p: ['When someone raises and someone else 3-bets before it gets to you, play only the very top: queens or better, and AK. With those, 4-bet.', 'Even hands that look great, like AJ or KQ, are usually behind both of them, and the first raiser can still re-raise.'] },
+    { q: 'The hijack raises, the cutoff 3-bets, and you have K10 offsuit in the big blind. What do you do?', opts: ['Fold', 'Call'], a: 0, why: 'It’s only just good enough against one raise. Against two it’s a clear fold, even with money already in.' },
+    { q: 'Same spot, but you have kings. What do you do?', opts: ['Just call', '4-bet'], a: 1, why: 'Only aces beat you. Get the money in while AK, queens and jacks still like their hands.' },
+    { q: 'Same spot, with AJ suited. What do you do?', opts: ['Fold', '4-bet'], a: 0, why: 'It’s pretty, but AK and AQ have it beaten, and so do the big pairs. That’s most of what they have here.' }] },
+];
+const POST_LESSONS = [
+  { k: 'plan', t: 'What kind of hand is it?', s: 'Strong, medium, a draw or nothing', pages: [
+    { h: 'Decide what you want before you act', p: ['Strong hands want a big pot: bet them. Medium hands want a small one: check, or call one bet. Draws can bet, because they can win two ways. With nothing, bluff in the good spots and give up in the rest.', 'Most big mistakes come from playing a medium hand as if it were strong.'] },
+    { q: 'You raised, one player called, and they check to you. What does your hand want?', boards: ['Ah8c3d'], hands: ['AsKc'], opts: ['A big pot', 'A small pot'], a: 0, why: 'Top pair with the best kicker. Worse aces and eights will pay, so start betting.' },
+    { q: 'You raised, one player called, and they check to you. What does your hand want?', boards: ['KsQd4c'], hands: ['7h7d'], opts: ['A big pot', 'A small pot'], a: 1, why: 'Two higher cards are out there. Sevens can still win if it stays cheap, but not for a lot of money.' },
+    { q: 'How many cards make your straight?', boards: ['9s8d2c'], hands: ['JhTc'], opts: ['4', '8', '12'], a: 1, why: 'Any queen or any seven: four of each. That’s about a one in three chance by the river.' }] },
+  { k: 'cbet', t: 'The small flop bet', s: 'Cheap, and it works often', pages: [
+    { h: 'On dry flops, a third of the pot is enough', p: ['You raised, one player called, and the flop is one high card and two low ones. They’ve missed most of the time, and you could easily have the high card. A small bet only has to work one time in four.', 'On low, connected flops, or against two players, check when you have nothing.'] },
+    { q: 'You bet 2 bb into a pot of 6 bb. How often do they need to fold?', opts: ['25%', '33%', '50%'], a: 0, why: 'You risk 2 to win 6: 2 out of 8 is 25%.' },
+    { q: 'You raised on the button and only the big blind called. They check. What do you do?', boards: ['Kd7s2c'], hands: ['AcQh'], opts: ['Check', 'Bet small'], a: 1, why: 'A dry king-high flop fits your raise. They fold most hands without a pair, and AQ can still improve.' },
+    { q: 'You raised, two players called, and it’s checked to you. What do you do?', boards: ['9h8h6c'], hands: ['AcQd'], opts: ['Check', 'Bet small'], a: 0, why: 'Two callers and a flop full of pairs and draws. Someone usually has something, so save your money.' }] },
+  { k: 'pay', t: 'Getting paid', s: 'Where most of your profit comes from', pages: [
+    { h: 'Name a worse hand that calls', p: ['Before you bet a good hand, ask what worse hands would call. If you can name a few, bet. If you can’t, check.', 'Low-stakes players call too much, so good hands should usually bet on all three streets. Checking to be tricky mostly wins you less.'] },
+    { q: 'You bet the flop and turn, and they called both. They check the river. What do you do?', boards: ['Kc8d4s2h9c'], hands: ['AsKd'], opts: ['Check', 'Bet again'], a: 1, why: 'Weaker kings and smaller pairs have called twice and will often pay once more.' },
+    { q: 'You both checked the turn, and now they check the river. What do you do?', boards: ['QcJd5s3h2c'], hands: ['TdTs'], opts: ['Check', 'Bet big'], a: 0, why: 'Nothing worse calls a big bet, and queens and jacks do. You may well have the best hand, so just show it.' },
+    { q: 'You have three of a kind and there’s a flush draw. How do you play the flop?', boards: ['Th8h5c'], hands: ['8s8d'], opts: ['Check to trap them', 'Bet, and not small'], a: 1, why: 'Draws and top pairs pay you now. A third heart either beats you or stops them calling.' }] },
+  { k: 'odds', t: 'Is the call worth it?', s: 'The price, and how often you win', pages: [
+    { h: 'What you pay, out of the pot with your call in it', p: ['Facing half the pot, you need to win a quarter of the time. Facing the whole pot, a third.', 'For draws, count the cards that help. Each one is worth about 2% per card to come, so 9 cards for a flush is about 18% on the river.'] },
+    { q: 'The pot is 10 bb and they bet 5 bb. How often do you need to win?', opts: ['25%', '33%', '50%'], a: 0, why: 'You pay 5, and the pot with your call in it is 20. 5 out of 20 is 25%.' },
+    { q: 'You have a flush draw on the turn: 9 cards help. The pot is 20 bb and they bet 20 bb. Call?', opts: ['Call', 'Fold'], a: 1, why: 'You need 33% and you hit about 20%. Too expensive, unless you’ll win a lot more when you hit.' },
+    { q: 'Same flush draw, but they bet 6 bb into 30 bb. Call?', opts: ['Call', 'Fold'], a: 0, why: 'You pay 6 to win a pot of 42 with your call in it, so you need 14%. You hit about 20%.' }] },
+  { k: 'medium', t: 'Keep medium hands cheap', s: 'Second pair doesn’t want three bets', pages: [
+    { h: 'One bet, not three', p: ['A middle pair is often the best hand on the flop, and rarely the best hand after three big bets. Aim to put in one bet across the whole hand, sometimes two.', 'Checking isn’t weak here. It keeps worse hands in, lets them bluff, and saves you money when you’re behind.'] },
+    { q: 'You bet the flop and they called. They check the turn. What do you do?', boards: ['Ks9d4c2h'], hands: ['Tc9c'], opts: ['Check', 'Bet big'], a: 0, why: 'Kings aren’t folding and worse hands mostly are. Check, and see the river for free.' },
+    { q: 'Which of these wants a big pot?', boards: ['Js6d4c'], hands: ['Td6h', '4h4d'], opts: ['The pair of sixes', 'The three fours'], a: 1, why: 'Three of a kind beats every pair they could pay you with. A pair of sixes beats almost nothing that puts in a lot.' },
+    { q: 'You check a medium pair on the river and they bet a third of the pot. They sometimes bluff. What do you do?', opts: ['Fold', 'Call'], a: 1, why: 'You only need to win one time in five. Against someone who bluffs at all, that’s usually worth it.' }] },
+  { k: 'fold', t: 'When one pair isn’t enough', s: 'The bets low-stakes players don’t bluff', pages: [
+    { h: 'Believe a late raise', p: ['Most low-stakes players raise the turn or river only with two pair or better. When it happens, one pair is nearly always beaten, even aces.', 'Folding a good hand feels bad. Doing it in the right spot saves more than any bluff wins.'] },
+    { q: 'You bet the turn and a quiet player who rarely raises puts in a big raise. What do you do?', boards: ['Qs9d5c2h'], hands: ['AcQd'], opts: ['Fold', 'Call it down'], a: 0, why: 'A quiet player raising the turn has two pair or better nearly every time. Top pair isn’t enough.' },
+    { q: 'There are four hearts on the board, you don’t have one, and they bet the whole pot on the river. What do you do?', boards: ['Kh9h6h2cTh'], hands: ['KsTs'], opts: ['Fold', 'Call'], a: 0, why: 'Any single heart beats your two pair, and a big bet on that board nearly always has one.' },
+    { q: 'They bet 2 bb into a pot of 20 bb on the river, and you have a middle pair. What do you do?', opts: ['Fold', 'Call'], a: 1, why: 'You pay 2 to win a pot of 24, so you need to win 8% of the time. That’s too cheap to fold.' }] },
+  { k: 'deep', t: 'How deep are you?', s: 'Your stack against the pot', pages: [
+    { h: 'Divide what’s left by the pot', p: ['On the flop, divide the smaller stack by the pot. After one raise with 100 big blinds it’s about 18. After a 3-bet it’s about 4.', 'At around 4 or less, top pair is usually good enough to put it all in. When it’s much higher, you need a better hand to play for everything.'] },
+    { q: 'After a 3-bet, the pot is 22 bb and you each have 89 bb left. What’s that number?', opts: ['About 2', 'About 4', 'About 9'], a: 1, why: '89 ÷ 22 is about 4. The money can go in with two or three normal bets.' },
+    { q: 'You’re in that 3-bet pot with top pair and the best kicker, and they raise all in on the flop. What’s usually right?', boards: ['Kd8s3c'], hands: ['AsKh'], opts: ['Fold', 'Call'], a: 1, why: 'With so little behind compared to the pot, top pair with the best kicker is strong enough.' },
+    { q: 'Now the pot is 6 bb and you each have 97 bb. The same hand and flop, and they want to put it all in. What does that usually mean?', boards: ['Kd8s3c'], hands: ['AsKh'], opts: ['They have you beaten', 'They’re bluffing'], a: 0, why: 'Hardly anyone puts in 97 to win 6 with worse than top pair. Usually it’s three of a kind.' }] },
+];
+const COURSES = [
+  { k: 'pre', t: 'Before the flop', s: 'Which hands to play, and what to do when someone raises', L: PRE_LESSONS },
+  { k: 'post', t: 'After the flop', s: 'Betting, calling and folding with what you have', L: POST_LESSONS },
+  { k: 'bluff', t: 'Learn to bluff', s: 'What it costs, who to bluff, and the right mix', L: LESSONS },
+];
+function allLessons() { return COURSES.flatMap((c) => c.L); }
+function lessonBy(k) { return allLessons().find((l) => l.k === k) || null; }
+function courseOf(k) { return COURSES.find((c) => c.L.some((l) => l.k === k)) || COURSES[0]; }
+const courseDone = (c) => c.L.filter((l) => lessonDone(l.k)).length;
+/** The next lesson: in this course if there's one left, otherwise the course you've started, otherwise the first one not finished. */
+function nextLesson(course = null) {
+  const left = (c) => c.L.find((l) => !lessonDone(l.k));
+  if (course && left(course)) return left(course);
+  const open = COURSES.filter(left), begun = open.find((c) => courseDone(c) > 0);
+  return begun ? left(begun) : open.length ? left(open[0]) : null;
+}
+const lowFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const courseListHTML = (c) => `<div class="ln-list">${c.L.map((l, i) => `<button type="button" class="ln-row" data-act="lesson-open" data-k="${l.k}">${tick(lessonDone(l.k))}<span><b>${i + 1}. ${esc(l.t)}</b><small>${esc(l.s)}</small></span>${ICON.next}</button>`).join('')}</div>`;
+function courseHTML() {
+  const all = allLessons(), n = all.filter((l) => lessonDone(l.k)).length, nx = nextLesson();
+  return `<section class="sec course"><div class="sec-h"><h2>Lessons</h2><span class="wk-day">${n} of ${all.length} done</span></div>
+    <p class="sec-note">A few minutes each: one idea and three questions.</p>
+    <button type="button" class="btn primary" data-act="${nx ? 'lesson-open' : 'bal-open'}"${nx ? ` data-k="${nx.k}"` : ''}>${nx ? `${n ? 'Next' : 'Start'}: ${esc(lowFirst(nx.t))}` : 'Practise being balanced'}</button>
+    <div class="ln-list">${COURSES.map((c) => `<button type="button" class="ln-row" data-act="course-open" data-k="${c.k}">${tick(courseDone(c) === c.L.length)}<span><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><em class="cs-n">${courseDone(c)} of ${c.L.length}</em>${ICON.next}</button>`).join('')}</div></section>`;
+}
+function openCourse(k) {
+  const c = COURSES.find((x) => x.k === k) || nextCourse();
+  openSheet({ title: c.t, tall: true, body: `<div data-course="${c.k}">${courseListHTML(c)}</div>` });
+}
+function nextCourse() { const l = nextLesson(); return l ? courseOf(l.k) : COURSES[0]; }
+Object.assign(ACTIONS, { 'course-open': (el) => openCourse(el.dataset.k) });
+
+/* ---------- two more drills: 3-bets (someone re-raises you, or a raise and a re-raise come before you) and betting the flop.
+   Both are guides for 100 big blinds at low stakes, and where two answers are fine, either counts. */
+/** Your seat, then who 3-bets: fb is 4-bet, call is call, everything else folds. */
+const TB_CHART = {
+  Early: { blinds: { fb: 'QQ+, AKs, AKo', call: 'JJ-88, AQs-ATs, KQs, KJs, QJs, JTs' }, Button: { fb: 'QQ+, AKs, AKo', call: 'JJ, TT, AQs, AJs, KQs' } },
+  Hijack: { blinds: { fb: 'QQ+, AKs, AKo', call: 'JJ-77, AQs-ATs, KQs, KJs, QJs, JTs, T9s, AQo' }, Button: { fb: 'QQ+, AKs, AKo', call: 'JJ, TT, AQs, AJs, KQs' } },
+  Cutoff: { blinds: { fb: 'QQ+, AKs, AKo', call: 'JJ-66, AQs-ATs, KQs-KTs, QJs, QTs, JTs, T9s, 98s, AQo' }, Button: { fb: 'QQ+, AKs, AKo', call: 'JJ-99, AQs-ATs, KQs, KJs, QJs, JTs, AQo' } },
+  Button: { blinds: { fb: 'QQ+, AKs, AKo', call: 'JJ-44, AQs-A8s, KQs-K9s, QJs, QTs, JTs, J9s, T9s, 98s, 87s, 76s, AQo, AJo, KQo' } },
+  'Small blind': { 'Big blind': { fb: 'QQ+, AKs, AKo', call: 'JJ-77, AQs-A9s, KQs-KTs, QJs, JTs, T9s, AQo, AJo, KQo' } },
+};
+/** Hands where another answer is fine too: big pairs and AK can just call, and suited wheel aces can do any of the three. */
+const TB_ALSO = { QQ: { r: ['c'] }, KK: { r: ['c'] }, AA: { r: ['c'] }, AKs: { r: ['c'] }, AKo: { r: ['c'] }, JJ: { c: ['r'] }, A5s: { f: ['r', 'c'], c: ['r', 'f'] }, A4s: { f: ['r', 'c'], c: ['r', 'f'] } };
+/** Hands right at the edge of calling, where folding or calling is close. */
+const TB_CLOSE = { blinds: '88, 77, 66, 55, 44, ATs, A9s, A8s, KJs, KTs, K9s, QTs, J9s, T9s, 98s, 87s, 76s, AQo, AJo, KQo', Button: 'TT, 99, AJs, ATs, KQs, KJs, QJs, JTs, AQo', 'Big blind': '88, 77, A9s, KTs, T9s, AJo, KQo' };
+const TB_SETS = {};
+function tbAnswer(seat, from, c) {
+  const kind = TB_CHART[seat] && (TB_CHART[seat][from] ? from : TB_CHART[seat].blinds ? 'blinds' : null), spot = kind && TB_CHART[seat][kind];
+  if (!spot) return null;
+  const k = seat + '|' + kind, s = TB_SETS[k] || (TB_SETS[k] = { fb: expandRange(spot.fb), call: expandRange(spot.call), close: expandRange(TB_CLOSE[kind]) });
+  const a = s.fb.has(c) ? 'r' : s.call.has(c) ? 'c' : 'f';
+  const also = [...((TB_ALSO[c] && TB_ALSO[c][a]) || [])];
+  if (a === 'c' && s.close.has(c)) also.push('f');
+  return { a, also: [...new Set(also)] };
+}
+/** A raise and a 3-bet before you. */
+function coldAnswer(c) {
+  if (['AA', 'KK', 'QQ', 'AKs', 'AKo'].includes(c)) return { a: 'r', also: c === 'QQ' || c === 'AKo' ? ['c'] : [] };
+  if (['JJ', 'TT', 'AQs'].includes(c)) return { a: 'f', also: ['c'] };
+  if (c === 'A5s' || c === 'A4s') return { a: 'f', also: ['r'] };
+  return { a: 'f', also: [] };
+}
+const TB_SPOTS = [['Early', 'Small blind'], ['Early', 'Big blind'], ['Early', 'Button'], ['Hijack', 'Big blind'], ['Hijack', 'Button'], ['Cutoff', 'Small blind'], ['Cutoff', 'Big blind'], ['Cutoff', 'Big blind'], ['Cutoff', 'Button'], ['Button', 'Small blind'], ['Button', 'Big blind'], ['Button', 'Big blind'], ['Small blind', 'Big blind']];
+const isBroadwayOff = (c) => c[2] === 'o' && 'AKQJT'.includes(c[0]) && 'AKQJT'.includes(c[1]);
+const TB_TEMPT = 'JJ-22, AQs-A2s, KQs-K8s, QJs-Q9s, JTs, J9s, T9s, 98s, 87s, 76s, AQo-A9o, KQo-KTo, QJo, QTo, JTo';
+const tbSize = (seat, from) => (seat === 'Small blind' ? { open: 3, to: 9, dead: 0 } : from === 'Big blind' ? { open: 2.5, to: 11, dead: 0.5 } : from === 'Small blind' ? { open: 2.5, to: 11, dead: 1 } : { open: 2.5, to: 7.5, dead: 1.5 });
+const capSeat = (s) => (s === 'Early' ? 'A player in early position' : 'The ' + s.toLowerCase());
+const FB = [['f', 'Fold'], ['c', 'Call'], ['r', '4-bet']];
+const FB_WORD = { f: 'Folding', c: 'Calling', r: '4-betting' };
+const alsoText = (xs) => (xs.length ? ` ${listAnd(xs.map((x, i) => (i ? lowFirst(FB_WORD[x]) : FB_WORD[x])))} ${xs.length > 1 ? 'are' : 'is'} fine too.` : '');
+function tbBuild(seat, from, c) {
+  const { a, also } = tbAnswer(seat, from, c), z = tbSize(seat, from), pay = z.to - z.open, pot = z.to + z.open + z.dead, need = pctInt(pay / (pot + pay));
+  const last = from !== 'Button' && seat !== 'Small blind';
+  let why;
+  if (a === 'r') why = c === 'AKs' || c === 'AKo' ? 'AK is ahead of every hand except pairs, and holding an ace and a king makes AA and KK less likely.' : 'It’s ahead of nearly everything they 3-bet, so put more money in.';
+  else if (a === 'c') why = c.length === 2 ? `A pair does well enough to see a flop, and it can make three of a kind.${last ? ' You’ll act last too.' : ''}` : `It plays well enough after the flop to pay the price${last ? ', and you’ll act last' : ''}.`;
+  else if (also.length) why = 'Holding an ace makes AA and AK less likely, and it can make the best flush. But low-stakes players rarely fold to a 4-bet, and calling is expensive.';
+  else if (isBroadwayOff(c)) why = 'It looks good, but AK, AQ, KQ and the big pairs all beat it, and that’s most of what they 3-bet. When you hit, you’re often still behind.';
+  else why = `Calling costs ${bbT(pay)} more and needs you to win about ${need}% of the time. This hand doesn’t get there${last ? '' : ', and you’d act first after the flop'}.`;
+  return {
+    kind: 'tb', key: `tb|${seat}|${from}|${c}`, c, seat, from, label: `${c}, ${lowFirst(seat === 'Early' ? 'early' : seat)} v 3-bet`, cards: dealClass(c),
+    prompt: `You raise to ${bbT(z.open)} from ${seatWords(seat)}. ${capSeat(from)} 3-bets to ${bbT(z.to)}, and everyone else folds.`,
+    choices: FB, answer: a, also, explain: `${{ f: 'Fold', c: 'Call', r: '4-bet' }[a]} ${c}. ${why}${alsoText(also)}`,
+  };
+}
+const SEAT_ROW = ['Early', 'Hijack', 'Cutoff', 'Button', 'Small blind', 'Big blind'];
+function coldBuild(seat, c) {
+  const me = SEAT_ROW.indexOf(seat), i = Math.floor(drnd() * (me - 1)), j = i + 1 + Math.floor(drnd() * (me - i - 1)), { a, also } = coldAnswer(c);
+  const why = a === 'r' ? 'It’s one of the few hands ahead of both of them.' : also.includes('c') ? 'It’s close, but two players have shown strength and the first one can still re-raise.' : also.includes('r') ? 'It makes AA and AK a little less likely, but low-stakes players don’t fold enough here to make a bluff worth it.'
+    : isBroadwayOff(c) || c === 'AJs' || c === 'KQs' || c === 'ATs' ? 'It’s behind the big pairs, AK and AQ, and that’s most of what a 3-bet is.' : 'Two players have already shown strength, so only the very best hands go on.';
+  return {
+    kind: 'tb', key: `tb|${seat}|cold|${c}`, c, seat, from: 'cold', label: `${c}, ${lowFirst(seat)}, two raises`, cards: dealClass(c),
+    prompt: `You’re ${seatIn(seat)}. ${capSeat(SEAT_ROW[i])} raises to 2.5 bb, and the ${SEAT_ROW[j].toLowerCase()} 3-bets to 8 bb.`,
+    choices: FB, answer: a, also, explain: `${a === 'r' ? '4-bet' : 'Fold'} ${c}. ${why}${alsoText(also)}`,
+  };
+}
+function tbQuestion() {
+  if (drnd() < 0.25) { const m = missedKey('tb', () => true); if (m) { const q = tbFromKey(m); if (q) return q; } }
+  const tempt = [...expandRange(TB_TEMPT)], top = ['AA', 'KK', 'QQ', 'AKs', 'AKo', 'JJ', 'A5s', 'A4s'], r = drnd();
+  if (drnd() < 0.25) return coldBuild(dpick(['Cutoff', 'Button', 'Small blind', 'Big blind', 'Big blind']), r < 0.3 ? dpick(top) : dpick(tempt));
+  const [seat, from] = dpick(TB_SPOTS), mine = chartSet(seat);
+  const pool = (r < 0.25 ? top : r < 0.9 ? tempt : [...mine]).filter((c) => mine.has(c));
+  return tbBuild(seat, from, dpick(pool));
+}
+function tbFromKey([, seat, from, c]) {
+  if (!/^([2-9TJQKA])([2-9TJQKA])[so]?$/.test(c || '')) return null;
+  if (from === 'cold') return SEAT_ROW.indexOf(seat) >= 2 ? coldBuild(seat, c) : null;
+  return tbAnswer(seat, from, c) ? tbBuild(seat, from, c) : null;
+}
+
+/* ---------- betting the flop: you raised and it's checked to you. Only flops and hands with a clear answer come up. */
+const FLOP_CHOICES = [['x', 'Check'], ['s', 'Bet small'], ['b', 'Bet big']];
+/** dry: one high card, two low ones, three suits. low: three cards close together, none above a ten. wet: a high card and two of a suit. */
+function flopTexture(b) {
+  const r = b.map((c) => c >> 2).sort((x, y) => y - x), suits = new Set(b.map((c) => c & 3)).size;
+  if (new Set(r).size < 3 || suits === 1) return null;
+  if (r[0] <= 8 && r[0] - r[2] <= 3 && r[2] >= 3) return 'low';
+  if (r[0] >= 10 && r[1] <= 6 && suits === 3 && r[1] - r[2] >= 2) return 'dry';
+  if (r[0] >= 10 && suits === 2) return 'wet';
+  return null;
+}
+/** What to do, by flop, how many callers, and what you hold (an index into HAND_KINDS). Null when it isn't clear. */
+function flopAnswer(tex, callers, kind) {
+  if (callers > 1) return tex === 'low' && kind === 1 ? null : { 0: { a: 'b', also: ['s'] }, 1: { a: 'b', also: ['s'] }, 2: { a: 'x', also: [] }, 4: { a: 'x', also: [] } }[kind] || null;
+  return { dry: { 0: { a: 's', also: ['b'] }, 1: { a: 's', also: ['b'] }, 4: { a: 's', also: [] } }, low: { 0: { a: 'b', also: ['s'] }, 2: { a: 'x', also: [] }, 4: { a: 'x', also: [] } }, wet: { 0: { a: 'b', also: ['s'] }, 1: { a: 'b', also: ['s'] }, 2: { a: 'x', also: ['s'] }, 3: { a: 's', also: ['b'] } } }[tex][kind] || null;
+}
+const RANK_SAY = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'jack', 'queen', 'king', 'ace'];
+function flopWhy(tex, callers, kind, top) {
+  if (callers > 1) return kind === 0 ? 'With two callers, someone usually has something to pay you with. Bet big while they do.' : kind === 1 ? 'Top pair or better is still ahead of most hands, and two players can both pay. Bet for value, not to see where you are.' : kind === 2 ? 'With two callers your pair is beaten more often, and worse hands fold. Check and keep it cheap.' : 'Both of them have to fold for a bluff to work, and one of them usually has something.';
+  if (tex === 'dry') return kind === 4 ? `One ${RANK_SAY[top]} and two low cards: they’ve missed most of the time, and your raise says you could have the ${RANK_SAY[top]}. A third of the pot only has to work one time in four.` : 'There are hardly any draws to worry about, so a small bet keeps smaller pairs calling.';
+  if (tex === 'low') return kind === 0 ? 'Lots of turn cards could beat you or stop them calling, and pairs and draws will pay now.' : kind === 2 ? 'Your pair can win if it stays cheap. A bet mostly folds out worse hands and gets called by better.' : 'Low, connected cards help the hands that call from the big blind more than yours. Give this one up cheaply.';
+  return kind <= 1 ? 'There’s a flush draw out there, so make it pay. Smaller pairs will call a big bet too.' : kind === 3 ? 'With a draw you can win two ways: they fold now, or you hit.' : 'Your pair is too good to turn into a bluff and not good enough for a big pot. Check most of the time.';
+}
+const FLOP_SAY = { x: 'Check.', s: 'Bet small, about a third of the pot.', b: 'Bet big, about two-thirds of the pot.' };
+const FLOP_ALSO = { s: 'A small bet is fine too.', b: 'A bigger bet is fine too.' };
+function flopBuild(seat, hole, board, callers) {
+  const tex = flopTexture(board), kind = comboKind(hole[0], hole[1], board), ans = tex && flopAnswer(tex, callers, kind);
+  if (!ans) return null;
+  const two = callers > 1, pot = two ? 8 : 5.5, H = cs2(hole), B = cs2(board);
+  return {
+    kind: 'flop', key: `flop|${seat}|${H}|${B}|${callers}`, seat, tex, callers, hand: kind, cards: pairsOf(H), board: pairsOf(B), label: `${classOf(hole[0], hole[1])} on ${pairsOf(B).map((x) => x[0]).join(' ')}`,
+    story: [['Preflop', `You raise to 2.5 bb from ${seatWords(seat)}, ${two ? 'the button and the big blind call' : 'the big blind calls'}`], ['Flop', `${two ? 'The big blind checks' : 'They check'}, and the pot is ${bbT(pot)}`]],
+    prompt: 'What do you do?', choices: FLOP_CHOICES, answer: ans.a, also: ans.also,
+    explain: `${FLOP_SAY[ans.a]} ${flopWhy(tex, callers, kind, Math.max(...board.map((c) => c >> 2)))}${ans.also.length ? ' ' + ans.also.map((x) => FLOP_ALSO[x]).join(' ') : ''}`,
+  };
+}
+function flopQuestion() {
+  if (drnd() < 0.25) { const m = missedKey('flop', () => true); if (m) { const q = flopFromKey(m); if (q) return q; } }
+  const callers = drnd() < 0.25 ? 2 : 1, tex = dpick(callers > 1 ? ['wet', 'low', 'dry'] : ['dry', 'dry', 'low', 'low', 'wet', 'wet']);
+  const kinds = [0, 1, 2, 3, 4].filter((k) => flopAnswer(tex, callers, k)), want = dpick(kinds.includes(4) ? [...kinds, 4] : kinds), seat = callers > 1 ? dpick(['Hijack', 'Cutoff']) : dpick(['Hijack', 'Cutoff', 'Button', 'Button']);
+  const mine = [...chartSet(seat)];
+  let q = null;
+  for (let t = 0; t < 6000 && !q; t++) {
+    const deck = Array.from({ length: 52 }, (_, i) => i), board = [0, 1, 2].map(() => deck.splice(Math.floor(drnd() * deck.length), 1)[0]);
+    if (flopTexture(board) !== tex) continue;
+    for (let u = 0; u < 12 && !q; u++) {
+      const hole = dealClass(dpick(mine)).map(cardInt);
+      if (hole.some((c) => board.includes(c)) || comboKind(hole[0], hole[1], board) !== want) continue;
+      q = flopBuild(seat, hole, board, callers);
+    }
+  }
+  return q || flopBuild('Button', ['Ac', 'Qh'].map(cardInt), ['Kd', '7s', '2c'].map(cardInt), 1);
+}
+function flopFromKey([, seat, h, b, n]) {
+  const ok = (s, k) => new RegExp(`^([2-9TJQKA][shdc]){${k}}$`).test(s || '');
+  if (!ok(h, 2) || !ok(b, 3) || !['Hijack', 'Cutoff', 'Button'].includes(seat)) return null;
+  return flopBuild(seat, pairsOf(h).map(cardInt), pairsOf(b).map(cardInt), Number(n) === 2 ? 2 : 1);
+}
+
+/* ---------- progress: every answer in every trainer is noted here. What you miss comes back after a day, then three, a week,
+   two weeks and a month, for as long as you keep getting it right. And how you're doing at each skill. */
+const SRS_DAYS = [1, 3, 7, 14, 30];
+const SKILLS = [['open', 'Raising first'], ['vs', 'Facing a raise'], ['tb', 'Facing a 3-bet'], ['flop', 'Betting the flop'], ['lines', 'Bluffs and getting paid'], ['range', 'Judging how often you win'], ['pot', 'Odds and outs'], ['balance', 'Balanced bluffs'], ['mine', 'Your own hands']];
+const SKILL_NAME = Object.fromEntries(SKILLS);
+const SKILL_N = 40; // how many of your latest answers count
+/** Midnight, so many days from now. */
+function dayStart(ms, add = 0) { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + add).getTime(); }
+/** Note one answer. ok is true or false, or null when there's no clear answer. */
+function noteAnswer(kind, key, ok, now = Date.now()) {
+  const D = DB.drills;
+  if (ok == null) return;
+  if (SKILL_NAME[kind]) D.hist[kind] = ((D.hist[kind] || '') + (ok ? '1' : '0')).slice(-60);
+  if (!key) return;
+  if (kind !== 'ls') { if (ok) { if (D.miss[key]) { D.miss[key]--; if (!D.miss[key]) delete D.miss[key]; } } else D.miss[key] = Math.min(9, (D.miss[key] || 0) + 1); }
+  const e = D.due[key];
+  if (!ok) D.due[key] = { b: 0, d: dayStart(now, SRS_DAYS[0]) };
+  else if (e && now >= e.d) { if (e.b + 1 >= SRS_DAYS.length) delete D.due[key]; else D.due[key] = { b: e.b + 1, d: dayStart(now, SRS_DAYS[e.b + 1]) }; }
+}
+function dueKeys(now = Date.now()) { return Object.entries(DB.drills.due).filter(([, e]) => e.d <= now).sort((a, b) => a[1].d - b[1].d || a[1].b - b[1].b).map(([k]) => k); }
+/** How often you're right lately. Until there are enough answers since this began, your finished rounds fill in. */
+function skillStat(kind) {
+  const h = DB.drills.hist[kind] || '';
+  let n = Math.min(h.length, SKILL_N), right = [...h.slice(-SKILL_N)].filter((x) => x === '1').length;
+  if (n < 20) {
+    const rs = DB.drills.rounds.filter((r) => r.kind === kind).slice().reverse();
+    let rn = 0, rr = 0;
+    for (const r of rs) { if (rn >= SKILL_N) break; rn += r.n; rr += r.right; }
+    if (rn > n) { n = rn; right = rr; }
+  }
+  return { n, right, acc: n ? right / n : null, level: n < 10 ? 'New' : right / n >= 0.85 ? 'Strong' : right / n >= 0.65 ? 'Solid' : 'Learning' };
+}
+/** What needs work most. A skill you've hardly tried counts as an average one, a little worse. */
+const skillNeed = (kind) => { const s = skillStat(kind); return (s.right + 6) / (s.n + 10); };
+function openSkill(kind) {
+  if (kind === 'mine') openMine(); else if (kind === 'range') openRangeTrainer(); else if (kind === 'lines') ACTIONS['lq-open'](); else if (kind === 'balance') ACTIONS['bal-open'](); else openDrill(kind);
+}
+function cleanDue(o) {
+  const out = {};
+  Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 800).forEach(([k, e]) => { if (/^(open|vs|mine|lines|tb|flop|ls)\|/.test(k) && k.length < 90 && e && Number(e.d) > 0) out[k] = { b: clamp(Math.round(Number(e.b) || 0), 0, SRS_DAYS.length - 1), d: Number(e.d) }; });
+  return out;
+}
+function cleanHist(o) {
+  const out = {};
+  SKILLS.forEach(([k]) => { const v = o && typeof o === 'object' ? o[k] : null; if (typeof v === 'string' && /^[01]+$/.test(v)) out[k] = v.slice(-60); });
+  return out;
+}
+
+/* ---------- time on Improve: counted by itself while the app is open in front of you and you're using it. It stops when you
+   leave the app, go to another tab, or don't touch the screen for two minutes. */
+const TIME_KINDS = [['practise', 'Practice'], ['study', 'Lessons and reading'], ['review', 'Reviewing hands'], ['leaks', 'Leaks']];
+const IDLE_MS = 120000, TICK_MAX = 2500, FLUSH_S = 20;
+const TRAIN_MINS = [5, 10, 15, 20, 30];
+function cleanTrain(x) {
+  const days = {};
+  Object.entries(x && x.days && typeof x.days === 'object' ? x.days : {}).filter(([k, v]) => /^\d{4}-\d\d-\d\d$/.test(k) && v && typeof v === 'object').sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-1100).forEach(([k, v]) => {
+    const t = {}; TIME_KINDS.forEach(([b]) => { const s = Math.round(Number(v.t && v.t[b]) || 0); if (s > 0) t[b] = Math.min(s, 86400); });
+    const int = (n, hi) => clamp(Math.round(Number(n) || 0), 0, hi);
+    const q = int(v.q, 5000);
+    const by = {}; Object.entries(v.by && typeof v.by === 'object' ? v.by : {}).forEach(([b, x]) => { if ((SKILL_NAME[b] || b === 'ls') && Array.isArray(x) && int(x[1], 5000)) by[b] = [Math.min(int(x[0], 5000), int(x[1], 5000)), int(x[1], 5000)]; });
+    days[k] = { t, q, r: Math.min(int(v.r, 5000), q), by, done: Number(v.done) > 0 ? Number(v.done) : null, ok: Number(v.ok) > 0 ? Number(v.ok) : null };
+  });
+  return { days };
+}
+function mergeTrain(inc) {
+  Object.entries(inc.days).forEach(([k, v]) => {
+    const h = DB.train.days[k];
+    if (!h) { DB.train.days[k] = v; return; }
+    TIME_KINDS.forEach(([b]) => { const m = Math.max(h.t[b] || 0, v.t[b] || 0); if (m) h.t[b] = m; });
+    if (v.q > h.q) { h.q = v.q; h.r = v.r; h.by = v.by; }
+    h.done = h.done || v.done; h.ok = h.ok || v.ok;
+  });
+}
+const goalMins = () => (TRAIN_MINS.includes(DB.settings.trainMins) ? DB.settings.trainMins : 10);
+function trainDay(ms = Date.now(), make = false) {
+  const k = ymd(ms), d = DB.train.days[k];
+  return d || (make ? (DB.train.days[k] = { t: {}, q: 0, r: 0, by: {}, done: null, ok: null }) : { t: {}, q: 0, r: 0, by: {}, done: null, ok: null });
+}
+const daySecs = (d) => sum(TIME_KINDS.map(([b]) => d.t[b] || 0));
+/** Seconds on Improve between two moments, by kind, from whole days. */
+function trainSecs(from = 0, to = Infinity) {
+  const by = {}; let all = 0;
+  Object.entries(DB.train.days).forEach(([k, d]) => { const ms = dayMs(k); if (ms < dayStart(from) || ms >= to) return; TIME_KINDS.forEach(([b]) => { by[b] = (by[b] || 0) + (d.t[b] || 0); }); all += daySecs(d); });
+  return { all, by };
+}
+function dayMs(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getTime(); }
+const trainMinutes = (from, to) => Math.round(trainSecs(from, to).all / 60);
+const fmtMin = (secs) => { const m = Math.floor(secs / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+/** A day counts once you finish the training or reach your minutes. */
+function markDay(now = Date.now()) {
+  const d = trainDay(now, true);
+  if (!d.ok && (d.done || daySecs(d) >= goalMins() * 60)) { d.ok = now; return true; }
+  return false;
+}
+function trainStreak(now = Date.now()) {
+  const on = (i) => { const d = DB.train.days[ymd(dayStart(now, -i))]; return !!(d && d.ok); };
+  let n = 0;
+  for (let i = on(0) ? 0 : 1; on(i); i++) n++;
+  // the longest run ever
+  let best = 0, run = 0, last = null;
+  Object.keys(DB.train.days).filter((k) => DB.train.days[k].ok).sort().forEach((k) => { const ms = dayMs(k); run = last != null && ymd(dayStart(last, 1)) === k ? run + 1 : 1; last = ms; best = Math.max(best, run); });
+  return { n, best: Math.max(best, n), today: on(0) };
+}
+
+/** What you're doing right now, or null when it isn't training. */
+function timeBucket() {
+  if (document.hidden || document.querySelector('#tilt, .dlg-bd')) return null;
+  const top = SHEETS.length ? SHEETS[SHEETS.length - 1].sh : null;
+  if (top) {
+    if (top.querySelector('#daily, #drill, #mine, #rt, #lq, #bal, form.odds')) return 'practise';
+    if (top.querySelector('#ls, .ln, [data-course]')) return 'study';
+    if (UI.tab !== 'improve' || top.querySelector('form')) return null;
+    if (top.querySelector('.rp-table')) return 'review';
+    if (top.querySelector('.set-row')) return null;
+    return top.querySelector('.hh-list') ? 'review' : bucketOfView();
+  }
+  return UI.tab === 'improve' ? bucketOfView() : null;
+}
+const bucketOfView = () => ({ practise: 'practise', today: 'practise', study: 'study', review: 'review', leaks: 'leaks' }[UI.improveView] || 'practise');
+const CLOCK = { last: 0, touch: 0, buf: {}, n: 0 };
+function clockTick(now = Date.now()) {
+  const gap = now - CLOCK.last;
+  CLOCK.last = now;
+  const b = timeBucket();
+  // a gap much longer than a tick means the phone was asleep or the app was in the background
+  if (!b || gap <= 0 || gap > TICK_MAX || now - CLOCK.touch > IDLE_MS) { if (CLOCK.n) clockFlush(now); return; }
+  CLOCK.buf[b] = (CLOCK.buf[b] || 0) + gap; CLOCK.n += gap;
+  if (CLOCK.n >= FLUSH_S * 1000) clockFlush(now);
+}
+function clockFlush(now = Date.now()) {
+  if (!CLOCK.n) return;
+  const d = trainDay(now, true);
+  let any = false;
+  Object.entries(CLOCK.buf).forEach(([b, ms]) => { const s = Math.floor(ms / 1000); if (s) { d.t[b] = (d.t[b] || 0) + s; CLOCK.buf[b] = ms - s * 1000; any = true; } });
+  CLOCK.n = 0;
+  if (!any) return;
+  const hit = markDay(now);
+  save();
+  $$('[data-train-now]').forEach((x) => { x.innerHTML = trainNowHTML(); });
+  if (hit) { const s = trainStreak(now); toast(`${goalMins()} minutes done today${s.n > 1 ? `. That’s ${s.n} days in a row` : ''}`); if (!SHEETS.length) render(); }
+}
+['pointerdown', 'keydown', 'scroll', 'input', 'touchmove'].forEach((t) => document.addEventListener(t, () => { CLOCK.touch = Date.now(); }, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (document.hidden) clockFlush(); CLOCK.last = Date.now(); if (!document.hidden) CLOCK.touch = Date.now(); });
+window.addEventListener('pagehide', () => clockFlush());
+setInterval(clockTick, 1000);
+
+/* ---------- today: a short mixed session every day. First the questions you've missed that are due again, then what you find
+   hardest (or this week's plan), then a mix of the rest. How far you've got is kept, so you can stop and carry on. */
+const DAILY_KINDS = ['open', 'vs', 'tb', 'flop', 'lines', 'range', 'pot', 'mine'];
+const SECS_PER_Q = 30;
+const dailyN = () => Math.round((goalMins() * 60) / SECS_PER_Q);
+const SHORT_KIND = { ...SKILL_NAME, ls: 'From a lesson' };
+
+/* ---------- one shape for every kind of question */
+const drillCards = (q) => (q.cards ? `<div class="tr-cards">${q.cards.map((c) => cardHTML(c, 'lg')).join('')}${q.board ? `<span class="tr-gap"></span>${q.board.map((c) => cardHTML(c, 'lg')).join('')}` : ''}</div>` : '');
+const asDrill = (q) => (q ? { kind: q.kind, key: q.key || null, top: drillCards(q) + (q.story ? lineStory(q.story) : ''), prompt: q.prompt, choices: q.choices, ok: [q.answer], also: q.also || [], why: q.explain, label: q.label || drillLabel(q) } : null);
+const asLine = (q) => (q ? { kind: 'lines', key: `lines|${q.id}`, top: lineCards(q) + lineStory(q.story), prompt: 'What do you do?', choices: q.opts.map((t, i) => [String(i), t]), ok: [String(q.a)], also: [], why: q.why, label: LINE_BY[q.line].t } : null);
+function asLesson(k, i) {
+  const l = lessonBy(k), q = l && l.pages[i];
+  return q && q.q ? { kind: 'ls', key: `ls|${k}|${i}`, top: lessonCards(q), prompt: q.q, choices: q.opts.map((t, j) => [String(j), t]), ok: [String(q.a)], also: [], why: q.why, label: l.t, lesson: k } : null;
+}
+/** Guess how often you win, from four answers well apart. */
+function asRange() {
+  const q = rangeQuestion('all');
+  if (!q) return null;
+  const at = Math.floor(drnd() * 4), step = 20;
+  let lo = q.ans - at * step; while (lo < 3) lo += step; while (lo + 3 * step > 97) lo -= step;
+  const xs = [0, 1, 2, 3].map((i) => lo + i * step).filter((v) => v >= 0 && v <= 100), pays = q.r.eq - q.need;
+  const cs = (c) => c.map((x) => cardHTML(EQ_RANKS[x >> 2] + EQ_SUITS[x & 3], 'lg')).join('');
+  return { kind: 'range', key: null, top: `<div class="rt-cards"><div><span class="lbl">You</span><span class="rt-row">${cs(q.hole)}</span></div><div><span class="lbl">Board</span><span class="rt-row">${cs(q.board)}</span></div></div>${lineStory(q.lines)}`,
+    prompt: 'About how often does your hand win?', choices: xs.map((v) => [String(v), v + '%']), ok: [String(q.ans)], also: [],
+    why: `You win about ${q.ans}% of the time against what they’re likely to have. Calling ${bbT(q.bet)} needs ${pctInt(q.need)}%, so ${Math.abs(pays) < 0.05 ? 'it’s close' : pays > 0 ? 'a call pays' : 'a call loses money'}${q.street < 3 ? ', before any later bets' : ''}.`, label: 'How often you win' };
+}
+function asMine(s, pool) {
+  if (!s) return null;
+  const rec = pool.recs.get(s.id), sol = rec && solveSpot(rec, s, pool.own);
+  if (!sol) return null;
+  const story = spotStory(rec, s);
+  return { kind: 'mine', key: spotKey(s), top: `${replayTableHTML(rec, story.step, true)}${story.lines.length ? lineStory(story.lines) : ''}`,
+    prompt: s.t === 'face' ? `It’s ${bbT(s.call)} to call${s.allin ? ', all in' : ''}. What do you do?` : s.t === 'rfi' ? `You’re ${seatIn(s.seat)} and everyone before you has folded. What do you do?` : s.t === 'vs' ? `You’re ${seatIn(s.seat)}. What do you do?` : 'What do you do?',
+    choices: mineChoices(s), ok: sol.ok, also: [], close: sol.close, none: sol.none, why: sol.why, did: mineDid(rec, s), rec: rec.id, label: 'One of your hands' };
+}
+/** The question behind a key, built again. Null when it can't be, like a hand you've since deleted. */
+function questionFromKey(key, d) {
+  const p = key.split('|'), fine = /^([2-9TJQKA])([2-9TJQKA])[so]?$/;
+  try {
+    if (p[0] === 'open') return OPEN_SEATS.includes(p[1]) && fine.test(p[2]) ? asDrill(openBuild(p[1], p[2])) : null;
+    if (p[0] === 'vs') return vsChart(p[1], p[2]) && fine.test(p[3]) ? asDrill(vsBuild(p[1], p[2], p[3])) : null;
+    if (p[0] === 'tb') return asDrill(tbFromKey(p));
+    if (p[0] === 'flop') return asDrill(flopFromKey(p));
+    if (p[0] === 'lines') return asLine(LQ_BY[p[1]]);
+    if (p[0] === 'ls') return asLesson(p[1], Number(p[2]));
+    if (p[0] === 'mine') { const m = dailyMine(d); return m ? asMine(m.pool.byKey.get(key), m.pool) : null; }
+  } catch (e) { console.error(e); }
+  return null;
+}
+function dailyMine(d) {
+  if (!d.mine) { if (!nlLinked().length) return null; const pool = minePool(); if (!pool.spots.length) return null; d.mine = { filter: 'mix', pool, seen: new Set(), judge: 0 }; }
+  return d.mine;
+}
+function newQuestion(kind, d) {
+  if (kind === 'open') return asDrill(openQuestion({ seat: 'all' }));
+  if (kind === 'vs') return asDrill(vsQuestion({ seat: 'all', from: 'all' }));
+  if (kind === 'tb') return asDrill(tbQuestion());
+  if (kind === 'flop') return asDrill(flopQuestion());
+  if (kind === 'pot') return asDrill(potQuestion());
+  if (kind === 'range') return asRange();
+  if (kind === 'lines') { const left = LQ.filter((q) => !d.keys.has(`lines|${q.id}`)); return left.length ? asLine(dpick(left)) : null; }
+  const m = dailyMine(d), s = m && minePick(m);
+  if (!s) return null;
+  m.seen.add(s.id); if (s.t === 'early') m.judge++;
+  return asMine(s, m.pool);
+}
+
+/* ---------- putting a session together */
+/** The skill to lean on today: this week's plan if it has one of these drills, otherwise what you find hardest. */
+function focusKind(kinds) {
+  const p = HANDS && HANDS.length ? activePlan() : null, st = p && planState(p);
+  if (st && !st.over) { const k = PLAN_DRILLS[st.parts.drill].kind; if (kinds.includes(k)) return { k, plan: true }; }
+  return { k: kinds.slice().sort((a, b) => skillNeed(a) - skillNeed(b))[0], plan: false };
+}
+const dailyKinds = () => DAILY_KINDS.filter((k) => k !== 'mine' || nlLinked().length > 0);
+function dailyPlan(n, now = Date.now()) {
+  const kinds = dailyKinds(), f = focusKind(kinds), due = dueKeys(now).slice(0, Math.round(n * 0.4));
+  const left = n - due.length, nf = Math.round(left * 0.4), rest = kinds.filter((k) => k !== f.k), out = [];
+  for (let i = 0; i < nf; i++) out.push({ kind: f.k });
+  for (let i = 0; out.length < left; i++) out.push({ kind: rest[i % rest.length] });
+  const mix = shuffled(out), all = [], every = due.length ? Math.max(1, Math.floor(n / due.length)) : 0;
+  // spread the repeats through the session, starting with one
+  let d = 0;
+  while (all.length < n) { if (d < due.length && (all.length % every === 0 || !mix.length)) all.push({ key: due[d++] }); else if (mix.length) all.push(mix.shift()); else break; }
+  return { steps: all, due: due.length, focus: f };
+}
+function shuffled(xs) { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(drnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function dailyStart(extra = false) {
+  const t = trainDay(), from = extra ? 0 : Math.min(t.q, dailyN()), n = extra ? 10 : dailyN();
+  const p = dailyPlan(Math.max(1, n - from));
+  UI.daily = { extra, n, i: from, right: extra ? 0 : t.r, steps: p.steps, focus: p.focus, keys: new Set(), again: [], kept: 0, by: extra ? {} : JSON.parse(JSON.stringify(t.by)), q: null, picked: null, grade: null, redo: false, start: Date.now(), secs0: daySecs(trainDay()), finished: false };
+  dailyLoad();
+}
+function dailyLoad() {
+  const d = UI.daily;
+  d.picked = null; d.grade = null; d.q = null;
+  if (d.i >= d.n) {
+    if (d.again.length) { d.redo = true; d.q = d.again.shift(); return; }
+    d.finished = true; return;
+  }
+  const s = d.steps.shift() || { kind: dpick(dailyKinds()) };
+  if (s.key) { d.q = questionFromKey(s.key, d); if (d.q) d.q.due = true; else delete DB.drills.due[s.key]; }
+  for (let t = 0; t < 8 && !d.q; t++) {
+    const q = newQuestion(t < 5 && s.kind ? s.kind : dpick(['open', 'vs', 'tb', 'pot']), d);
+    if (q && (t >= 5 || !q.key || !d.keys.has(q.key))) d.q = q;
+  }
+  if (d.q.key) d.keys.add(d.q.key);
+}
+function dailyAnswer(v) {
+  const d = UI.daily, q = d && d.q;
+  if (!q || d.picked != null) return;
+  const g = q.ok.includes(v) || q.also.includes(v) ? 'right' : (q.close || []).includes(v) ? 'close' : 'wrong';
+  d.picked = v; d.grade = g;
+  if (d.redo) { save(); return; } // a second try at the end: it still comes back tomorrow
+  if (g === 'wrong') { if (d.again.length < 5) d.again.push({ ...q, due: false }); } else if (q.due && g === 'right') d.kept++;
+  noteAnswer(q.kind, q.key, g === 'close' ? null : g === 'right');
+  const b = d.by[q.kind] || (d.by[q.kind] = [0, 0]); b[1]++; if (g !== 'wrong') b[0]++;
+  d.i++; if (g !== 'wrong') d.right++;
+  if (!d.extra) {
+    const t = trainDay(Date.now(), true);
+    t.q = d.i; t.r = d.right; t.by = d.by;
+    if (d.i >= d.n && !t.done) { t.done = Date.now(); markDay(); DB.drills.rounds.push({ id: uid('d'), kind: 'daily', ms: Date.now(), n: d.n, right: d.right, secs: Math.round((Date.now() - d.start) / 1000) }); DB.drills.rounds = DB.drills.rounds.slice(-300); }
+  }
+  save();
+}
+const daysWord = (n) => (n === 1 ? 'tomorrow' : `in ${n} days`);
+function dailyBodyHTML() {
+  const d = UI.daily, q = d.q, done = d.picked != null, at = done && !d.redo ? d.i : d.i + (d.redo ? 0 : 1);
+  const right = (v) => q.ok.includes(v), fine = (v) => q.also.includes(v);
+  const btns = q.choices.map(([v, t]) => {
+    const cls = !done ? '' : right(v) || (v === d.picked && fine(v)) ? ' right' : v === d.picked ? (d.grade === 'wrong' ? ' wrong' : ' picked') : ' dim';
+    return `<button type="button" class="btn secondary tr-choice${cls}" data-act="daily-answer" data-v="${esc(v)}"${done ? ' aria-disabled="true"' : ''}>${esc(t)}</button>`;
+  }).join('');
+  const word = d.grade === 'right' ? 'Right.' : d.grade === 'wrong' ? 'Not this time.' : q.none ? 'Your call.' : 'Close one.';
+  const tag = d.redo ? 'One more try' : q.due ? 'You missed this before' : SHORT_KIND[q.kind];
+  const later = !done || d.redo || !q.key ? '' : d.grade === 'wrong' ? 'You’ll see this one again at the end, and tomorrow.' : q.due && d.grade === 'right' ? (DB.drills.due[q.key] ? `This one comes back ${daysWord(SRS_DAYS[DB.drills.due[q.key].b])}.` : 'You’ve got this one. It won’t come back.') : '';
+  return `<div class="tr-progress" aria-label="${d.redo ? 'Second tries' : `Question ${at} of ${d.n}`}"><span style="width:${(d.i / d.n) * 100}%"></span></div>
+    <p class="tr-count">${d.redo ? 'Second tries' : `Question ${at} of ${d.n}`}<span>${d.right} right</span></p>
+    <p class="td-tag${q.due ? ' due' : ''}">${esc(tag)}</p>
+    ${q.top}
+    <p class="tr-prompt">${esc(q.prompt)}</p>
+    <div class="tr-choices ${q.choices.some(([, t]) => t.length > 16) ? 'n1' : `n${q.choices.length}`}">${btns}</div>
+    ${done ? `<div class="tr-feedback ${d.grade === 'right' ? 'ok' : d.grade === 'wrong' ? 'no' : ''}" role="status"><strong>${word}</strong> ${esc(q.why)}</div>
+      ${q.did ? `<p class="mine-did">${esc(q.did)}</p>` : ''}${later ? `<p class="help td-later">${later}</p>` : ''}
+      <button type="button" class="btn primary" data-act="daily-next">${d.i >= d.n && !d.again.length ? 'See how you did' : 'Next'}</button>
+      ${q.rec ? `<button type="button" class="btn secondary" data-act="replay" data-id="${esc(q.rec)}">Replay the whole hand</button>` : ''}` : ''}`;
+}
+function dailySummaryHTML() {
+  const d = UI.daily, s = trainStreak(), nx = nextLesson(), by = Object.entries(d.by).map(([k, [r, n]]) => ({ k, r, n })).sort((a, b) => a.r / a.n - b.r / b.n), low = by.find((x) => x.r < x.n && x.k !== 'ls');
+  const secs = daySecs(trainDay()), tm = dayStart(Date.now(), 1), back = Object.values(DB.drills.due).filter((e) => e.d === tm).length;
+  return `<div class="tr-done"><p class="tr-score">${d.right} <small>of ${d.n}</small></p>
+    <p class="help">${d.extra ? 'Extra round done.' : s.n > 1 ? `Done for today. That’s ${s.n} days in a row.` : 'Done for today.'}${secs >= 60 ? ` ${fmtMin(secs)} on Improve so far today.` : ''}</p>
+    <div class="td-by">${by.map((x) => `<div><span>${esc(SHORT_KIND[x.k])}</span><b>${x.r} of ${x.n}</b></div>`).join('')}</div>
+    ${back || d.kept ? `<p class="help">${d.kept ? `You got ${plural(d.kept, 'question')} right that you’d missed before. ` : ''}${back ? `${plural(back, 'question')} ${back === 1 ? 'comes' : 'come'} back tomorrow.` : ''}</p>` : ''}
+    <div class="tr-actions">${nx ? `<button type="button" class="btn primary" data-act="lesson-open" data-k="${nx.k}">Today’s lesson: ${esc(lowFirst(nx.t))}</button>` : ''}
+      ${low ? `<button type="button" class="btn ${nx ? 'secondary' : 'primary'}" data-act="skill-open" data-k="${low.k}">Practise: ${esc(lowFirst(SKILL_NAME[low.k]))}</button>` : ''}
+      <button type="button" class="btn secondary" data-act="daily-extra">Do 10 more</button></div></div>`;
+}
+function refreshDaily(top = false) {
+  const host = document.getElementById('daily');
+  if (!host || !UI.daily) return;
+  const was = trainerBefore('daily');
+  host.innerHTML = UI.daily.finished ? dailySummaryHTML() : dailyBodyHTML();
+  trainerMotion(host, was);
+  if (top) { const b = host.closest('.sheet-body'); if (b) b.scrollTop = 0; }
+}
+function openDaily(extra = false) {
+  dailyStart(extra || trainDay().done);
+  if (document.getElementById('daily')) { refreshDaily(true); return; }
+  openSheet({ title: 'Today’s training', tall: true, body: `<div id="daily" class="tr">${dailyBodyHTML()}</div>`, onClose: () => render() });
+}
+
+/* ---------- the Today page */
+const WD = () => { const f = new Intl.DateTimeFormat(LOCALE, { weekday: 'narrow' }); return (ms) => f.format(ms); };
+function trainNowHTML() {
+  const s = daySecs(trainDay()), g = goalMins() * 60;
+  return `<p class="td-now"><b>${fmtMin(s)}</b> <span>${s >= g ? `today, ${goalMins()} was the goal` : `of ${goalMins()} today`}</span></p>
+    <div class="meter-track"><div class="meter-fill" style="width:${(clamp(s / g, 0, 1) * 100).toFixed(1)}%"></div></div>`;
+}
+/** Monday to Sunday: which days counted. */
+function weekHTML(now = Date.now()) {
+  const wd = WD(), mon = dayStart(now, -((new Date(now).getDay() + 6) % 7)), full = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
+  return `<ol class="td-week">${[0, 1, 2, 3, 4, 5, 6].map((i) => { const ms = dayStart(mon, i), d = trainDay(ms), today = ymd(ms) === ymd(now); return `<li class="${today ? 'now' : ''}" aria-label="${full.format(ms)}${d.ok ? ', done' : ms > now ? '' : today ? ', not yet' : ', missed'}"><span aria-hidden="true">${wd(ms)}</span>${tick(!!d.ok)}</li>`; }).join('')}</ol>`;
+}
+function todayHTML() {
+  const t = trainDay(), n = dailyN(), s = trainStreak(), nx = nextLesson(), due = dueKeys().length, f = focusKind(dailyKinds()), did = Math.min(t.q, n);
+  const next = Object.values(DB.drills.due).filter((e) => e.d > Date.now()).length;
+  const what = t.done ? `You got ${t.r} of ${t.q} right.${next ? ` ${plural(next, 'question')} ${next === 1 ? 'is' : 'are'} waiting to come back.` : ''}`
+    : `${plural(n - did, 'question')}${did ? ' left' : ''}: ${due ? `${Math.min(due, Math.round((n - did) * 0.4)) || 1} you’ve missed before, then ` : ''}${f.plan || SKILLS.some(([k]) => skillStat(k).n) ? `extra on ${lowFirst(SKILL_NAME[f.k])}${f.plan ? ' for this week’s plan' : ''}, and a mix of the rest` : 'a mix of everything, to see where you are'}.`;
+  return `<section class="sec today"><div class="sec-h"><h2>Today’s training</h2>${s.n ? `<span class="wk-day">${plural(s.n, 'day')} in a row</span>` : ''}</div>
+      <div data-train-now>${trainNowHTML()}</div>${weekHTML()}
+      <p class="sec-note">${esc(what)}</p>
+      <button type="button" class="btn ${t.done ? 'secondary' : 'primary'}" data-act="daily-open">${t.done ? 'Do 10 more' : did ? `Carry on: ${did} of ${n} done` : 'Start today’s training'}</button>
+      ${nx ? `<button type="button" class="wk-row" data-act="lesson-open" data-k="${nx.k}">${tick(false)}<span><b>${esc(nx.t)}</b><small>Next lesson, a few minutes</small></span>${ICON.next}</button>` : ''}
+      <div class="td-goal"><span id="td-goal-l">Minutes a day</span><div class="seg" role="group" aria-labelledby="td-goal-l">${TRAIN_MINS.map((m) => `<button type="button" data-act="train-goal" data-v="${m}" aria-pressed="${m === goalMins()}">${m}</button>`).join('')}</div></div>
+      <p class="help">A day counts when you finish the training or spend ${goalMins()} minutes on Improve.</p></section>
+    ${skillsHTML()}${timeHTML()}`;
+}
+function skillsHTML() {
+  const rows = SKILLS.filter(([k]) => k !== 'mine' || nlLinked().length || skillStat('mine').n).map(([k, t]) => ({ k, t, ...skillStat(k) }));
+  return `<section class="sec skills"><div class="sec-h"><h2>Your skills</h2></div><p class="sec-note">How often you’re right, over your last ${SKILL_N} answers or so. Tap one to practise it.</p>
+    <div class="sk-list">${rows.map((r) => `<button type="button" class="sk-row" data-act="skill-open" data-k="${r.k}"><span class="sk-t"><b>${esc(r.t)}</b><em>${r.n ? `${r.level === 'New' ? `${r.right} of ${r.n} so far` : `${pctInt(r.acc)}%, ${r.level.toLowerCase()}`}` : 'Not tried yet'}</em></span><span class="meter-track"><span class="meter-fill${r.level === 'New' ? ' faint' : ''}" style="width:${r.n ? (r.acc * 100).toFixed(1) : 0}%"></span></span></button>`).join('')}</div></section>`;
+}
+function timeRanges(now = Date.now()) {
+  const mon = dayStart(now, -((new Date(now).getDay() + 6) % 7));
+  return { week: [mon, Infinity], last: [dayStart(mon, -7), mon], month: [new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime(), Infinity], all: [0, Infinity] };
+}
+function timeHTML() {
+  const R = timeRanges(), v = (k) => trainSecs(...R[k]), all = v('all'), long = UI.trainView === 'weeks';
+  if (all.all < 60) return `<section class="sec time"><div class="sec-h"><h2>Time on Improve</h2></div><p class="sec-note">Stacked times how long you spend on this tab by itself. It stops when you leave the app or don’t touch the screen for two minutes. Your days and weeks show up here.</p></section>`;
+  const from = long ? dayStart(R.week[0], -49) : dayStart(Date.now(), -6), part = trainSecs(from), kinds = TIME_KINDS.map(([k, t]) => [t, part.by[k] || 0]).filter(([, s]) => s >= 60).sort((a, b) => b[1] - a[1]);
+  return `<section class="sec time"><div class="sec-h"><h2>Time on Improve</h2></div>
+    <dl class="kv">${[['This week', 'week'], ['Last week', 'last'], ['This month', 'month'], ['All time', 'all']].map(([t, k]) => `<div><dt>${t}</dt><dd>${fmtMin(v(k).all)}</dd></div>`).join('')}</dl>
+    <div class="seg td-seg" role="group" aria-label="Which days">${[['days', 'Last 7 days'], ['weeks', 'Last 8 weeks']].map(([k, t]) => `<button type="button" data-act="train-view" data-v="${k}" aria-pressed="${(long ? 'weeks' : 'days') === k}">${t}</button>`).join('')}</div>
+    <div class="chart" data-chart="train"></div>
+    ${kinds.map(([t, s]) => `<div class="meter"><div class="meter-top"><span>${t}</span><span>${fmtMin(s)}</span></div><div class="meter-track"><div class="meter-fill" style="width:${((s / kinds[0][1]) * 100).toFixed(1)}%"></div></div></div>`).join('')}
+    <p class="help">Counted while you’re using this tab. It stops when you leave the app or don’t touch the screen for two minutes.</p></section>`;
+}
+function drawTrain(host) {
+  const long = UI.trainView === 'weeks', now = Date.now(), mon = timeRanges(now).week[0], wd = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }), dm = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+  const items = long ? Array.from({ length: 8 }, (_, i) => { const a = dayStart(mon, (i - 7) * 7); return { a, secs: trainSecs(a, dayStart(a, 7)).all, tick: i % 2 ? dm.format(a) : '', say: `week of ${dm.format(a)}` }; })
+    : Array.from({ length: 7 }, (_, i) => { const a = dayStart(now, i - 6); return { a, secs: daySecs(trainDay(a)), tick: wd.format(a), say: dm.format(a) }; });
+  columnChart(host, { items: items.map((x) => ({ value: x.secs / 60, tick: x.tick })), height: 150, fmtY: (t) => (t === 0 ? '0' : Number.isInteger(t) ? `${t} min` : ''), fmtV: (v) => fmtMin(v * 60),
+    aria: 'Time on Improve: ' + items.map((x) => `${x.say} ${fmtMin(x.secs)}`).join(', '), tip: (i) => `<strong>${esc(fmtMin(items[i].secs))}</strong><span class="t2">${esc(capFirst(items[i].say))}</span>` });
+}
+/** On Home, until today's is done. */
+function trainTodo() {
+  const t = trainDay(), n = dailyN(), s = trainStreak();
+  if (t.done || t.ok) return null;
+  const did = Math.min(t.q, n);
+  return ['Today’s training', 'Today’s training', did ? `Carry on: ${did} of ${n} done` : s.n > 1 ? `${goalMins()} minutes to make it ${s.n + 1} days in a row` : `${goalMins()} minutes, ${n} questions`];
+}
+Object.assign(ACTIONS, {
+  'daily-open': () => openDaily(),
+  'daily-extra': () => openDaily(true),
+  'daily-answer': (el) => { dailyAnswer(el.dataset.v); refreshDaily(); },
+  'daily-next': () => { const d = UI.daily; if (!d || d.picked == null) return; dailyLoad(); refreshDaily(true); },
+  'skill-open': (el) => { if (document.getElementById('daily')) closeAllSheets(); openSkill(el.dataset.k); },
+  'train-goal': (el) => {
+    DB.settings.trainMins = Number(el.dataset.v);
+    const t = trainDay();
+    if (!t.done && t.q >= dailyN()) t.done = Date.now(); // a shorter goal you've already passed
+    if (t.done || t.q || daySecs(t)) markDay();
+    save(); render(); },
+  'train-view': (el) => { UI.trainView = el.dataset.v; render(); },
 });
 
 /* ---------- start (last, so every module above has loaded) */
