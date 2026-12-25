@@ -1579,6 +1579,12 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 .ln-row > .wk-tick { flex: none; }
 .meter-fill.faint { opacity: 0.35; }
 @media (max-width: 350px) { .td-goal .seg button { min-width: 38px; padding: 0 4px; } }
+/* 2.13: online results against EV */
+.ev-gap { margin: 6px 0 2px; font-size: 16px; color: var(--ink-2); }
+.ev-gap b { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.ev .btn { width: 100%; margin-top: 18px; }
+.ev-help { margin-top: 14px; }
+.ev-list .hh-s { white-space: normal; }
 
 </style>
 </head>
@@ -1596,7 +1602,7 @@ html[data-palette="emerald"][data-theme="light"] .hb-bar.pos, html[data-palette=
 (function () {
 'use strict';
 
-const VERSION = '2.12.0';
+const VERSION = '2.13.0';
 const STORE_KEY = 'stacked.v1';
 const LOCALE = 'en-GB';
 const HOUR = 3600000;
@@ -2823,7 +2829,7 @@ function mountCharts() {
       else if (kind === 'bank') drawBank(h);
       else if (kind === 'luck') drawLuck(h);
       else if (kind === 'sim') drawSim(h);
-      else if (kind === 'allin') drawAllin(h);
+      else if (kind === 'ev') drawEv(h);
       else if (kind === 'winrate') drawWinrate(h);
       else if (kind === 'showdown') drawShowdown(h);
       else if (kind === 'study-h' || kind === 'study-p') drawStudy(h, kind);
@@ -2923,6 +2929,7 @@ function homeHTML() {
     ex ? ['Expenses', money(-ex, { sign: true }), `Profit after them: ${money(sm.profit - ex, { sign: true })}`] : null,
   ])}
   ${DB.sessions.some((s) => s.demo) ? '' : banners}
+  ${evHTML()}
   ${todoHTML()}
   ${goals}
   ${homeSessionsHTML()}`;
@@ -4517,7 +4524,7 @@ function init() {
   ensureHands();
 }
 if (/[?&]debug\b/.test(location.search)) {
-  window.__stacked = { get DB() { return DB; }, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, lineHits, lineRecord, nlLinked: () => nlLinked(), get LINES() { return LINES; }, get LQ() { return LQ; }, get LESSONS() { return LESSONS; }, balanceQuestion, balGrade, riverMix, get bal() { return UI.bal; }, get ls() { return UI.ls; }, get lq() { return UI.lq; }, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; }, tbQuestion, tbAnswer, coldAnswer, tbBuild, flopQuestion, flopBuild, flopAnswer, flopTexture, get COURSES() { return COURSES; }, nextLesson, noteAnswer, dueKeys, skillStat, dailyPlan, dailyStart, questionFromKey, newQuestion, focusKind, get daily() { return UI.daily; }, clockTick, clockFlush, get CLOCK() { return CLOCK; }, timeBucket, trainStreak, trainSecs, trainDay, chartPct };
+  window.__stacked = { get DB() { return DB; }, evVerdict, rateFor, rate, commit: () => { save(); render(); }, betSizes, whereStats, stackStats, stakeStats, searchHands, handStats, equityMulti, vsChart, vsAnswer, facingBy, facingSummary, openQuestion, vsQuestion, potQuestion, hitOdds, drillStart, drillAnswer, drillNext, setDrillSeed: (n) => { drillRng = n == null ? null : mulberry32(n); }, whereIs, goTo, riverStrength, earlyStrength, handLeaks, comboKind, preWeights, rangeOf, rangeEquity, riverBetValue, heroSpots, likelyRange, solveSpot, spotCost, costHands, costsOf, lastHandSession, planChoices, planState, planVerdict, planParts, activePlan, tiltRecord, bigLossVerdict, lineHits, lineRecord, nlLinked: () => nlLinked(), get LINES() { return LINES; }, get LQ() { return LQ; }, get LESSONS() { return LESSONS; }, balanceQuestion, balGrade, riverMix, get bal() { return UI.bal; }, get ls() { return UI.ls; }, get lq() { return UI.lq; }, tiltRuleText, activeTilt, rangeQuestion, minePool, get mine() { return UI.mine; }, get rt() { return UI.rt; }, get ACT_W() { return ACT_W; }, get RIVER_CALLS() { return RIVER_CALLS; }, get drill() { return UI.drill; }, summarize, cashStats, tourneyStats, breakdown, bankrollCalc, coverage, parseAmount, money, result, histogram, monthlySeries, luckStats, luckBB, normCdf, renderShareCard, shareData, siteDefaults, siteKey, normalize, placeBalances, findLeaks, leakCandidates, simRun, bankrollCalcRef: () => bankrollCalc(), syncFx, rateFor, lockFx, parseCoinPoker, parseUnibet, buildImport, importTexts, zoneTime, planFor, plannerRules, plannerGame, setMainGame: (g) => { DB.settings.mainGame = g; save(); UI.filters = homeFilters(); render(); }, milestoneData, checkMilestones, expenseTotal, expenseItems, cleanReview, get HANDS() { return HANDS; }, loadHands, putHands, clearHands, positionsOf, heroPreflop, handClass, handFlow, equityHU, evalHand, cardsOf, allInInfo, replaySteps, expandRange, chartSet, chartPct, opensBy, opensSummary, leakProgress, heroFacts, handStats, rateOf, monthlyWinrate, showdownSeries, afterBigLoss, rakeStats, replayTableHTML, seatPlaces, handScope, seatStats, parseHH, pileAdd, pileCount, pilePrune, get PILE() { return PILE; }, tbQuestion, tbAnswer, coldAnswer, tbBuild, flopQuestion, flopBuild, flopAnswer, flopTexture, get COURSES() { return COURSES; }, nextLesson, noteAnswer, dueKeys, skillStat, dailyPlan, dailyStart, questionFromKey, newQuestion, focusKind, get daily() { return UI.daily; }, clockTick, clockFlush, get CLOCK() { return CLOCK; }, timeBucket, trainStreak, trainSecs, trainDay, chartPct };
 }
 
 /* ---------- hand notes */
@@ -7186,8 +7193,8 @@ Object.assign(ACTIONS, {
        p blind or straddle, d dead money (ante), f fold, x check, c call (amount added), b bet,
        r raise (to this street total), A all in (amount added), u uncalled bet returned
      won {seat: amount collected}, pot, rake, net (your result), put (all you put in),
-     ai: for a Hold'em all-in against one player with their cards shown, { st, eq, exp }: the street the money went in,
-       your equity then, and the result you'd expect from it. */
+     ai: for a Hold'em all-in with the cards shown, { st, eq, exp, sd, n }: the street the money went in, your share of the
+       pot then, the result you'd expect from it, how far results spread around that, and how many players were left. */
 
 /* contributions, replayed from the actions: total put in by each seat, and what's still in front of them */
 function handFlow(rec) {
@@ -7267,24 +7274,93 @@ function equityHU(a, b, board, seedStr = '') {
   }
   return n ? (win + tie / 2) / n : 0.5;
 }
-/** All-in luck needs Hold'em, the money in before the river, and exactly one other player there with their cards shown. */
+/** What was paid out: usually what was collected. A CoinPoker EV cash-out breaks that, so then it's the pot less the rake. */
+function takeOf(rec, flow) {
+  const got = sum(Object.values(rec.won)), all = sum(Object.values(flow));
+  const odd = all > 0 && (got < all * 0.9 || got > all * 1.03);
+  return (odd ? all - (rec.rake || 0) : got) + (rec.splash || 0);
+}
+/** The main pot and any side pots, with who can win each. Antes and other dead money sit in the main pot. */
+function potsOf(rec, live) {
+  const flow = handFlow(rec), dead = {};
+  rec.acts.forEach(([, seat, k, amt]) => { if (k === 'd') dead[seat] = (dead[seat] || 0) + amt; });
+  const bet = Object.entries(flow).map(([s, v]) => [Number(s), Math.max(0, v - (dead[s] || 0))]);
+  const of = (seat) => (bet.find((x) => x[0] === seat) || [0, 0])[1];
+  const levels = [];
+  live.map(of).sort((a, b) => a - b).forEach((v) => { if (v > 0 && (!levels.length || v - levels[levels.length - 1] > 0.011)) levels.push(v); });
+  let lo = 0;
+  const pots = levels.map((hi, i) => {
+    const top = i === levels.length - 1 ? Infinity : hi;
+    const p = { amt: sum(bet.map(([, v]) => Math.max(0, Math.min(v, top) - lo))), who: live.filter((x) => of(x) > hi - 0.011) };
+    lo = hi; return p;
+  });
+  if (!pots.length) return null;
+  pots[0].amt += sum(Object.values(dead)) + (rec.splash || 0);
+  return pots;
+}
+/** What each run-out pays you with these pots: the average and the spread. Exact from the flop on, a fixed-seed simulation before it. */
+function potShare(hands, me, pots, board, seedStr) {
+  const seats = Object.keys(hands).map(Number), used = new Set([...board, ...seats.flatMap((x) => hands[x])]);
+  const deck = []; for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
+  const need = 5 - board.length, k0 = 2 + board.length, sc = {};
+  const sets = seats.map((x) => { const v = new Int32Array(7); v[0] = hands[x][0]; v[1] = hands[x][1]; board.forEach((c, i) => { v[2 + i] = c; }); return [x, v]; });
+  let n = 0, a = 0, aa = 0;
+  const run = (cs) => {
+    sets.forEach(([x, v]) => { for (let i = 0; i < need; i++) v[k0 + i] = cs[i]; sc[x] = evalHand(v, 7); });
+    let got = 0;
+    pots.forEach((p) => {
+      if (!p.who.includes(me)) return;
+      let best = 0, ties = 0;
+      p.who.forEach((x) => { if (sc[x] > best) { best = sc[x]; ties = 1; } else if (sc[x] === best) ties++; });
+      if (sc[me] === best) got += p.amt / ties;
+    });
+    n++; a += got; aa += got * got;
+  };
+  if (need === 0) run([]);
+  else if (need === 1) deck.forEach((c) => run([c]));
+  else if (need === 2) { for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) run([deck[i], deck[j]]); }
+  else {
+    const rnd = mulberry32(strHash(seedStr) || 1), d = deck.slice();
+    for (let it = 0; it < 24000; it++) {
+      for (let k = 0; k < need; k++) { const j = k + Math.floor(rnd() * (d.length - k)), t = d[k]; d[k] = d[j]; d[j] = t; }
+      run(d);
+    }
+  }
+  const mean = a / n;
+  return { mean, sd: Math.sqrt(Math.max(0, aa / n - mean * mean)) };
+}
+/** All-in luck needs Hold'em, the money in before the river, you still in, and the cards of everyone left shown.
+ *  Gives { st, eq, exp, sd, n }: the street, your share of the pot, the result to expect, how far results spread around it, and players left. */
 function allInInfo(rec) {
   if (!/Hold'em/i.test(rec.game) || rec.bomb) return null;
-  const mine = rec.cards[rec.me];
-  if (!mine || mine.length !== 4 || (rec.b1 || '').length !== 10) return null;
-  const live = new Set(rec.seats.map((x) => x[0]));
+  if ((rec.cards[rec.me] || '').length !== 4 || (rec.b1 || '').length !== 10) return null;
+  const left = new Set(rec.seats.map((x) => x[0]));
   let last = -1;
-  rec.acts.forEach(([st, seat, k]) => { if (k === 'f') live.delete(seat); else if ('xcbrA'.includes(k)) last = Math.max(last, st); });
-  if (last < 0 || last >= 3 || live.size !== 2 || !live.has(rec.me)) return null;
-  const opp = [...live].find((s) => s !== rec.me);
-  const theirs = rec.cards[opp];
-  if (!theirs || theirs.length !== 4) return null;
-  const known = last === 0 ? 0 : last === 1 ? 3 : 4;
-  const a = cardsOf(mine), b = cardsOf(theirs), board = cardsOf(rec.b1.slice(0, known * 2));
-  if ([...a, ...b, ...board].some((c) => c < 0)) return null;
-  const eq = equityHU(a, b, board, rec.id);
-  const total = sum(Object.values(rec.won)) + (rec.splash || 0);
-  return { st: last, eq: Math.round(eq * 10000) / 10000, exp: round2(eq * total - rec.put) };
+  rec.acts.forEach(([st, seat, k]) => { if (k === 'f') left.delete(seat); else if ('xcbrA'.includes(k)) last = Math.max(last, st); });
+  if (last < 0 || last >= 3 || left.size < 2 || !left.has(rec.me)) return null;
+  const live = [...left];
+  if (live.some((x) => (rec.cards[x] || '').length !== 4)) return null;
+  const board = cardsOf(rec.b1.slice(0, (last === 0 ? 0 : last === 1 ? 3 : 4) * 2)), hands = {};
+  live.forEach((x) => { hands[x] = cardsOf(rec.cards[x]); });
+  if ([...board, ...live.flatMap((x) => hands[x])].some((c) => c < 0)) return null;
+  const flow = handFlow(rec), total = takeOf(rec, flow), pots = potsOf(rec, live), put = flow[rec.me] || 0;
+  if (!pots) return null;
+  const r4 = (v) => Math.round(v * 10000) / 10000;
+  if (live.length === 2 && pots.length === 1) {
+    const eq = equityHU(hands[rec.me], hands[live.find((x) => x !== rec.me)], board, rec.id);
+    return { st: last, eq: r4(eq), exp: round2(eq * total - put), sd: r4(total * Math.sqrt(eq * (1 - eq))), n: 2 };
+  }
+  const all = sum(pots.map((p) => p.amt)), k = total / all, s = potShare(hands, rec.me, pots, board, rec.id);
+  return { st: last, eq: r4(s.mean / all), exp: round2(s.mean * k - put), sd: r4(s.sd * k), n: live.length };
+}
+/** Hands imported before 2.13 get the fuller working: more than two players, side pots, EV cash-outs. Returns those that changed. */
+function upgradeAllIns(list) {
+  return list.filter((rec) => {
+    if (rec.ai && rec.ai.sd != null) return false;
+    const x = allInInfo(rec);
+    if (!x) return false;
+    rec.ai = x; return true;
+  });
 }
 function finishRecord(rec) {
   const flow = handFlow(rec);
@@ -7477,6 +7553,8 @@ async function loadHands() {
     const all = await hdbRun('readonly', (st) => st.getAll());
     HANDS = (all || []).sort((a, b) => a.ms - b.ms);
     HANDS_ERR = false;
+    const fixed = upgradeAllIns(HANDS);
+    if (fixed.length) hdbRun('readwrite', (st) => { fixed.forEach(({ _pos, _pf, _hf, ...rest }) => st.put(rest)); return null; }).catch(() => { /* worked out again next time */ });
   } catch (e) { HANDS = []; HANDS_ERR = true; }
   return HANDS;
 }
@@ -7597,13 +7675,13 @@ function handsNudgeHTML() {
   const imported = DB.sessions.some((s) => s.imp && s.format === 'cash');
   if (!imported) return '';
   return `<section class="sec"><div class="sec-h"><h2>Your hands</h2></div>
-    <p class="sec-note">Import your CoinPoker and Unibet files again to see your win rate over time, hand stats, results by seat, a starting-hand grid, all-in luck and hand replays. Sessions you’ve already imported won’t be added twice.</p>
+    <p class="sec-note">Import your CoinPoker and Unibet files again to see your win rate over time, hand stats, results by seat, a starting-hand grid, your results against EV and hand replays. Sessions you’ve already imported won’t be added twice.</p>
     <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
 }
 /** Stats › Hands: worked out from your imported hands, one page at a time. */
 function handsEmptyHTML() {
   if (HANDS_ERR) return `<section class="empty"><h2>Hands can’t be kept here</h2><p>This phone isn’t letting Stacked keep imported hands, so hand stats and the replayer aren’t available.</p></section>`;
-  return `<section class="empty"><h2>Your hands go here</h2><p>Import your CoinPoker and Unibet hand histories to see your win rate over time, stats by seat, your opens next to a chart, bet sizes, all-in luck and every hand to replay.</p>
+  return `<section class="empty"><h2>Your hands go here</h2><p>Import your CoinPoker and Unibet hand histories to see your win rate over time, stats by seat, your opens next to a chart, bet sizes, your results against EV and every hand to replay.</p>
     <button class="btn secondary" data-act="import-open">Import hand histories</button></section>`;
 }
 function handsViewHTML() {
@@ -7620,7 +7698,7 @@ function handsViewHTML() {
 }
 function handsPageHTML(page, list, map) {
   const rt = handRater(map);
-  if (page === 'showdowns') return `${whereHTML(list)}${showdownHTML(list)}${allinHTML(list, list.filter((h) => h.ai), rt)}`;
+  if (page === 'showdowns') return `${whereHTML(list)}${showdownHTML(list)}`;
   if (page === 'play') return `${handStatsHTML(list)}${stealsHTML(list)}${riverPlayHTML(list)}${sizesHTML(list)}`;
   if (page === 'preflop') {
     const seat = UI.gridSeat || 'all';
@@ -7652,55 +7730,6 @@ function handsPageHTML(page, list, map) {
     <p class="help" style="margin-top:10px">VPIP is how often you put money in before the flop by choice. PFR is how often you raised.</p></section>
   ${stackHTML(list)}
   ${rakeHTML(list, rt, map)}`;
-}
-
-/* ---------- all-in luck */
-function luckSeries(list, rt) {
-  let a = 0, e = 0, luck = 0;
-  const pa = [{ x: 0, y: 0 }], pe = [{ x: 0, y: 0 }];
-  list.forEach((h, i) => {
-    const r = rt(h);
-    a += h.net * r;
-    e += (h.ai ? h.ai.exp : h.net) * r;
-    if (h.ai) luck += (h.net - h.ai.exp) * r;
-    pa.push({ x: i + 1, y: a }); pe.push({ x: i + 1, y: e });
-  });
-  return { pa, pe, luck, won: a, exp: e };
-}
-function allinHTML(list, allins, rt) {
-  if (!allins.length) {
-    return `<section class="sec"><div class="sec-h"><h2>All-in luck</h2></div><p class="sec-note">This shows up once you have a Hold’em all-in against one player where you saw their cards.</p></section>`;
-  }
-  const L = luckSeries(list, rt);
-  const avgEq = sum(allins.map((h) => h.ai.eq)) / allins.length;
-  const wonN = allins.filter((h) => h.net > 0).length;
-  return `<section class="sec"><div class="sec-h"><h2>All-in luck</h2></div>
-    <p class="sec-note">What you won, next to what you’d expect if every all-in paid out at its odds. Only Hold’em all-ins against one player whose cards you saw count.</p>
-    ${UI.tables.allin ? tableHTML(['Hands', 'Won', 'Expected'], [[list.length.toLocaleString(LOCALE), money(L.won, { sign: true }), money(L.exp, { sign: true })]], [0, 1, 2]) : '<div class="chart" data-chart="allin"></div><div class="legend"><span><i style="background:var(--up)"></i>Won</span><span><i class="dash"></i>Expected</span></div>'}
-    <div class="chart-ctrl"><button class="mini-btn" data-act="toggle-table" data-id="allin">${UI.tables.allin ? ICON.chart + 'Graph' : ICON.table + 'Table'}</button></div>
-    ${kvHTML([
-      ['Luck in all-ins', money(L.luck, { sign: true }), L.luck >= 0 ? 'More than your odds paid' : 'Less than your odds paid', pol(L.luck)],
-      ['All-ins', String(allins.length), `Won ${wonN}, about ${Math.round(avgEq * allins.length)} expected`],
-    ])}</section>`;
-}
-function drawAllin(host) {
-  const sc = handScope();
-  if (!sc || !sc.list.length) return;
-  const rt = handRater(sc.map);
-  const L = luckSeries(sc.list, rt);
-  // a phone can't show more than a few hundred points, so long histories are thinned evenly
-  const step = Math.max(1, Math.ceil(L.pa.length / 500));
-  const keep = (pts) => pts.filter((p, i) => i % step === 0 || i === pts.length - 1);
-  const pa = keep(L.pa), pe = keep(L.pe);
-  // the first number on the bottom axis says what it counts
-  const t0 = (indexTicks(pa[0].x, pa[pa.length - 1].x)[0] || {}).v;
-  lineChart(host, {
-    fmtX: (v) => (v === t0 ? `${v.toLocaleString(LOCALE)} hands` : v.toLocaleString(LOCALE)),
-    series: [{ name: 'Won', color: 'var(--up)', pts: pa }, { name: 'Expected', color: 'var(--ink-2)', dash: true, pts: pe }],
-    xType: 'index', endLabels: true, height: 220, skipFirst: true,
-    aria: `Over ${plural(sc.list.length, 'hand')} you won ${money(L.won, { sign: true })}; without all-in luck it would be ${money(L.exp, { sign: true })}.`,
-    tip: (i) => `<strong class="${pa[i].y < -0.004 ? 'tneg' : ''}">${esc(money(pa[i].y, { sign: true }))}</strong><span class="t2">Expected ${esc(money(pe[i].y, { sign: true }))}</span><span class="t2">After hand ${pa[i].x.toLocaleString(LOCALE)}</span>`,
-  });
 }
 
 /* ---------- lists of hands, which open the replayer */
@@ -9583,13 +9612,13 @@ const IMPROVE_VIEWS = [['today', 'Today'], ['leaks', 'Leaks'], ['review', 'Revie
 const PLACES = (() => {
   const m = {};
   const put = (where, titles) => titles.forEach((t) => { m[t] = where; });
-  put(['home'], ['Sessions', 'To do']);
+  put(['home'], ['Sessions', 'To do', 'Online results against EV']);
   put(['stats', 'results', 'overview'], ['Overview', 'Where you play', 'By month', 'Session results', 'Cash games', 'Tournaments and sit & gos', 'Your hands']);
   put(['stats', 'results', 'breakdown'], ['Breakdown']);
   put(['stats', 'results', 'luck'], ['Luck or skill?', 'Variance simulator']);
   put(['stats', 'results', 'records'], ['Records', 'Milestones']);
   put(['stats', 'hands', 'winrate'], ['Win rate over time', 'Win rate by stake', 'By seat', 'Stack depth', 'Rake you pay']);
-  put(['stats', 'hands', 'showdowns'], ['Where you win and lose', 'Showdown lines', 'All-in luck']);
+  put(['stats', 'hands', 'showdowns'], ['Where you win and lose', 'Showdown lines']);
   put(['stats', 'hands', 'play'], ['Your hand stats', 'Steals and blinds', 'River play', 'Your bet sizes']);
   put(['stats', 'hands', 'preflop'], ['Starting hands', 'Your opens', 'Facing a raise']);
   put(['stats', 'hands', 'hands'], ['Biggest hands']);
@@ -12155,6 +12184,85 @@ Object.assign(ACTIONS, {
     save(); render(); },
   'train-view': (el) => { UI.trainView = el.dataset.v; render(); },
 });
+
+/* ---------- your online results against EV: what you won, next to what the same hands would pay with average luck in
+   every all-in. Built hand by hand from imports. It takes all-in luck out and nothing else, so it can't grade the
+   bets and folds in other hands. */
+const EV_STREET = ['before the flop', 'on the flop', 'on the turn'];
+function evSeries(list, rt) {
+  let a = 0, e = 0, vv = 0;
+  const won = [{ x: 0, y: 0 }], exp = [{ x: 0, y: 0 }], sd = [0], months = new Map();
+  list.forEach((h, i) => {
+    const r = rt(h), x = h.net * r, y = (h.ai ? h.ai.exp : h.net) * r;
+    a += x; e += y;
+    if (h.ai) vv += ((h.ai.sd || 0) * r) ** 2;
+    won.push({ x: i + 1, y: a }); exp.push({ x: i + 1, y: e }); sd.push(Math.sqrt(vv));
+    const k = monthKey(h.ms), m = months.get(k) || { won: 0, exp: 0, n: 0 };
+    m.won += x; m.exp += y; m.n++; months.set(k, m);
+  });
+  return { won, exp, sd, months, a, e, luck: a - e, spread: Math.sqrt(vv) };
+}
+/** What the gap says about your results, in one line. */
+function evVerdict({ a, e, luck }) {
+  if (luck >= 0) return a <= 0 ? 'You’d be down by more without it.' : e > 0 ? 'You’d still be winning without it.' : 'Without it you’d be losing, so there are leaks to fix.';
+  return a >= 0 ? 'Your play has earned more than your results show.' : e > 0 ? 'With average luck you’d be winning.' : 'With average luck you’d be losing less, but still losing.';
+}
+function evHTML() {
+  const sc = handScope();
+  if (!sc || !sc.list.length) return '';
+  const { list, map } = sc, rt = handRater(map), allins = list.filter((h) => h.ai);
+  const used = new Set(list.map((h) => map.get(h.id).id)), left = filtered().filter((s) => s.where === 'online' && !used.has(s.id)).length;
+  const head = `<section class="sec ev"><div class="sec-h"><h2>Online results against EV</h2>${allins.length ? `<button class="mini-btn icon-only" data-act="toggle-table" data-id="ev" aria-label="${UI.tables.ev ? 'Show as graph' : 'Show as table'}" title="${UI.tables.ev ? 'Show as graph' : 'Show as table'}">${UI.tables.ev ? ICON.chart : ICON.table}</button>` : ''}</div>`;
+  if (!allins.length) return `${head}<p class="sec-note">EV is what the same hands would pay with average luck. This fills in once you’ve imported a Hold’em all-in where the cards were shown.</p></section>`;
+  const E = evSeries(list, rt), even = Math.abs(E.luck) < 0.005, n = allins.length, wide = 2 * E.spread;
+  const rows = [...E.months].sort((x, y) => (x[0] < y[0] ? 1 : -1)).map(([k, m]) => [DF.my.format(monthStart(k)), { t: money(m.won, { sign: true }), cls: pol(m.won) }, { t: money(m.exp, { sign: true }), cls: pol(m.exp) }, money(m.won - m.exp, { sign: true })]);
+  return `${head}
+    <p class="ev-gap"><b class="${pol(E.luck)}">${esc(money(Math.abs(E.luck)))}</b> <span>${even ? 'from EV, so right on it' : E.luck > 0 ? 'above EV' : 'below EV'}</span></p>
+    <p class="sec-note">${even ? 'Your all-ins have paid what they should.' : `You’ve run ${E.luck > 0 ? 'better' : 'worse'} than average in all-ins. ${evVerdict(E)}`}</p>
+    ${UI.tables.ev ? tableHTML(['Month', 'Won', 'EV', 'Luck'], rows, [1, 2, 3]) : '<div class="chart" data-chart="ev"></div><div class="legend"><span><i style="background:var(--up)"></i>Won</span><span><i class="dash"></i>EV</span><span><i class="band"></i>Normal luck</span></div>'}
+    ${kvHTML([
+      ['Won', money(E.a, { sign: true }), plural(list.length, 'hand'), pol(E.a)],
+      ['EV', money(E.e, { sign: true }), 'With average luck', pol(E.e)],
+      ['All-ins', String(n), `Won ${allins.filter((h) => h.net > 0).length}, about ${Math.round(sum(allins.map((h) => h.ai.eq)))} expected`],
+      ['Normal gap', `±${money(wide)}`, Math.abs(E.luck) <= wide ? 'You’re inside it' : 'You’re outside it, which is rare'],
+    ])}
+    <button type="button" class="btn secondary" data-act="ev-allins">See your all-ins</button>
+    <p class="help ev-help">EV pays each Hold’em all-in at its odds when the money went in. It can’t judge your other bets and folds: <button type="button" class="link-btn" data-act="ev-costs">costliest decisions</button> does that.${left ? ` ${plural(left, 'online session')} without imported hands ${left === 1 ? 'isn’t' : 'aren’t'} counted here.` : ''}</p></section>`;
+}
+function drawEv(host) {
+  const sc = handScope();
+  if (!sc || !sc.list.length) return;
+  const E = evSeries(sc.list, handRater(sc.map));
+  // a phone can't show more than a few hundred points, so long histories are thinned evenly
+  const step = Math.max(1, Math.ceil(E.won.length / 500)), keep = (pts) => pts.filter((p, i) => i % step === 0 || i === pts.length - 1);
+  const pa = keep(E.won), pe = keep(E.exp), at = (x) => clamp(Math.round(x), 0, E.sd.length - 1);
+  // the first number on the bottom axis says what it counts
+  const t0 = (indexTicks(0, pa[pa.length - 1].x)[0] || {}).v;
+  lineChart(host, {
+    fmtX: (v) => (v === t0 ? `${v.toLocaleString(LOCALE)} hands` : v.toLocaleString(LOCALE)),
+    series: [{ name: 'Won', color: 'var(--up)', pts: pa }, { name: 'EV', color: 'var(--ink-2)', dash: true, pts: pe }],
+    band: (x) => { const i = at(x); return [E.exp[i].y - 2 * E.sd[i], E.exp[i].y + 2 * E.sd[i]]; },
+    xType: 'index', endLabels: true, height: 240, skipFirst: true,
+    aria: `Over ${plural(sc.list.length, 'hand')} you won ${money(E.a, { sign: true })}. With average luck in all-ins it would be ${money(E.e, { sign: true })}.`,
+    tip: (i) => { const g = pa[i].y - pe[i].y; return `<strong class="${pa[i].y < -0.004 ? 'tneg' : ''}">${esc(money(pa[i].y, { sign: true }))}</strong><span class="t2">EV ${esc(money(pe[i].y, { sign: true }))}</span><span class="t2">${Math.abs(g) < 0.005 ? 'Right on EV' : `${esc(money(Math.abs(g)))} ${g > 0 ? 'above' : 'below'}`}</span><span class="t2">After hand ${pa[i].x.toLocaleString(LOCALE)}</span>`; },
+  });
+}
+/** Every all-in behind the gap, the ones where luck mattered most first. */
+function openEvAllins() {
+  const sc = handScope(), rt = handRater(sc.map);
+  const xs = sc.list.filter((h) => h.ai).map((h) => ({ h, luck: (h.net - h.ai.exp) * rt(h) })).sort((a, b) => Math.abs(b.luck) - Math.abs(a.luck));
+  const ids = xs.map((x) => x.h.id).join(','), shown = xs.slice(0, 200);
+  openSheet({
+    title: 'Your all-ins', tall: true,
+    body: `<p class="help" style="margin:0 0 10px">The number on the right is how far the hand finished above or below EV. Biggest first. Tap one to replay it.</p>
+      <div class="hh-list ev-list">${shown.map(({ h, luck }) => `<button class="hh-row" data-act="replay" data-id="${esc(h.id)}" data-list="${esc(ids)}">
+        <span class="hh-cards">${pairsOf(h.cards[h.me]).map((c) => cardHTML(c, 'sm')).join('')}</span>
+        <span class="hh-main"><span class="hh-t">${pctInt(h.ai.eq)}% ${EV_STREET[h.ai.st]}${reviewBadge(h.id)}</span><span class="hh-s">${esc(DF.dm.format(h.ms))}${h.ai.n > 2 ? `, ${h.ai.n} players` : ''}. Result ${esc(money(h.net * rt(h), { sign: true }))}, EV ${esc(money(h.ai.exp * rt(h), { sign: true }))}</span></span>
+        <span class="samt ${pol(luck)}">${esc(money(luck, { sign: true }))}</span></button>`).join('')}</div>
+      ${xs.length > shown.length ? `<p class="help">Showing the first ${shown.length} of ${xs.length.toLocaleString(LOCALE)}.</p>` : ''}`,
+  });
+}
+Object.assign(ACTIONS, { 'ev-allins': () => openEvAllins(), 'ev-costs': () => goTo('Costliest decisions') });
 
 /* ---------- start (last, so every module above has loaded) */
 init();
