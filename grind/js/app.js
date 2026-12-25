@@ -1,0 +1,354 @@
+/* The Grind: screens and actions. All data stays on this phone. */
+import { split, parseHand } from './parse.js';
+import { prepare, stats, leaks, downswing, stopTest, groups, slipCount, dayKey, bbOf, worst, SLIPS, TARGETS } from './analyse.js';
+import { CHARTS, SPOTS, best, say, cell, combos } from './charts.js';
+import { LESSONS, ROUND1, nextRound, ORDER, QUESTIONS, SIZES, PRICES, DRAWS, PLAYERS, TABLES } from './plan.js';
+import { DRILLS, question, spotPool } from './train.js';
+import * as store from './store.js';
+
+const $ = (s) => document.querySelector(s), app = $('#app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sum = (a, f) => a.reduce((t, x) => t + f(x), 0), n0 = (x) => Math.round(Math.abs(x)).toLocaleString('en-GB');
+const sg = (x) => (Math.round(x) < 0 ? '−' : '+') + n0(x), money = (x, plus = true) => (x < 0 ? '−' : plus ? '+' : '') + '₮' + Math.abs(x).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cls = (x) => x < 0 ? 'neg' : 'pos', pl = (n, w, ws = w + 's') => `${n0(n)} ${n === 1 ? w : ws}`, r1 = (x) => Math.round(x * 10) / 10;
+const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const G = { s: '♠', h: '♥', d: '♦', c: '♣' }, SN = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+const pc = (c, s = '') => `<span class="pc ${s} ${'hd'.includes(c[1]) ? 'r' : ''}" role="img" aria-label="${c[0] === 'T' ? 10 : c[0]} of ${SN[c[1]]}">${c[0] === 'T' ? 10 : c[0]}<i>${G[c[1]]}\uFE0E</i></span>`;
+const cards = (a, s) => `<span class="cards">${a.map((c) => pc(c, s)).join('')}</span>`;
+const NL = (bb) => 'NL' + Math.round(bb * 100), POS = { UTG: 'first seat', HJ: 'hijack', CO: 'cutoff', BTN: 'button', SB: 'small blind', BB: 'big blind' };
+const D0 = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate()), iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }, addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const fmt = (d, o) => d.toLocaleDateString('en-GB', o), short = (d) => fmt(d, { day: 'numeric', month: 'short' }), when = (ms) => fmt(new Date(ms), { day: 'numeric', month: 'short' }) + ', ' + new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+/* ---------- state */
+const fresh = () => ({ v: 1, theme: 'auto', plan: { stake: 0.1, rounds: [{ start: iso(addD(new Date(), 2)), days: ROUND1, hold: {}, log: {} }] }, pre: {}, session: null, sessions: [], lost: { day: 0, n: 0 }, train: { score: {}, days: {}, miss: {} }, rev: {}, bank: '', filter: { period: 'all', min: 0.1 } });
+let S = fresh(), H = [], pool = [], saveT = 0;
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.saveState(S).catch(() => toast("Couldn't save. Your phone may be out of space.")), 120); };
+const today = () => dayKey(Date.now()), lostToday = () => S.lost.day === today() ? S.lost.n : 0;
+let toastT = 0;
+function toast(t, btn) { const e = $('#toast'); e.innerHTML = `<span>${esc(t)}</span>${btn ? `<button data-a="${btn[1]}">${btn[0]}</button>` : ''}`; e.hidden = false; clearTimeout(toastT); if (!btn) toastT = setTimeout(() => { e.hidden = true; }, 3800); }
+const theme = () => { if (S.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = S.theme; };
+
+/* ---------- plan maths */
+const round = () => S.plan.rounds[S.plan.rounds.length - 1];
+const dayDate = (R, i) => { let k = i; for (const [j, n] of Object.entries(R.hold)) if (+j <= i) k += n; return addD(fromIso(R.start), k); };
+const keyOf = (d) => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate();
+function nowIndex(R = round()) { // today's day, or the first one not reached yet
+  const t = today(); for (let i = 0; i < R.days.length; i++) if (keyOf(dayDate(R, i)) >= t) return i; return R.days.length - 1;
+}
+const handsOn = (R, i) => { const k = keyOf(dayDate(R, i)); return H.filter((h) => dayKey(h.ms) === k && Math.abs(h.bb - S.plan.stake) < 1e-9); };
+function dayResult(R, i) {
+  const L = LESSONS[R.days[i]], hs = L.type === 'p' ? handsOn(R, i) : [], l = R.log[i] || {};
+  if (hs.length) { const s = slipCount(hs, L.kinds), lim = L.pass == null ? 2 * hs.length / 100 : L.pass; return { auto: true, n: hs.length, slips: s, net: sum(hs, (h) => h.net), pass: s <= lim, done: true }; }
+  return { n: +l.h || 0, slips: +l.s || 0, net: parseFloat(String(l.u || '').replace(',', '.').replace('−', '-')) || 0, pass: !!l.done, done: !!l.done };
+}
+const planStart = () => fromIso(S.plan.rounds[0].start).getTime() + 6 * 36e5;
+function filtered() {
+  const f = S.filter, p = planStart();
+  return H.filter((h) => h.bb >= f.min - 1e-9 && (f.period === 'all' || (f.period === 'before' ? h.ms < p : f.period === 'since' ? h.ms >= p : h.ms > Date.now() - 30 * 864e5)));
+}
+
+/* ---------- pieces */
+const top = (t, sub, extra = '', back) => `<header class="top"><div class="bar">${back ? `<a class="ico" style="margin-left:-12px" href="${back}" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>` : `<h1>${t}</h1>`}<a class="ico" style="margin-right:-10px" href="#settings" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg></a></div>${back ? `<h1>${t}</h1>` : ''}${sub ? `<p class="mut">${sub}</p>` : ''}${extra}</header>`;
+const chips = (a, list, cur) => `<div class="chips">${list.map(([k, l]) => `<button data-a="${a}:${k}" aria-pressed="${String(k) === String(cur)}">${l}</button>`).join('')}</div>`;
+const bars = (b, unit) => { const m = Math.max(1e-9, ...b.map((x) => Math.abs(x[1]))); return `<div class="bars"><span class="mut sm">${unit}</span>${b.map(([l, v, show]) => `<div class="barr"><span>${l}</span><b class="${show != null ? '' : cls(v)}">${show ?? sg(v)}</b><u style="width:${Math.max(1.5, Math.abs(v) / m * 100)}%;background:var(--${v < 0 ? 'red' : 'blue'})"></u></div>`).join('')}</div>`; };
+const needHands = (what) => `<section class="sec"><div class="empty"><h2>Import your hands first</h2><p>${what} In CoinPoker, tap your profile picture, then Hand History, and export your cash sessions as text. The file is read on this phone and never uploaded.</p><button class="go" data-a="import">Choose hand history file</button></div></section>`;
+
+function lineSvg(hs) {
+  const w = Math.min(860, innerWidth) - 40, h = 240, L = 46, B = 24, T = 14, R = 4, a = [], e = []; let c = 0, d = 0;
+  hs.forEach((x) => { c += x.net; d += x.ev ?? x.net; a.push(c); e.push(d); });
+  const all = [0, ...a, ...(S.showEv ? e : [])], lo = Math.min(...all), hi = Math.max(...all), sp = (hi - lo) || 1, X = (i) => L + i / Math.max(1, a.length - 1) * (w - L - R), Y = (v) => T + (hi - v) / sp * (h - T - B);
+  const step = Math.max(1, Math.floor(a.length / 700)), path = (v, i0, i1) => { let s = ''; for (let i = i0; i <= i1; i += step) s += (s ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v[i]).toFixed(1); return s + (s ? 'L' : 'M') + X(i1).toFixed(1) + ' ' + Y(v[i1]).toFixed(1); };
+  const dn = downswing(hs), raw = sp / 4, p10 = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 5, 10].map((x) => x * p10).find((x) => x >= raw); let o = '';
+  if (dn && dn.from >= 0) o += `<rect x="${X(dn.from)}" y="${T}" width="${X(dn.to) - X(dn.from)}" height="${h - T - B}" fill="#0a1a5a" opacity=".45"/>`;
+  for (let g = Math.ceil(lo / st) * st; g <= hi + 1e-9; g += st) o += `<line x1="${L}" x2="${w - R}" y1="${Y(g)}" y2="${Y(g)}" stroke="#fff" stroke-opacity="${Math.abs(g) < 1e-9 ? 0.7 : 0.18}"/><text x="${L - 6}" y="${Y(g) + 4}" text-anchor="end">${g < -1e-9 ? '−' : ''}₮${Math.abs(+g.toFixed(2))}</text>`;
+  let last = -99, pd = ''; hs.forEach((x, i) => { const d1 = short(new Date(x.ms)); if (d1 !== pd) { pd = d1; if (X(i) - last > 66 && X(i) < w - 44) { o += `<text x="${X(i)}" y="${h - 5}">${d1}</text>`; last = X(i); } } });
+  if (S.showEv) o += `<path d="${path(e, 0, e.length - 1)}" fill="none" stroke="#a9b9f5" stroke-width="2" stroke-dasharray="5 4"/>`;
+  o += `<path d="${path(a, 0, a.length - 1)}" fill="none" stroke="#fff" stroke-width="2.2"/>`;
+  if (dn && dn.from >= 0) o += `<path d="${path(a, dn.from, dn.to)}" fill="none" stroke="#ff9a8c" stroke-width="2.6"/>`;
+  plot = { a, e, X, Y, L, R, w, h, hs }; return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Running result by hand">${o}<g id="cur"></g></svg><div id="tip" hidden></div>`;
+}
+let plot = null;
+function handRow(h, right) {
+  const s = worst(h), rv = S.rev[h.id];
+  return `<a class="li" href="#hand-${h.id}">${cards(h.hole, 's')}<span class="t"><b>${h.pos} · ${NL(h.bb)}${rv && rv.flag && !rv.done ? ' · to review' : rv && rv.done ? ' · reviewed' : ''}</b><span>${s ? SLIPS[s[0]][0] : when(h.ms)}</span></span><b class="${cls(h.net)}">${right || sg(bbOf(h)) + 'bb'}</b></a>`;
+}
+
+/* ---------- Today and the plan */
+function vToday(sel) {
+  const R = round(), ni = nowIndex(R), i = sel ?? ni, L = LESSONS[R.days[i]], d = dayDate(R, i), t0 = keyOf(d) === today(), startsIn = Math.round((dayDate(R, 0) - D0()) / 864e5), res = dayResult(R, i), lost = lostToday(), reps = S.train.days[today()] || 0;
+  const sub = i === ni && startsIn > 0 ? (startsIn === 1 ? 'Your plan starts tomorrow. Rest today.' : `Your plan starts in ${startsIn} days. Rest until then, or practise.`) : `${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, day ${i + 1} of ${R.days.length}`;
+  const play = L.type === 'p';
+  return top(L.title, sub, i !== ni ? '' : startsIn > 0 ? `<a class="btn go wide" href="#drill-mix">Practise</a><a class="txt ctr" style="color:#fff;padding:4px" href="#start">Start a session anyway</a>` : play ? `<a class="btn go wide" href="#start">Start a session</a>` : '', sel != null ? '#plan' : null)
+    + (lost ? `<section class="sec" style="padding-bottom:0"><div class="rule ${lost > 1 ? 'neg' : ''}" style="${lost > 1 ? 'background:var(--rsoft)' : ''}">${lost > 1 ? "You've lost two stacks today. You're done until tomorrow." : 'One stack lost today. One more and the day is over.'}</div></section>` : '')
+    + `<section class="sec"><p>${L.idea}</p><dl>${play ? `<div><dt>Study first, 15 minutes</dt><dd>${L.study}</dd></div><div class="rule">${L.rule}</div><div><dt>Counts as a slip</dt><dd>${L.slip}</dd></div><div><dt>Pass mark</dt><dd>${L.pass == null ? 'Fewer than 2 slips per 100 hands' : L.pass === 0 ? 'No slips' : `No more than ${pl(L.pass, 'slip')}`}</dd></div>` : `<div><dt>${L.type === 'v' ? 'Do this, 45 minutes' : 'If you want to'}</dt><dd>${L.study}</dd></div>`}</dl><div class="row">${play ? `<a class="btn" href="#lesson-${R.days[i]}">Read the lesson</a><a class="btn" href="#drill-${L.drill}">Practise it</a>` : `<a class="btn" href="#hands">Open your hands</a><a class="btn" href="#drill-mix">Practise</a>`}</div></section>`
+    + `<section class="sec soft"><h2>${play ? 'Log the session' : 'Finish the day'}</h2>${res.auto ? `<p>From your imported ${NL(S.plan.stake)} hands on this day:</p><table><tr><td>Hands</td><td class="b">${n0(res.n)}</td></tr><tr><td>Slips on today's focus</td><td class="b">${res.slips}</td></tr><tr><td>Result</td><td class="b ${cls(res.net)}">${money(res.net)}</td></tr></table><p class="b ${res.pass ? 'pos' : 'neg'}">${res.pass ? 'You hit the pass mark.' : 'You missed the pass mark. Do this day again before you move on.'}</p>${res.slips ? `<a class="btn" href="#slips-${R.days[i]}-${i}">See the slips</a>` : ''}`
+      : play ? `<p class="mut">Import your hands afterwards and this fills itself in, slips included. Or type it.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"><label>Hands<input id="lh" inputmode="numeric" data-log="${i}:h" value="${esc(R.log[i]?.h)}"></label><label>Slips<input id="ls" inputmode="numeric" data-log="${i}:s" value="${esc(R.log[i]?.s)}"></label><label>Result, ₮<input id="lu" data-log="${i}:u" value="${esc(R.log[i]?.u)}"></label></div>` : ''}
+      ${res.auto ? '' : `<label class="tick"><input type="checkbox" data-c="day:${i}" ${res.done ? 'checked' : ''}><span>${play ? 'Done, and I hit the pass mark' : 'Done'}</span></label>`}<div class="row"><button data-a="import">Import hands</button><button data-a="again:${i}">Do this day again</button></div></section>`
+    + `<section class="sec"><div class="split"><h2>Practice today</h2><b>${reps} of 20</b></div><div class="prog"><i style="width:${Math.min(100, reps * 5)}%"></i></div><p class="mut">${streak() > 1 ? `${streak()} days in a row. ` : ''}Twenty questions takes about five minutes.</p><a class="btn go" href="#drill-mix">${reps >= 20 ? 'Do some more' : 'Practise now'}</a></section>`;
+}
+const streak = () => { let n = 0, d = D0(); if ((S.train.days[keyOf(d)] || 0) < 20) d = addD(d, -1); while ((S.train.days[keyOf(d)] || 0) >= 20) { n++; d = addD(d, -1); } return n; };
+function vPlan() {
+  const R = round(), ni = nowIndex(R), rs = R.days.map((_, i) => dayResult(R, i)), done = rs.filter((x) => x.done).length, played = rs.filter((x, i) => LESSONS[R.days[i]].type === 'p' && x.n), n = sum(played, (x) => x.n), sl = sum(played, (x) => x.slips), net = sum(played, (x) => x.net);
+  const wk = []; for (let i = 0; i < R.days.length; i += 7) wk.push(R.days.slice(i, i + 7).map((id, j) => { const k = i + j, L = LESSONS[id], d = dayDate(R, k); return `<a href="#day-${k}" class="${L.type === 'p' ? '' : 'rest'} ${rs[k].done && rs[k].pass ? 'ok' : ''} ${k === ni ? 'now' : ''}" aria-label="Day ${k + 1}, ${short(d)}: ${L.title}">${fmt(d, { weekday: 'short' })}<b>${k + 1}</b></a>`; }));
+  const all = S.plan.rounds.flatMap((r) => r.days.map((_, i) => dayResult(r, i))), up = moveUp();
+  return top(S.plan.rounds.length > 1 ? `Round ${S.plan.rounds.length}` : 'Your plan', `${done} of ${R.days.length} days done at ${NL(S.plan.stake)}`, `<div class="prog"><i style="width:${done / R.days.length * 100}%"></i></div>`)
+    + `<section class="sec">${wk.map((w, i) => `<div><p class="b" style="margin-bottom:6px">Week ${i + 1}</p><div class="wk">${w.join('')}</div></div>`).join('')}<p>${n ? `${n0(n)} hands played, ${pl(sl, 'slip')} on the day's focus, ${money(net)}.` : 'Your hands, slips and results add up here.'}</p></section>`
+    + `<section class="sec soft"><h2>Every day</h2><div>${R.days.map((id, i) => { const L = LESSONS[id], r = rs[i]; return `<a class="li" href="#day-${i}"><span class="day">${i + 1}</span><span class="t"><b>${L.title}</b><span>${short(dayDate(R, i))}${r.n ? `, ${n0(r.n)} hands, ${pl(r.slips, 'slip')}` : ''}</span></span><b class="${r.done && !r.pass ? 'neg' : 'pos'}">${r.done ? (r.pass ? 'Done' : 'Again') : ''}</b></a>`; }).join('')}</div></section>`
+    + `<section class="sec"><h2>Ready to move up?</h2><p>All four need to be true before ${up.next}.</p><div>${up.list.map(([ok, t, s]) => `<div class="li"><span class="day ${ok ? 'pos' : 'mut'}">${ok ? '✓' : '–'}</span><span class="t"><b>${t}</b><span>${s}</span></span><span></span></div>`).join('')}</div><label>Money set aside for poker only, in ₮<input id="bank" inputmode="decimal" value="${esc(S.bank)}" data-f="bank"></label><p class="mut">${bankText()}</p><p class="mut">When you do move up, take three buy-ins. If you lose them, come back down and rebuild.</p></section>`
+    + `<section class="sec soft"><h2>Change the plan</h2><label>Day 1 is<input type="date" id="pstart" value="${R.start}" data-f="start"></label><label>Stake<select data-f="stake" id="pstake">${[0.02, 0.05, 0.1, 0.25, 0.5].map((b) => `<option value="${b}" ${b === S.plan.stake ? 'selected' : ''}>${NL(b)}</option>`).join('')}</select></label>${done >= R.days.length - 2 || ni === R.days.length - 1 ? `<button class="go" data-a="nextround">Start the next round</button><p class="mut">A week on your two costliest leaks.</p>` : ''}</section>`;
+}
+const bankText = () => { const m = parseFloat(String(S.bank).replace(',', '.')) || 0, s = [0.5, 0.25, 0.1, 0.05, 0.02].find((b) => m >= b * 4000); return !m ? `The plan uses 40 buy-ins: ₮400 for NL10, ₮1,000 for NL25.` : s ? `That covers ${NL(s)} or lower with 40 buy-ins.` : 'Under ₮80, play NL2 for practice.'; };
+function moveUp() {
+  const st = S.plan.stake, next = { 0.02: 0.05, 0.05: 0.1, 0.1: 0.25, 0.25: 0.5, 0.5: 1 }[st] || st * 2, hs = H.filter((h) => Math.abs(h.bb - st) < 1e-9 && h.ms >= planStart()), s = stats(hs), sl = hs.length ? 100 * slipCount(hs) / hs.length : 0, m = parseFloat(String(S.bank).replace(',', '.')) || 0;
+  const t = TARGETS.filter(([k, , , , c, mn]) => s[c] >= mn), hit = t.filter(([k, , lo, hi]) => s[k] >= lo && s[k] <= hi).length;
+  return { next: NL(next), list: [[hs.length >= 2000, `2,000 hands at ${NL(st)}`, `${n0(hs.length)} imported since the plan began`], [hs.length >= 300 && sl < 2, 'Fewer than 2 slips per 100 hands', hs.length ? `${r1(sl)} so far` : 'Import hands to see yours'], [t.length >= 5 && hit >= 5, 'At least 5 of 7 stats in range', t.length ? `${hit} of ${t.length} with enough hands` : 'Needs more hands'], [m >= next * 4000, `₮${n0(next * 4000)} set aside`, 'That\'s 40 buy-ins']] };
+}
+
+/* ---------- sessions: nothing about strategy is shown while one runs */
+const PRE = ["I'm rested and not chasing a loss", "I've picked one stake and I won't change it today", "I've studied, and my charts are closed"];
+function vStart() {
+  const lost = lostToday(), ok = PRE.every((_, i) => S.pre[i]);
+  if (lost > 1) return top('Done for today', 'You lost two stacks', '', '#today') + `<section class="sec"><p>That's the rule you set while you were calm. The tables will be there tomorrow.</p><a class="btn go" href="#today">Back to Today</a></section>`;
+  return top('Before you sit down', 'Tick all three', '', '#today') + `<section class="sec"><div>${PRE.map((t, i) => `<label class="tick"><input type="checkbox" data-c="pre:${i}" ${S.pre[i] ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><h3>How long?</h3>${chips('len', [[45, '45 min'], [60, '60 min'], [90, '90 min']], S.len || 90)}<div class="rule">CoinPoker bans charts, solvers and training apps while its app is open. During a session this app shows only the timer and your stop rule.</div><button class="go" data-a="go" ${ok ? '' : 'disabled'}>Start the clock</button></section>`;
+}
+function vSession() {
+  const s = S.session, now = Date.now(), lost = lostToday();
+  if (lost > 1) return `<div class="sess stop"><h1>Stop now</h1><div class="ctr" style="display:grid;gap:18px"><div class="breathe">Breathe</div><p style="font-size:19px">That's two stacks. Close the table and don't open another today. You'll play better tomorrow.</p></div><button class="go wide" data-a="end">I've closed the table</button></div>`;
+  if (s.cool && s.cool > now) return `<div class="sess"><h1>Sit out</h1><div class="ctr" style="display:grid;gap:22px"><div class="breathe">Breathe</div><div class="clock" id="clock"></div><p style="font-size:18px">In as the circle grows, out as it shrinks. Get some water. Leave the phone here.</p></div><div style="display:grid;gap:10px"><button data-a="end">End the session instead</button></div></div>`;
+  return `<div class="sess"><div><p>Session running</p><h1>${s.cool ? 'Welcome back' : 'Play your game'}</h1></div><div class="ctr" style="display:grid;gap:10px"><div class="clock" id="clock"></div><p id="cl2"></p><p>${lost ? 'One stack lost. One more ends the day.' : 'No stacks lost today.'}</p></div><div style="display:grid;gap:10px"><button class="wide" data-a="stack">I lost a stack</button><button class="wide" data-a="calm">I feel tilted</button><button class="go wide" data-a="end">End session</button><p class="sm ctr">Charts, lessons and practice stay locked until you end it.</p></div></div>`;
+}
+function vEnd() {
+  const s = S.sessions[S.sessions.length - 1]; if (!s) return vToday();
+  return top('Session over', `${Math.round((s.end - s.start) / 6e4)} minutes, ${pl(s.lost, 'stack')} lost`, '') + `<section class="sec"><h2>How well did you play?</h2><p>Your decisions, not your result.</p>${chips('mood', [[1, 'Badly'], [2, 'Below par'], [3, 'OK'], [4, 'Well'], [5, 'My best']], s.mood)}<label>One thing to remember<textarea data-f="snote" id="snote">${esc(s.note)}</textarea></label><p class="mut">Review the hands tomorrow, not now.</p><div class="row"><button data-a="import">Import hands</button><a class="btn go" href="#today">Finish</a></div></section>`;
+}
+function tick() {
+  const s = S.session, c = $('#clock'); if (!s || !c) return; const now = Date.now(), mm = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  if (s.cool && s.cool > now) { c.textContent = mm(s.cool - now); return; }
+  if (s.cool && !s.back) { s.back = true; save(); render(); return; }
+  const left = s.start + s.len * 6e4 - now; c.textContent = left > 0 ? mm(left) : '0:00'; const n = $('#cl2'); if (n) n.textContent = left > 0 ? `left of ${s.len} minutes` : "Time's up. Finish this hand and leave.";
+}
+setInterval(tick, 500);
+
+/* ---------- Leaks */
+let showAll = {};
+function vLeaks() {
+  if (!H.length) return top('Leaks', '') + needHands('The app reads every hand and ranks what costs you most.');
+  const hs = filtered(), bbs = [...new Set(H.map((h) => h.bb))].sort((a, b) => a - b), f = S.filter;
+  const filt = chips('period', [['all', 'All time'], ['before', 'Before the plan'], ['since', 'Since the plan'], ['30', 'Last 30 days']], f.period) + (bbs.length > 1 ? chips('min', bbs.map((b, i) => [b, i ? NL(b) + ' and up' : 'All stakes']), bbs.find((b) => b >= f.min - 1e-9) ?? bbs[0]) : '');
+  if (hs.length < 2) return top('Leaks', 'No hands match this filter yet', filt);
+  const st = stats(hs), dn = downswing(hs), L = leaks(hs), bad = L.filter((x) => x.state === 'leak'), ok = L.filter((x) => x.state === 'ok'), few = L.filter((x) => x.state === 'few'), sharp = dn && dn.over && dn.big.length && dn.rest > 0 && dn.drop > 20 * hs[hs.length - 1].bb;
+  const title = sharp ? `${NUM[dn.big.length] || dn.big.length} ${dn.big.length === 1 ? 'pot' : 'pots'} cost you your whole downswing` : bad.length ? bad[0].title : 'No clear leaks here';
+  const posT = ['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB'].map((p) => [p, hs.filter((h) => h.pos === p)]).filter((x) => x[1].length), hr = groups(hs, (h) => Math.floor(new Date(h.ms).getHours() / 4)), stop = stopTest(hs, S.stop ?? 2);
+  const dnB = dn ? dn.big : [];
+  return top(title, sharp ? `The big ones lost ${money(-dn.bigNet, false)}. Your other ${n0(dn.hands - dn.big.length)} hands in that stretch made ${money(dn.rest, false)}.` : `From ${n0(hs.length)} hands`, `${filt}<div id="plot">${lineSvg(hs)}</div><button class="txt" style="color:#fff;justify-self:start" data-a="ev">${S.showEv ? 'Hide' : 'Show'} the line without all-in luck</button><div class="figs"><div><div class="num">${money(st.net)}</div><span>${n0(st.n)} hands</span></div><div><div class="num">${money(st.ev)}</div><span>With all-in luck removed</span></div><div><div class="num">${sg(st.rate)}bb</div><span>Per 100 hands, give or take ${n0(st.sd / Math.sqrt(st.n / 100) || 0)}</span></div><div><div class="num">${dn ? money(-dn.drop, true) : '₮0'}</div><span>Biggest downswing${dn ? `, ${n0(dn.hands)} hands` : ''}</span></div></div>`)
+    + `<section class="sec"><h2>${bad.length ? `${NUM[bad.length] || bad.length} ${bad.length === 1 ? 'leak' : 'leaks'}, costliest first` : 'Nothing stands out'}</h2><p class="mut">Leaks overlap, so don't add them up.</p><div>${bad.map((x) => `<article class="leak"><h3>${x.title}</h3><p>${x.text}</p>${bars(x.bars.map((b) => x.count ? [b[0], b[1], n0(b[1])] : b), x.unit)}<div class="rule">${x.rule}</div><div class="row"><a class="btn" href="#lesson-${x.lesson}">Fix it</a><a class="btn" href="#slips-${x.id}">See the hands</a></div></article>`).join('')}</div>${ok.length ? `<details><summary>${pl(ok.length, 'thing')} you're doing well</summary><div>${ok.map((x) => `<article class="leak"><h3>${x.good}</h3><p>${x.text}</p></article>`).join('')}</div></details>` : ''}${few.length ? `<details><summary>${pl(few.length, 'check')} waiting for more hands</summary><ul>${few.map((x) => `<li>${x.title}: ${n0(x.n)} of ${x.min} needed</li>`).join('')}</ul></details>` : ''}</section>`
+    + (dnB.length ? `<section class="sec soft"><h2>The big pots in your downswing</h2><div>${(showAll.big ? dnB : dnB.slice(0, 6)).map((h) => handRow(h)).join('')}</div>${dnB.length > 6 && !showAll.big ? `<button data-a="more:big">Show all ${dnB.length}</button>` : ''}</section>` : '')
+    + `<section class="sec"><h2>Numbers to hit</h2><table><thead><tr><th>Stat</th><th>Now</th><th>Aim for</th></tr></thead><tbody>${TARGETS.map(([k, l, lo, hi, c, mn]) => { const v = st[k], en = st[c] >= mn, good = v >= lo && v <= hi; return `<tr><td>${l}</td><td class="b ${!en ? 'mut' : good ? 'pos' : 'neg'}">${v == null ? '–' : Math.round(v) + '%'}</td><td>${k === 'wsd' ? '50% or more' : `${lo}–${hi}%`}</td></tr>`; }).join('')}</tbody></table><p class="mut sm">Rules of thumb for a solid 6-max player. Grey means too few hands to judge.</p></section>`
+    + `<section class="sec soft"><h2>If you'd stopped after a bad loss</h2><p>Your hands again, with a stop rule. A lost stack is one pot that cost 75bb or more.</p>${chips('stopn', [[1, 'After 1'], [2, 'After 2'], [3, 'After 3'], [0, 'No rule']], S.stop ?? 2)}<div class="num ${cls(stop.bb)}" style="font-size:44px;font-weight:700">${sg(stop.bb)}bb</div><p>${stop.skipped ? `from ${n0(stop.n)} hands. The rule would have skipped ${n0(stop.skipped)}.` : `from all ${n0(stop.n)} hands. This is what happened.`}</p><p class="mut sm">This looks back over a few bad days, so don't expect the same gain in future.</p></section>`
+    + `<section class="sec"><h2>Where you win and lose</h2>${bars(posT.map(([p, v]) => [`${POS[p][0].toUpperCase() + POS[p].slice(1)} (${n0(v.length)})`, sum(v, (h) => bbOf(h) - (p === 'SB' || p === 'BB' ? h.ifFold : 0))]), 'bb won or lost by seat, blinds compared with folding')}<h3 style="margin-top:10px">By time of day</h3>${bars([...hr].sort((a, b) => a[0] - b[0]).map(([k, v]) => [`${String(k * 4).padStart(2, '0')}:00 to ${String((k * 4 + 4) % 24).padStart(2, '0')}:00 (${n0(v.length)})`, 100 * sum(v, bbOf) / v.length]), 'bb per 100 hands')}<p class="mut sm">Small groups swing a lot. Look for a pattern that lasts over several imports.</p></section>`;
+}
+
+/* ---------- Hands */
+let hf = 'loss', lim = 40;
+const HF = [['loss', 'Biggest losses', (h) => h.net < 0], ['win', 'Biggest wins', (h) => h.net > 0], ['slip', 'Slips', (h) => h.slips.some(([k]) => k !== 'tilt')], ['todo', 'To review', (h) => S.rev[h.id] && S.rev[h.id].flag && !S.rev[h.id].done], ['multi', 'Multiway', (h) => h.flop && h.fln > 2], ['river', 'River calls', (h) => h.rc], ['three', '3-bet pots', (h) => h.vpip && h.raises >= 2], ['allin', 'All-ins', (h) => h.ev != null], ['new', 'Latest', (h) => h.vpip]];
+function vHands(only) {
+  if (!H.length) return top('Hands', '') + needHands('Then you can replay any hand and review it step by step.');
+  let hs = filtered(), title = 'Hands', back;
+  if (only) { title = only.title; hs = only.hs; back = only.back; } else { hs = hs.filter(HF.find((x) => x[0] === hf)[2]); }
+  const s = hf === 'new' && !only ? [...hs].reverse() : [...hs].sort((a, b) => (hf === 'win' && !only ? -1 : 1) * (bbOf(a) - bbOf(b)));
+  return top(title, pl(s.length, 'hand'), only ? '' : chips('hf', HF, hf), back) + `<section class="sec"><div>${s.slice(0, lim).map((h) => handRow(h)).join('') || `<p>${hf === 'todo' && !only ? 'Nothing to review. Open a hand and tap Flag for review.' : 'No hands here.'}</p>`}</div>${s.length > lim ? `<button data-a="moreh">Show more</button>` : ''}</section>`;
+}
+function slipList(id, i) {
+  if (i != null) { const R = round(), L = LESSONS[id], hs = handsOn(R, +i).filter((h) => h.slips.some(([k]) => !L.kinds || L.kinds.includes(k))); return { title: 'Slips on day ' + (+i + 1), hs, back: '#day-' + i }; }
+  const x = leaks(filtered()).find((l) => l.id === id), base = filtered();
+  const hs = id === 'tilt' ? base.filter((h) => h.after && h.vpip) : id === 'multi' ? base.filter((h) => h.flop && h.fln > 2 && h.put[h.me] / h.bb >= 15) : base.filter((h) => h.slips.some(([k]) => x.kinds.includes(k)));
+  return { title: x.title, hs, back: '#leaks' };
+}
+let rp = { id: null, i: 0 };
+const VERB = { fold: 'folds', check: 'checks', call: 'calls', bet: 'bets', raise: 'raises to', sb: 'small blind', bb: 'big blind', post: 'posts' }, YV = { fold: 'fold', check: 'check', call: 'call', bet: 'bet', raise: 'raise to', sb: 'small blind', bb: 'big blind', post: 'post' };
+const actText = (h, a) => { const me = a[1] === h.me; return `${me ? 'You' : h.posOf[a[1]]} ${(me ? YV : VERB)[a[2]]}${['bet', 'raise', 'call'].includes(a[2]) ? ' ' + r1((a[2] === 'call' ? a[3] : a[4]) / h.bb) + 'bb' : ''}${a[7] && a[3] ? ', all in' : ''}`; };
+const ST = { P: 'Preflop', F: 'Flop', T: 'Turn', R: 'River' }, BN = { P: 0, F: 3, T: 4, R: 5 };
+function table(h, i) { // the table after i actions
+  const done = h.acts.slice(0, i), cur = h.acts[i], end = i >= h.acts.length, st = end ? (h.board.length >= 5 ? 'R' : done.length ? done[done.length - 1][0] : 'P') : cur[0];
+  const S0 = h.seats.map((x) => x[0]).sort((a, b) => a - b), mi = S0.indexOf(h.me), n = S0.length, out = new Set(done.filter((a) => a[2] === 'fold').map((a) => a[1]));
+  const pot = end ? h.pot : cur[5], bd = h.board.slice(0, end ? h.board.length : BN[st]);
+  return `<div class="tab"><div class="mid">${bd.length ? cards(bd, 's') : `<span>${ST[st]}</span>`}<span>Pot ${r1(pot / h.bb)}bb</span></div>${S0.map((s, k) => { const a = ((k - mi + n) % n) / n * 2 * Math.PI + Math.PI / 2, x = 50 + 39 * Math.cos(a), y = 50 + 40 * Math.sin(a), la = [...done].reverse().find((z) => z[1] === s && z[0] === st), stk = h.seats.find((z) => z[0] === s)[1], put = sum(done.filter((z) => z[1] === s), (z) => z[3]); const c = s === h.me ? h.hole : end && h.show[s] ? h.show[s] : null;
+    return `<div class="seat ${s === h.me ? 'me' : ''} ${out.has(s) ? 'out' : ''} ${!end && cur[1] === s ? 'act' : ''}" style="left:${x}%;top:${y}%">${c ? cards(c, 's') : ''}<span><b>${s === h.me ? 'You, ' : ''}${h.posOf[s]}</b> ${n0(Math.max(0, stk - put) / h.bb)}bb</span>${out.has(s) ? '<span>Folded</span>' : la ? `<span>${{ sb: 'Small blind', bb: 'Big blind', post: 'Posted', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise' }[la[2]]}${la[4] ? ' ' + r1(la[4] / h.bb) : ''}</span>` : ''}</div>`; }).join('')}</div>`;
+}
+const firstAct = (h) => { const i = h.acts.findIndex((a) => !['sb', 'bb', 'post'].includes(a[2])); return i < 0 ? h.acts.length : i; };
+function vHand(id) {
+  const h = H.find((x) => x.id === id); if (!h) return top('Hand not found', '', '', '#hands');
+  if (rp.id !== id) rp = { id, i: firstAct(h) };
+  const rv = S.rev[id] || {}, sl = h.slips.filter(([k]) => k !== 'tilt'), lo = firstAct(h), res = `${sg(bbOf(h))}bb`;
+  return top(`${h.name} in the ${POS[h.pos]}`, `${when(h.ms)}, ${NL(h.bb)}, ${res} (${money(h.net)})`, '', '#back')
+    + `<section class="sec"><div id="rep">${replay(h)}</div></section>`
+    + (sl.length ? `<section class="sec soft"><h2>What went wrong</h2>${sl.map(([k, i]) => `<div class="panel"><h3>${SLIPS[k][0]}</h3><p>${SLIPS[k][1]}</p><button data-a="jump:${i}">Show me the moment</button></div>`).join('')}</section>` : `<section class="sec soft"><h2>No slips found</h2><p>${h.ev != null && h.net < 0 && h.eq > 0.5 ? `You were ${Math.round(h.eq * 100)}% to win when the money went in. That's bad luck.` : 'The app checks preflop charts, multiway pots, river calls and bet sizes. It can\'t judge everything, so use the four questions.'}</p></section>`)
+    + `<section class="sec"><h2>Review it</h2>${QUESTIONS.map((q, i) => `<label>${q}<textarea data-rev="${id}:q${i}" id="q${i}">${esc(rv['q' + i])}</textarea></label>`).join('')}<div class="row"><button data-a="flag:${id}">${rv.flag && !rv.done ? 'Remove flag' : 'Flag for review'}</button><button class="go" data-a="rdone:${id}">${rv.done ? 'Reviewed ✓' : 'Mark as reviewed'}</button></div></section>`;
+}
+function replay(h) {
+  const i = rp.i, lo = firstAct(h), a = h.acts[i - 1], end = i >= h.acts.length;
+  return `${table(h, i)}<p class="b ctr" style="min-height:48px;padding-top:12px" aria-live="polite">${end ? (h.won > 0 ? `You win ${r1(h.won / h.bb)}bb` : h.sd ? 'You lose at showdown' : 'The hand is over') : i <= lo ? 'Cards are dealt' : actText(h, a)}</p><input type="range" min="${lo}" max="${h.acts.length}" value="${i}" data-r="step" aria-label="Move through the hand" style="border:0;padding:0;background:none"><div class="row"><button data-a="step:-1" ${i <= lo ? 'disabled' : ''}>Back</button><button class="go" data-a="step:1" ${end ? 'disabled' : ''}>Next</button></div>`;
+}
+
+/* ---------- Train */
+let run = null;
+function vTrain() {
+  const sc = S.train.score, t = Object.values(sc).reduce((a, x) => [a[0] + x.ok, a[1] + x.n], [0, 0]), reps = S.train.days[today()] || 0;
+  return top('Train', t[1] ? `${Math.round(100 * t[0] / t[1])}% right over ${n0(t[1])} questions` : 'Five minutes a day beats an hour on Sunday', `<div class="split"><span>Today</span><b>${reps} of 20</b></div><div class="prog"><i style="width:${Math.min(100, reps * 5)}%"></i></div>`)
+    + `<section class="sec"><div>${DRILLS.map(([k, l, d]) => { const s = sc[k], off = k === 'spots' && !pool.length; return `<a class="li" href="${off ? '#settings' : '#drill-' + k}"><span></span><span class="t"><b style="font-size:18px">${l}</b><span>${off ? 'Import hands to use this' : d}</span></span><b class="${s && s.n >= 10 ? (s.ok / s.n >= 0.8 ? 'pos' : 'neg') : 'mut'}">${s && s.n ? Math.round(100 * s.ok / s.n) + '%' : ''}</b></a>`; }).join('')}</div></section><section class="sec soft"><p>Hands you miss come back until you get them right. Close CoinPoker before you practise: its rules ban training apps while it's open.</p></section>`;
+}
+function vDrill(kind) {
+  if (!run || run.kind !== kind) { run = { kind, ok: 0, n: 0, recent: [], q: null, pick: null }; nextQ(); }
+  const q = run.q, d = DRILLS.find((x) => x[0] === kind), done = run.pick != null;
+  let body;
+  if (q.h) { const h = q.h, a = h.acts[q.i], left = h.seats.find((z) => z[0] === h.me)[1] - h.ante - sum(h.acts.slice(0, q.i).filter((z) => z[1] === h.me), (z) => z[3]), eff = Math.min(a[6], left), tc = r1(eff / h.bb), pot = r1((a[5] - (a[6] - eff)) / h.bb), L = ['P', 'F', 'T', 'R'].map((s) => { const x = h.acts.slice(0, q.i).filter((z) => z[0] === s && !['sb', 'bb', 'post'].includes(z[2]) && !(s === 'P' && z[2] === 'fold')); return x.length ? `<div><b>${ST[s]}:</b> ${x.map((z) => actText(h, z)).join(', ')}</div>` : ''; }).join('');
+    body = `<h3>You're in the ${POS[h.pos]}, ${NL(h.bb)}, ${h.n} players</h3><div class="row" style="align-items:end;gap:18px"><div style="flex:none"><p class="sm mut">Your hand</p>${cards(h.hole)}</div>${BN[a[0]] ? `<div style="flex:none"><p class="sm mut">Board</p>${cards(h.board.slice(0, BN[a[0]]))}</div>` : ''}</div><div class="log">${L || 'Everyone folded to you.'}</div><p><b>Pot ${pot}bb.</b> ${tc ? `${tc}bb to call${a[0] === 'P' && !h.acts.slice(0, q.i).some((z) => z[2] === 'raise') ? '' : `, so you need ${Math.round(100 * tc / (pot + tc))}%`}.` : 'Nothing to call.'}</p>`; }
+  else body = `<h3>${q.title}</h3><p>${q.text}</p>${q.cards ? `<div class="row" style="gap:18px"><div style="flex:none">${cards(q.cards)}</div>${q.board ? `<div style="flex:none">${cards(q.board)}</div>` : ''}</div>` : ''}`;
+  return top(d[1], run.n ? `${run.ok} right out of ${run.n}` : d[2], '', '#train') + `<section class="sec"><div class="felt">${body}</div><div class="opts">${q.opts.map((o, i) => `<button data-a="ans:${i}" ${done ? 'disabled' : ''} class="${!done ? '' : i === q.best ? 'best' : i === run.pick ? 'miss' : ''}"><span>${o}</span><span class="sm">${done && i === q.best ? '✓ best' : done && i === run.pick ? 'your answer' : ''}</span></button>`).join('')}</div>${done ? `<div class="panel soft" aria-live="polite"><h3>${run.pick === q.best ? 'Right' : 'Not this one'}</h3><p>${q.why}</p>${q.h ? `<p>You ${YV[q.h.acts[q.i][2]] === 'raise to' ? 'raised' : { fold: 'folded', call: 'called', check: 'checked', bet: 'bet' }[q.h.acts[q.i][2]]} and the hand ended ${sg(bbOf(q.h))}bb.</p><a href="#hand-${q.h.id}" class="btn">Replay the hand</a>` : q.spot ? `<a href="#charts-${q.spot.replace('|', '_')}-${q.hand}" class="btn">See the chart</a>` : ''}</div><button class="go" data-a="nextq">Next</button>` : ''}</section>`;
+}
+function nextQ() { run.q = question(run.kind, { pool, recent: run.recent, miss: S.train.miss, score: S.train.score }); run.pick = null; if (run.q.h) run.recent = [run.q.h.id, ...run.recent].slice(0, 25); }
+function answer(i) {
+  const q = run.q, ok = i === q.best, T = S.train; run.pick = i; run.n++; if (ok) run.ok++;
+  for (const k of new Set([q.type, ...(run.kind === 'mix' ? ['mix'] : [])])) { const s = T.score[k] = T.score[k] || { n: 0, ok: 0 }; s.n++; if (ok) s.ok++; if (s.n > 200) { s.n /= 2; s.ok /= 2; } }
+  if (q.spot) { const m = T.miss[q.key] || 0; if (ok) { if (m > 1) T.miss[q.key] = m - 1; else delete T.miss[q.key]; } else T.miss[q.key] = 2; }
+  T.days[today()] = (T.days[today()] || 0) + 1; if (T.days[today()] === 20) toast('Twenty done. That\'s today\'s practice finished.'); save(); render(true);
+}
+
+/* ---------- Learn */
+let ch = { spot: 'open|UTG', hand: 'A9o' };
+const learnTabs = (c) => chips('learn', [['learn', 'Lessons'], ['charts', 'Charts'], ['cheat', 'Cheat sheet']], c);
+function vLearn() { return top('Learn', 'One idea each, about three minutes', learnTabs('learn')) + `<section class="sec"><div>${ORDER.map((k, i) => `<a class="li" href="#lesson-${k}"><span class="day">${i + 1}</span><span class="t"><b>${LESSONS[k].title}</b><span>${LESSONS[k].rule}</span></span><span></span></a>`).join('')}</div></section>`; }
+function vLesson(id) {
+  const L = LESSONS[id]; if (!L) return vLearn(); const mine = H.length && L.leak ? leaks(filtered()).find((x) => x.id === L.leak) : null, i = ORDER.indexOf(id);
+  return top(L.title, '', '', '#back') + `<section class="sec"><p style="font-size:18px">${L.idea}</p>${L.how ? `<h2>How</h2><ul>${L.how.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}${L.rule ? `<div class="rule">${L.rule}</div>` : ''}</section>${L.example ? `<section class="sec soft"><h2>For example</h2><p>${L.example}</p></section>` : ''}${mine && mine.state !== 'few' ? `<section class="sec"><h2>In your hands</h2><p>${mine.text}</p>${bars(mine.bars.map((b) => mine.count ? [b[0], b[1], n0(b[1])] : b), mine.unit)}<a class="btn" href="#slips-${mine.id}">See the hands</a></section>` : ''}<section class="sec"><div class="row">${L.spots && L.spots.length ? `<a class="btn" href="#charts-${L.spots[0].replace('|', '_')}">Open the chart</a>` : ''}<a class="btn go" href="#drill-${L.drill || 'mix'}">Practise it</a></div>${i >= 0 && i < ORDER.length - 1 ? `<a class="btn txt" href="#lesson-${ORDER[i + 1]}">Next: ${LESSONS[ORDER[i + 1]].title}</a>` : ''}</section>`;
+}
+function vCharts() {
+  const c = CHARTS[ch.spot], g = {}, info = SPOTS.find((x) => x[0] === ch.spot);
+  filtered().forEach((h) => { if (h.spot && h.spot[0] === ch.spot && h.spot[2] !== 'F') { const x = g[h.name] = g[h.name] || { n: 0, bb: 0 }; x.n++; x.bb += bbOf(h); } else if (h.v3 && ch.spot.startsWith('open') && h.pf[0].k === 'raise' && 'open|' + h.pos === ch.spot) { const x = g[h.name] = g[h.name] || { n: 0, bb: 0 }; x.n++; x.bb += bbOf(h); } });
+  const share = Math.round(sum([...c.r, ...c.c], combos) / 13.26), off = Object.entries(g).filter(([h]) => best(ch.spot, h) === 'F'), q = g[ch.hand]; let o = '';
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) { const h = cell(i, j), b = best(ch.spot, h), x = b === 'F' && g[h]; o += `<button class="${b}${x ? ' off' : ''}" data-a="cell:${h}" aria-pressed="${h === ch.hand}" aria-label="${h}: ${say(ch.spot, b)}">${h.slice(0, 2)}</button>`; }
+  return top('Charts', 'Study only. Close CoinPoker first', learnTabs('charts')) + `<section class="sec"><label>Where are you?<select data-f="spot" id="spot">${SPOTS.map(([k, l]) => `<option value="${k}" ${k === ch.spot ? 'selected' : ''}>${l}</option>`).join('')}</select></label><p>${info[2]} You play ${share}% of hands.</p><div id="grid">${o}</div><div class="key"><span><i style="background:var(--felt)"></i>${say(ch.spot, 'R')}</span>${c.c.size ? '<span><i style="background:var(--call)"></i>Call</span>' : ''}<span><i style="background:var(--fold)"></i>Fold</span>${off.length ? '<span><i style="box-shadow:inset 0 0 0 2.5px var(--red)"></i>You played it anyway</span>' : ''}</div><div class="panel soft"><h3>${ch.hand}: ${say(ch.spot, best(ch.spot, ch.hand)).toLowerCase()}</h3><p>${q ? `You played it here ${q.n === 1 ? 'once' : q.n + ' times'}, for ${sg(q.bb)}bb.` : H.length ? "You haven't played it here." : 'Import hands to see your own results.'}</p>${off.length ? `<p class="mut sm">${sum(off, (x) => x[1].n)} hands you played here were outside the chart, for ${sg(sum(off, (x) => x[1].bb))}bb.</p>` : ''}</div><a class="btn go" href="#drill-${ch.spot.split('|')[0]}">Practise this</a><p class="mut sm">Suited hands sit top right, offsuit bottom left. A simple, solid chart for 100bb, not solver output.</p></section>`;
+}
+const tbl = (rows, head) => `<table>${head ? `<thead><tr>${head.map((x) => `<th>${x}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map((r) => `<tr>${r.map((x, i) => `<td class="${i ? 'b' : ''}">${x}${typeof x === 'number' ? '%' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const vCheat = () => top('Cheat sheet', 'Study only. Close CoinPoker first', learnTabs('cheat')) + `<section class="sec"><h2>Bet sizes</h2>${tbl(SIZES)}</section><section class="sec soft"><h2>The price of a call</h2><p>How often you need to win to call each bet.</p>${tbl(PRICES)}</section><section class="sec"><h2>How often draws get there</h2>${tbl(DRAWS, ['Draw', 'One card', 'Two cards'])}<p class="mut sm">Use "two cards" only when you're calling all in on the flop.</p></section><section class="sec soft"><h2>Who you're up against</h2><dl>${PLAYERS.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section class="sec"><h2>Pick better tables</h2><ul>${TABLES.map((x) => `<li>${x}</li>`).join('')}</ul></section><section class="sec soft"><h2>Review a hand</h2><ol>${QUESTIONS.map((x) => `<li>${x}</li>`).join('')}</ol><p>Do it the next day, not after a loss.</p></section>`;
+
+/* ---------- Settings */
+function vSettings() {
+  const ses = [...S.sessions].reverse().slice(0, 12);
+  return top('Settings', H.length ? `${n0(H.length)} hands, ${short(new Date(H[0].ms))} to ${short(new Date(H[H.length - 1].ms))}` : 'No hands imported yet', '', '#back')
+    + `<section class="sec"><h2>Hands</h2><p>Import a CoinPoker text export. Add new files any time: hands already here are skipped.</p><button class="go" data-a="import">Import hand history</button></section>`
+    + `<section class="sec soft"><h2>Backup</h2><p>Everything lives in this app on this phone. Deleting the Home Screen icon deletes it, so save a backup now and then.</p><div class="row"><button data-a="backup">Save a backup</button><button data-a="restore">Restore one</button></div></section>`
+    + `<section class="sec"><h2>Appearance</h2>${chips('theme', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']], S.theme)}</section>`
+    + (ses.length ? `<section class="sec soft"><h2>Your sessions</h2><div>${ses.map((s) => `<div class="li"><span></span><span class="t"><b>${when(s.start)}</b><span>${Math.round((s.end - s.start) / 6e4)} min${s.lost ? `, ${pl(s.lost, 'stack')} lost` : ''}${s.note ? '. ' + esc(s.note) : ''}</span></span><b>${s.mood ? s.mood + ' of 5' : ''}</b></div>`).join('')}</div></section>` : '')
+    + `<section class="sec"><h2>CoinPoker's rules</h2><p>Since June 2026 CoinPoker bans charts, solvers and training apps while its app is open. Use this app before and after you play. During a session it shows only a timer and your stop rule.</p></section><section class="sec soft"><h2>Good to know</h2><p>Results over a few thousand hands are mostly noise. Trust how often you fold, call and raise before you trust the money.</p><p>If playing stops being fun, or you catch yourself trying to win money back, take a proper break. BeGambleAware.org has free, confidential help.</p></section><section class="sec"><h2>Start over</h2><div class="row"><button data-a="wipe:hands">Delete all hands</button><button data-a="wipe:plan">Reset plan and practice</button></div><p class="mut sm">Version 1.0.0</p></section>`;
+}
+
+/* ---------- moving around */
+const TABS = [['today', 'Today', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4'], ['plan', 'Plan', 'M5 6h2M5 12h2M5 18h2M10 6h9M10 12h9M10 18h9'], ['leaks', 'Leaks', 'M4 6l5 6 4-3 7 9M20 13v5h-5'], ['hands', 'Hands', 'M4 7l8-2 3 13-8 2zM14 5l6 2-3 12'], ['train', 'Train', 'M12 4a8 8 0 108 8M12 8a4 4 0 104 4M12 12l8-8M16 4h4v4'], ['learn', 'Learn', 'M12 6c-2-1.5-5-2-8-1.5V18c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5C17 4 14 4.500 12 6zM12 6v13.500']];
+const OWN = { day: 'plan', start: 'today', end: 'today', slips: 'leaks', hand: 'hands', drill: 'train', lesson: 'learn', charts: 'learn', cheat: 'learn' };
+let lastRoute = '', scrolls = {};
+function render(keep) {
+  const on = !!S.session, r = on ? 'session' : (location.hash.slice(1) || 'today'), [v, a, b] = r.split('-');
+  if (!keep && lastRoute !== r) { scrolls[lastRoute] = scrollY; if (v !== 'hands') lim = 40; if (v === 'drill') run = null; }
+  let html;
+  if (on) html = vSession();
+  else switch (v) {
+    case 'plan': html = vPlan(); break; case 'day': html = vToday(+a); break; case 'start': html = vStart(); break; case 'end': html = vEnd(); break;
+    case 'leaks': html = vLeaks(); break; case 'hands': html = vHands(); break; case 'slips': html = vHands(slipList(a, b)); break; case 'hand': html = vHand(a); break;
+    case 'train': html = vTrain(); break; case 'drill': html = vDrill(a); break; case 'learn': html = vLearn(); break; case 'lesson': html = vLesson(a); break;
+    case 'charts': if (a && !keep && lastRoute !== r) { ch.spot = a.replace('_', '|'); if (b) ch.hand = b; } html = vCharts(); break;
+    case 'cheat': html = vCheat(); break; case 'settings': html = vSettings(); break; default: html = vToday();
+  }
+  const chipX = [...app.querySelectorAll('.chips')].map((c) => c.scrollLeft);
+  app.innerHTML = html;
+  if (lastRoute === r) app.querySelectorAll('.chips').forEach((c, i) => { c.scrollLeft = chipX[i] || 0; });
+  else app.querySelectorAll('.chips [aria-pressed=true]').forEach((c) => { c.parentNode.scrollLeft = Math.max(0, c.offsetLeft - 60); });
+  $('#tabs').hidden = on; $('#tabs').style.display = on ? 'none' : '';
+  $('#tabs').innerHTML = TABS.map(([k, l, p]) => `<a href="#${k}" ${(OWN[v] || v) === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('');
+  if (!keep && lastRoute !== r) { scrollTo(0, ['hands', 'slips', 'leaks', 'plan'].includes(v) ? scrolls[r] || 0 : 0); }
+  lastRoute = r; tick();
+}
+const hist = [];
+addEventListener('hashchange', () => {
+  if (location.hash === '#back') { hist.pop(); const to = hist.pop() || '#today'; location.replace(to); return; }
+  if (hist[hist.length - 1] !== location.hash) hist.push(location.hash); if (hist.length > 60) hist.shift(); render();
+});
+
+/* ---------- actions */
+const act = {
+  import: () => $('#file').click(), restore: () => $('#restore').click(), backup,
+  period: (k) => { S.filter.period = k; save(); render(true); }, min: (k) => { S.filter.min = +k; save(); render(true); }, ev: () => { S.showEv = !S.showEv; save(); render(true); }, stopn: (k) => { S.stop = +k; save(); render(true); },
+  more: (k) => { showAll[k] = true; render(true); }, moreh: () => { lim += 60; render(true); }, hf: (k) => { hf = k; lim = 40; render(true); },
+  learn: (k) => { location.hash = k; }, cell: (h) => { ch.hand = h; render(true); }, theme: (k) => { S.theme = k; theme(); save(); render(true); },
+  len: (k) => { S.len = +k; save(); render(true); }, go: () => { S.session = { start: Date.now(), len: S.len || 90, lost: 0 }; S.pre = {}; save(); render(); wake(); },
+  stack: () => { S.lost = { day: today(), n: lostToday() + 1 }; S.session.lost++; S.session.cool = Date.now() + 15 * 6e4; S.session.back = false; save(); render(true); },
+  calm: () => { S.session.cool = Date.now() + 5 * 6e4; S.session.back = false; save(); render(true); },
+  end: () => { const s = S.session; S.sessions.push({ start: s.start, end: Date.now(), lost: s.lost }); S.session = null; save(); location.hash = 'end'; render(); }, mood: (k) => { S.sessions[S.sessions.length - 1].mood = +k; save(); render(true); },
+  again: (i) => { const R = round(); R.hold[+i + 1] = (R.hold[+i + 1] || 0) + 1; R.days = [...R.days.slice(0, +i + 1), R.days[+i], ...R.days.slice(+i + 1)]; delete R.hold[+i + 1]; const L = {}; Object.entries(R.log).forEach(([k, v]) => { L[+k > +i ? +k + 1 : k] = v; }); R.log = L; save(); toast('Added this day again tomorrow. The rest moves back by one.'); render(true); },
+  nextround: () => { const id = leaks(filtered()).filter((x) => x.state === 'leak').map((x) => x.lesson), a = id[0] || 'openE', b = id[1] || 'riv1'; S.plan.rounds.push({ start: iso(addD(new Date(), 1)), days: nextRound(a, b), hold: {}, log: {} }); save(); location.hash = 'plan'; render(); toast('Your next round starts tomorrow.'); },
+  step: (d) => { rp.i += +d; paintReplay(); }, jump: (i) => { rp.i = +i; paintReplay(); scrollTo({ top: 0, behavior: 'smooth' }); },
+  flag: (id) => { const r = S.rev[id] = S.rev[id] || {}; if (r.flag && !r.done) r.flag = false; else { r.flag = true; r.done = false; } save(); render(true); }, rdone: (id) => { const r = S.rev[id] = S.rev[id] || {}; r.done = !r.done; save(); render(true); },
+  ans: (i) => answer(+i), nextq: () => { nextQ(); render(true); scrollTo(0, 0); }, reload: () => location.reload(),
+  wipe: async (k) => { const e = document.activeElement; if (!e.dataset.sure) { e.dataset.sure = 1; e.textContent = 'Tap again to delete'; e.classList.add('warn'); return; } if (k === 'hands') { await store.clearHands(); H = []; pool = []; } else { const f = fresh(); S.plan = f.plan; S.train = f.train; S.pre = {}; save(); } render(true); toast('Deleted.'); },
+};
+function paintReplay() { const h = H.find((x) => x.id === rp.id); rp.i = Math.max(firstAct(h), Math.min(h.acts.length, rp.i)); const f = document.activeElement?.dataset?.a; $('#rep').innerHTML = replay(h); if (f) $(`#rep [data-a="${f}"]:not(:disabled)`)?.focus({ preventScroll: true }); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, ...v] = b.dataset.a.split(':'), arg = v.join(':'); act[k]?.(arg); if (b.isConnected) return; const n = app.querySelector(`[data-a="${CSS.escape ? b.dataset.a.replace(/"/g, '') : b.dataset.a}"]`); if (n) n.focus({ preventScroll: true }); });
+document.addEventListener('input', (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.log) { const [i, k] = d.log.split(':'), R = round(); (R.log[i] = R.log[i] || {})[k] = t.value; save(); }
+  else if (d.rev) { const [id, k] = d.rev.split(':'); (S.rev[id] = S.rev[id] || {})[k] = t.value; save(); }
+  else if (d.r === 'step') { const h = H.find((x) => x.id === rp.id); rp.i = +t.value; const box = $('#rep .tab'); box.outerHTML = table(h, rp.i); }
+  else if (d.f === 'bank') { S.bank = t.value; save(); } else if (d.f === 'snote') { S.sessions[S.sessions.length - 1].note = t.value; save(); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.c) { const [k, i] = d.c.split(':'); if (k === 'pre') { S.pre[i] = t.checked; save(); render(true); } else { const R = round(); (R.log[i] = R.log[i] || {}).done = t.checked; save(); } }
+  else if (d.f === 'spot') { ch.spot = t.value; render(true); } else if (d.f === 'start') { if (t.value) { round().start = t.value; round().hold = {}; save(); render(true); } } else if (d.f === 'stake') { S.plan.stake = +t.value; save(); render(true); } else if (d.f === 'bank') render(true); else if (d.r === 'step') paintReplay();
+  else if (t.id === 'file') { importFiles([...t.files]); t.value = ''; } else if (t.id === 'restore') { restoreFile(t.files[0]); t.value = ''; }
+});
+document.addEventListener('pointermove', (e) => {
+  const p = e.target.closest?.('#plot'); if (!p || !plot) return; const b = p.querySelector('svg').getBoundingClientRect(), i = Math.max(0, Math.min(plot.a.length - 1, Math.round((e.clientX - b.left - plot.L) / (b.width - plot.L - plot.R) * (plot.a.length - 1)))), x = plot.X(i), y = plot.Y(plot.a[i]), tip = $('#tip');
+  p.querySelector('#cur').innerHTML = `<line x1="${x}" x2="${x}" y1="14" y2="${plot.h - 24}" stroke="#fff" stroke-opacity=".6"/><circle cx="${x}" cy="${y}" r="5" fill="#fff"/>`; tip.hidden = false; tip.innerHTML = `<b>${money(plot.a[i])}</b><br>Hand ${n0(i + 1)}, ${short(new Date(plot.hs[i].ms))}`; tip.style.left = Math.max(0, Math.min(b.width - tip.offsetWidth, x + (x > b.width / 2 ? -tip.offsetWidth - 10 : 10))) + 'px';
+});
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (location.hash === '#leaks' && Math.min(860, innerWidth) - 40 !== plot?.w) render(true); }, 200); });
+let lock = null; async function wake() { try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { /* not available */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session) { wake(); render(true); } });
+
+async function importFiles(files) {
+  let add = 0, dup = 0, other = 0, bad = 0; const have = new Set(H.map((h) => h.id)), fresh = [];
+  for (const f of files) {
+    let blocks; try { blocks = split(await f.text()); } catch (e) { bad++; continue; }
+    if (!blocks.length) { bad++; continue; }
+    for (let i = 0; i < blocks.length; i++) {
+      let h = null; const id = (blocks[i].match(/#(\d+)/) || [])[1];
+      if (have.has(id)) { dup++; continue; }
+      try { h = parseHand(blocks[i]); } catch (e) { h = null; }
+      if (h && h.ok && h.bb > 0) { fresh.push(h); have.add(id); add++; } else other++;
+      if (i % 150 === 0) { const e = $('#toast'); e.hidden = false; clearTimeout(toastT); e.textContent = `Reading hands… ${Math.round(100 * i / blocks.length)}%`; await new Promise((r) => setTimeout(r)); }
+    }
+  }
+  if (add) { try { await store.saveHands(fresh.map(store.strip)); } catch (e) { toast("Couldn't save the hands. Your phone may be out of space."); return; } H = prepare([...H.map(store.strip), ...fresh]); pool = spotPool(H); }
+  toast(add ? `Added ${pl(add, 'hand')}.${dup ? ` ${n0(dup)} were already here.` : ''}${other ? ` Skipped ${n0(other)} that weren't Hold'em cash hands.` : ''}` : dup ? 'Those hands are already here.' : bad ? "That isn't a CoinPoker hand history file." : "No Hold'em cash hands in that file.");
+  if (add && !['#today', '#plan', '#end'].includes(location.hash) && !location.hash.startsWith('#day') && location.hash) location.hash = 'leaks'; render(true);
+}
+async function backup() {
+  const name = `the-grind-backup-${iso(new Date())}.json`, blob = new Blob([JSON.stringify({ app: 'the-grind', v: 1, state: S, hands: H.map(store.strip) })], { type: 'application/json' }), file = new File([blob], name, { type: 'application/json' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3);
+}
+async function restoreFile(f) {
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'the-grind' || !Array.isArray(d.hands) || !d.state) throw 0;
+    const okc = (c) => /^[2-9TJQKA][shdc]$/.test(c), hs = d.hands.filter((h) => /^\d+$/.test(h.id) && [h.ms, h.bb, h.net, h.me].every(Number.isFinite) && h.hole.every(okc) && h.board.every(okc) && Object.values(h.show).flat().every(okc));
+    await store.clearHands(); await store.saveHands(hs); H = prepare(hs); pool = spotPool(H); S = { ...fresh(), ...d.state }; theme(); save(); render(); toast(`Restored ${pl(H.length, 'hand')}.`);
+  } catch (e) { toast("That isn't a backup from this app."); }
+}
+
+/* ---------- start */
+(async () => {
+  try { await store.start(); const [s, h] = await Promise.all([store.loadState(), store.loadHands()]); if (s) S = { ...fresh(), ...s }; H = prepare(h); pool = spotPool(H); if (!s) save(); }
+  catch (e) { toast("This browser won't let the app save. Turn off private browsing."); }
+  theme(); if (location.hash && location.hash !== '#back') hist.push(location.hash); render(); if (S.session) wake();
+  if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S.session) toast('A new version is ready.', ['Reload', 'reload']); }); }
+})();

@@ -19,6 +19,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // The Grind (in grind/) is its own app with its own saved copy, so leave its files alone.
+  if (url.pathname.startsWith(new URL('./grind/', self.location.href).pathname)) return;
 
   if (req.mode === 'navigate') {
     // Newest page when online (gives up after a few seconds on bad signal), saved copy when offline.

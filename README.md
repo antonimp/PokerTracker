@@ -56,6 +56,12 @@ and your sessions are stored only on your phone.
 - **Bankroll**: your bankroll, where your money is, the move-up planner, money in and out, and expenses
 - **Settings**: the gear at the top of every tab
 
+## The Grind
+
+A second app in the `grind/` folder: a leak finder, trainer and day-by-day plan for No Limit Hold'em.
+It has its own Home Screen icon and its own data, at `https://YOUR-USERNAME.github.io/PokerTracker/grind/`.
+See [grind/README.md](grind/README.md). If you upload a newer `sw.js` for Stacked, keep the line that skips `grind/`.
+
 ## Put it on your iPhone
 
 1. On github.com, create a new **public** repository (for example `poker-tracker`).
