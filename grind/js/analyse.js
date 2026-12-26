@@ -1,6 +1,6 @@
 /* Turns hands into stats, slips and leaks. Everything here runs on the phone. */
 import { handName, strength, drawOuts } from './cards.js';
-import { best } from './charts.js';
+import { best, raiseSpot, threeSpot } from './charts.js';
 const sum = (a, f = (x) => x) => a.reduce((t, x) => t + f(x), 0);
 export const bbOf = (h) => h.net / h.bb;
 export const evOf = (h) => (h.ev ?? h.net) / h.bb;
@@ -65,14 +65,14 @@ function slips(h) {
       if (f.k === 'call') add('limp', f.i);
       if (f.k === 'fold' && a === 'R') add('miss', f.i);
     } else if (f.raises === 1) {
-      const spot = 'raise|' + (h.pos === 'SB' || h.pos === 'BB' ? h.pos : 'IP'), a = best(spot, h.name); h.spot = [spot, f.i, f.k === 'raise' ? 'R' : f.k === 'call' ? 'C' : 'F'];
+      const spot = raiseSpot(h.pos, h.posOf[f.raiser]), a = best(spot, h.name); h.spot = [spot, f.i, f.k === 'raise' ? 'R' : f.k === 'call' ? 'C' : 'F'];
       if (f.k === 'call' && a === 'F') add('callr', f.i);
       if (f.k === 'call' && a === 'R') add('flat', f.i);
-      if (f.k === 'raise' && f.to / f.rto < (spot === 'raise|IP' ? 2.8 : 3.5) && !h.acts[f.i][7]) add('small', f.i);
+      if (f.k === 'raise' && f.to / f.rto < (h.pos === 'SB' || h.pos === 'BB' ? 3.5 : 2.8) && !h.acts[f.i][7]) add('small', f.i);
     }
     const g = h.pf[1];
     if (f.k === 'raise' && f.raises === 0 && g && g.raises === 2) {
-      const spot = 'three|' + (h.pos === 'UTG' || h.pos === 'HJ' ? 'early' : 'late'); h.v3 = g.k; h.spot = [spot, g.i, g.k === 'raise' ? 'R' : g.k === 'call' ? 'C' : 'F'];
+      const spot = threeSpot(h.pos); h.v3 = g.k; h.spot = [spot, g.i, g.k === 'raise' ? 'R' : g.k === 'call' ? 'C' : 'F'];
       if (g.k !== 'fold' && best(spot, h.name) === 'F') add('v3b', g.i);
     }
   }
@@ -128,7 +128,7 @@ export function stats(H) {
 }
 export const TARGETS = [
   ['vpip', 'Hands you play', 23, 28, 'n', 200], ['pfr', 'Hands you raise', 18, 23, 'n', 200], ['three', '3-bets when facing a raise', 8, 14, 'nVr', 60], ['call', 'Calls when facing a raise', 8, 25, 'nVr', 60],
-  ['f3', 'Folds when your open is 3-bet', 45, 60, 'nV3', 20], ['wtsd', 'Goes to showdown after a flop', 26, 30, 'nFl', 80], ['wsd', 'Showdowns won', 50, 60, 'nSd', 30],
+  ['f3', 'Folds when your open is 3-bet', 55, 75, 'nV3', 20], ['wtsd', 'Goes to showdown after a flop', 26, 30, 'nFl', 80], ['wsd', 'Showdowns won', 50, 60, 'nSd', 30],
 ];
 export const slipCount = (H, kinds) => sum(H, (h) => h.slips.filter(([k]) => !kinds || kinds.includes(k)).length);
 const withSlip = (H, ks) => H.filter((h) => h.slips.some(([k]) => ks.includes(k)));
@@ -140,7 +140,7 @@ export function leaks(H) {
   { const a = H.filter((h) => h.after), r = H.filter((h) => !h.after), ra = rate(a), rr = rate(r);
     add({ id: 'tilt', lesson: 'tilt', title: 'You play worse after losing a stack', good: 'You hold up after losing a stack', text: `In the 50 hands after a pot that cost 75bb or more, compared with the rest of the time.`, unit: 'bb per 100 hands', bars: [[`After losing a stack (${f0(a.length)} hands)`, ra], [`The rest (${f0(r.length)} hands)`, rr]], n: a.length, min: 100, cost: ra < rr ? Math.max(0, -sum(a, bbOf)) : 0, rule: 'Two lost stacks ends the day. Never move up on a day you\'re losing.', kinds: ['tilt'] }); }
   { const v = H.filter((h) => h.v3), f = v.filter((h) => h.v3 === 'fold').length, b = withSlip(H, ['v3b']), g = v.filter((h) => h.v3 !== 'fold' && !b.includes(h));
-    add({ id: 'v3b', lesson: 'v3e', title: 'You call 3-bets you should fold', good: 'You handle 3-bets well', text: `Your open was 3-bet ${v.length} times and you folded ${f}, or ${v.length ? Math.round(100 * f / v.length) : 0}%. Around half is normal.`, unit: 'bb won or lost when you didn\'t fold', bars: [[`Hands the chart folds (${b.length})`, sum(b, bbOf)], [`Hands the chart plays (${g.length})`, sum(g, bbOf)]], n: v.length, min: 15, cost: Math.max(0, -extra(b)), rule: 'From the first two seats, continue with 88 or better, AJs or better, KQs and AK. Fold the rest.', kinds: ['v3b'] }); }
+    add({ id: 'v3b', lesson: 'v3e', title: 'You call 3-bets you should fold', good: 'You handle 3-bets well', text: `Your open was 3-bet ${v.length} times and you folded ${f}, or ${v.length ? Math.round(100 * f / v.length) : 0}%. The charts fold about two in three.`, unit: 'bb won or lost when you didn\'t fold', bars: [[`Hands the chart folds (${b.length})`, sum(b, bbOf)], [`Hands the chart plays (${g.length})`, sum(g, bbOf)]], n: v.length, min: 15, cost: Math.max(0, -extra(b)), rule: 'From the first two seats, continue with 88 or better, AJs or better, KQs and AK. Fold the rest.', kinds: ['v3b'] }); }
   { const b = withSlip(H, ['open', 'callr', 'limp']), p = H.filter((h) => h.vpip), g = p.filter((h) => !b.includes(h));
     add({ id: 'loose', lesson: 'openE', title: 'You play too many hands', good: 'You pick your hands well', text: `You put money in with ${p.length ? Math.round(100 * p.length / H.length) : 0}% of hands. ${f0(b.length)} of those ${f0(p.length)} were outside the charts.`, unit: 'bb won or lost', bars: [[`Outside the charts (${b.length})`, sum(b, bbOf)], [`Inside the charts (${g.length})`, sum(g, bbOf)]], n: p.length, min: 60, cost: Math.max(0, -extra(b)), rule: 'If it isn\'t on the chart, fold it.', kinds: ['open', 'callr', 'limp'] }); }
   { const m = H.filter((h) => h.flop && h.fln > 2), u = H.filter((h) => h.flop && h.fln === 2), b = m.filter((h) => h.put[h.me] / h.bb >= 25);
@@ -178,7 +178,7 @@ const has = (h, ks) => h.slips.some(([k]) => ks.includes(k));
 /** id, name, what counts, mistakes, chances, target %, chances needed before judging, lessons, charts, drills */
 export const SKILLS = [
   { id: 'open', leak: 'loose', name: 'Opening', what: 'opens and limps off the chart, and good opens folded', bad: (h) => has(h, ['open', 'limp', 'miss']), can: (h) => h.pf[0] && !h.pf[0].raises && !h.pf[0].limps && h.pos !== 'BB', aim: 5, min: 80, lessons: ['openE', 'openL'], charts: ['open|UTG', 'open|HJ', 'open|CO', 'open|BTN', 'open|SB'], drills: ['open'] },
-  { id: 'facing', leak: 'loose', name: 'Facing a raise', what: 'raises called with hands the chart folds', bad: (h) => has(h, ['callr']), can: (h) => h.pf[0] && h.pf[0].raises === 1, aim: 5, min: 80, lessons: ['facing', 'blinds'], charts: ['raise|IP', 'raise|SB', 'raise|BB'], drills: ['raise'] },
+  { id: 'facing', leak: 'loose', name: 'Facing a raise', what: 'raises called with hands the chart folds', bad: (h) => has(h, ['callr']), can: (h) => h.pf[0] && h.pf[0].raises === 1, aim: 5, min: 80, lessons: ['facing', 'blinds'], charts: ['raise|early', 'raise|BTNe', 'raise|BBe', 'raise|BTNl', 'raise|SBl', 'raise|BBl'], drills: ['raise'] },
   { id: 'v3b', leak: 'v3b', name: 'Folding to 3-bets', what: '3-bets you should have folded to', bad: (h) => has(h, ['v3b']), can: (h) => !!h.v3, aim: 10, min: 15, lessons: ['v3e', 'v3l'], charts: ['three|early', 'three|late'], drills: ['three'] },
   { id: 'stack', leak: 'stack', name: 'Preflop all-ins', what: '40bb or more put in with less than QQ or AK', bad: (h) => has(h, ['stack']), can: (h) => h.p40, aim: 10, min: 5, lessons: ['stack', 'spr'], charts: [], drills: ['spr'] },
   { id: 'multi', leak: 'multi', name: 'Multiway pots', what: 'bluffs, or big pots with one pair, against two or more players', bad: (h) => has(h, ['mwbluff', 'mwpair']), can: (h) => h.flop && h.fln > 2, aim: 10, min: 25, lessons: ['mw1', 'mw2'], charts: [], drills: ['fold'] },
@@ -203,6 +203,6 @@ export const per100 = (H) => H.length ? 100 * slipCount(H, TABLE_SLIPS) / H.leng
 /** Your own trouble hands: the ones you keep playing where the chart folds them. */
 export function trouble(H) {
   const m = new Map();
-  for (const h of H) { const s = h.slips.find(([k]) => ['open', 'callr', 'v3b'].includes(k)); if (!s) continue; const f = h.pf[0], spot = s[0] === 'v3b' ? h.spot[0] : f.raises ? 'raise|' + (h.pos === 'SB' || h.pos === 'BB' ? h.pos : 'IP') : 'open|' + h.pos, k = spot + '|' + h.name, x = m.get(k) || { key: k, spot, hand: h.name, n: 0, bb: 0 }; x.n++; x.bb += bbOf(h) - h.ifFold; m.set(k, x); }
+  for (const h of H) { const s = h.slips.find(([k]) => ['open', 'callr', 'v3b'].includes(k)); if (!s) continue; const f = h.pf[0], spot = s[0] === 'v3b' ? h.spot[0] : f.raises ? raiseSpot(h.pos, h.posOf[f.raiser]) : 'open|' + h.pos, k = spot + '|' + h.name, x = m.get(k) || { key: k, spot, hand: h.name, n: 0, bb: 0 }; x.n++; x.bb += bbOf(h) - h.ifFold; m.set(k, x); }
   return [...m.values()].sort((a, b) => b.n - a.n || a.bb - b.bb);
 }

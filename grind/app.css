@@ -7,10 +7,12 @@
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 InterV,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+/* keeps scrolled text out from under the phone's clock */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--felt);z-index:20}body:has(.sess.stop)::before{background:#8f0c22}
 main{max-width:860px;margin:0 auto;padding-bottom:calc(96px + env(safe-area-inset-bottom));outline:0}
 h1,h2,h3,.num,.day,.clock,.wk a b,.pc{font-variant-numeric:lining-nums tabular-nums!important}h1,h2,h3,.num{font-family:Zilla,Rockwell,Georgia,serif;line-height:1.12;margin:0;text-wrap:balance}
 h1{font-size:34px}h2{font-size:26px}h3{font-size:20px}
-p{margin:0}ul,ol{margin:0;padding-left:20px;display:grid;gap:6px}
+p{margin:0}ul,ol{margin:0;padding-left:20px;display:grid;gap:6px}ol{padding-left:26px}
 .mut{color:var(--mut)}.sm{font-size:14px}.neg{color:var(--red)}.pos{color:var(--blue)}.b{font-weight:600}.ctr{text-align:center}
 .top{background:var(--felt);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 22px;display:grid;gap:12px}
 @media(min-width:860px){.top{border-radius:0 0 18px 18px}}

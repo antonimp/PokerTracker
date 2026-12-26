@@ -134,7 +134,7 @@ function seatQ() {
 }
 function nameQ() {
   const s = pick(SPOTS), near = shuffle(SPOTS.filter((x) => x !== s)).slice(0, 3), o = SPOTS.filter((x) => x === s || near.includes(x));
-  return { type: 'name', key: 'name', title: 'Which chart is this?', text: s[0].startsWith('open') || s[0] === 'raise|SB' ? 'Blue raises.' : 'Dark blue raises, light blue calls.', grid: s[0], opts: o.map((x) => x[1]), best: o.indexOf(s), why: `It's "${s[1]}".` };
+  return { type: 'name', key: 'name', title: 'Which chart is this?', text: !CHARTS[s[0]].c.size ? 'Blue raises.' : 'Dark blue raises, light blue calls.', grid: s[0], opts: o.map((x) => x[1]), best: o.indexOf(s), why: `It's "${s[1]}".` };
 }
 /** Decisions from your own hands: clear mistakes, mixed with clear good plays so the answer isn't always fold. */
 export function spotPool(H) {
