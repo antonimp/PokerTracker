@@ -84,7 +84,6 @@ export const LESSONS = {
 export const ROUND1 = ['openE', 'openL', 'facing', 'review', 'v3e', 'v3l', 'off', 'stack', 'mw1', 'mw2', 'review', 'riv1', 'riv2', 'off', 'size3', 'bluff', 'value', 'review', 'full', 'full', 'check'];
 /** Later rounds: a week on your two costliest leaks. */
 export const nextRound = (a, b) => [a, a, 'review', b, b, 'full', 'check'];
-export const ORDER = ['openE', 'openL', 'facing', 'v3e', 'v3l', 'stack', 'mw1', 'mw2', 'riv1', 'riv2', 'size3', 'bluff', 'value', 'tilt'];
 export const QUESTIONS = ['Was my hand on the chart for that seat?', 'What did I think they had, and how did each bet change that?', 'What price was I getting, and did I win often enough for it?', 'If I bet: which worse hands call, or which better hands fold?'];
 export const SIZES = [['Open raise', '3bb, plus 1bb for each limper'], ['3-bet in position', '3 times their raise'], ['3-bet from the blinds', '4 times their raise'], ['4-bet', 'About 2.3 times their 3-bet'], ['Flop, dry board heads-up', 'One third of the pot'], ['Flop or turn, lots of draws', 'Two thirds of the pot'], ['River with a strong hand', 'Two thirds to full pot']];
 export const PRICES = [['One third of the pot', 20], ['Half the pot', 25], ['Two thirds of the pot', 29], ['Full pot', 33], ['Twice the pot', 40]];

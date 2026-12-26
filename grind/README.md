@@ -5,12 +5,13 @@ app, works offline, and keeps everything on your phone.
 
 ## What it does
 
-- **Today**: the day's one focus, what to study, the rule to follow, what counts as a slip, and a pass mark
+- **Today**: the day's one focus, a checklist of lessons and exercises, the rule to follow, what counts as a slip, and a pass mark
 - **Plan**: a 21-day plan, then week-long rounds on your two costliest leaks, with a checklist for moving up in stakes
 - **Leaks**: reads your CoinPoker hands and ranks what costs you most, with your downswing, results by seat and time of day, stats next to a usual range, and a test of stopping after a bad loss
-- **Hands**: every hand with a replayer, what went wrong, and four review questions
-- **Train**: quizzes on your own decisions, preflop charts, pot odds, outs and bet sizes. Hands you miss come back
-- **Learn**: 14 short lessons, 10 starting-hand charts and a cheat sheet
+- **Hands**: every hand with a replayer, what went wrong, and four review questions. "Think it through" stops at each of your decisions and asks what you should be asking: seat, chart, players, what you have, the board, outs, price and stack to pot
+- **Train**: 17 kinds of practice: your own decisions, the charts, fold/call/bet spots, reading boards, bet sizes, pot odds, outs, bluff maths, combinations, stack to pot and small pairs. Hands you miss come back
+- **Learn**: a 32-lesson course with a check after each, 10 charts, and pages for bet sizes, when to fold, the maths and the questions to ask on every street
+- **Memorise**: learn each chart in four steps (read it, find the edges, fill it in from blank, quiz) and get it back after 1, 3, 7, 14 and 30 days
 - **Sessions**: a pre-session check, a timer, a 15-minute sit-out after a lost stack, and a full stop after two
 
 ## CoinPoker's rules
@@ -38,7 +39,8 @@ Plain HTML, CSS and JavaScript modules, with no build step.
 | `js/cards.js` | Hand ranking and all-in equity |
 | `js/analyse.js` | Positions, stats, slips and leaks |
 | `js/charts.js` | Starting-hand charts |
-| `js/plan.js` | Lessons and the plan |
+| `js/plan.js` | The 21-day plan and its lessons |
+| `js/lessons.js` | The rest of the course, maths, sizes, folds and practice spots |
 | `js/train.js` | Practice questions |
 | `js/store.js` | Saving on the phone |
 | `js/app.js` | Screens and actions |

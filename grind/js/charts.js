@@ -55,3 +55,37 @@ export function edges(spot) {
   }
   return o;
 }
+
+/* ---------- learning a chart: families, edges and differences */
+const FAM = [['Pairs', (h) => h.length === 2], ...['A', 'K', 'Q', 'J'].map((r) => [`Suited ${{ A: 'aces', K: 'kings', Q: 'queens', J: 'jacks' }[r]}`, (h) => h[0] === r && h[2] === 's']), ['Smaller suited', (h) => 'T98765432'.includes(h[0]) && h[2] === 's'],
+  ...['A', 'K', 'Q', 'J'].map((r) => [`Offsuit ${{ A: 'aces', K: 'kings', Q: 'queens', J: 'jacks' }[r]}`, (h) => h[0] === r && h[2] === 'o']), ['Smaller offsuit', (h) => 'T98765432'.includes(h[0]) && h[2] === 'o']];
+/** Hands as short notation: K9s+, A5s–A4s, 77. */
+export function compact(set) {
+  const out = [], pairs = [...R].filter((r) => set.has(r + r));
+  const runs = (list, first, one, plus, span) => { let i = 0; const ix = list.map((r) => R.indexOf(r)); while (i < ix.length) { let j = i; while (j + 1 < ix.length && ix[j + 1] === ix[j] + 1) j++; out.push(i === j ? one(R[ix[i]]) : ix[i] === first ? plus(R[ix[j]]) : span(R[ix[i]], R[ix[j]])); i = j + 1; } };
+  runs(pairs, 0, (r) => r + r, (r) => `${r}${r}+`, (a, b) => `${a}${a}–${b}${b}`);
+  for (const s of ['s', 'o']) for (const hi of R) { const ks = [...R].filter((r) => R.indexOf(r) > R.indexOf(hi) && set.has(hi + r + s)); if (ks.length) runs(ks, R.indexOf(hi) + 1, (r) => hi + r + s, (r) => `${hi}${r}${s}+`, (a, b) => `${hi}${a}${s}–${hi}${b}${s}`); }
+  return out;
+}
+export const families = (spot) => { const c = CHARTS[spot]; return FAM.map(([n, f]) => ({ n, r: compact(new Set([...c.r].filter(f))), c: compact(new Set([...c.c].filter(f))) })); };
+/** "What's the weakest hand you play in this family?" for every family without gaps. */
+export function edgeQuestions(spot) {
+  const c = CHARTS[spot], play = new Set([...c.r, ...c.c]), o = [];
+  FAM.forEach(([n, f]) => {
+    if (n.startsWith('Smaller')) return;
+    const all = []; for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) { const h = cell(i, j); if (f(h)) all.push(h); }
+    all.sort((a, b) => R.indexOf(a.length === 2 ? a[0] : a[1]) - R.indexOf(b.length === 2 ? b[0] : b[1]));
+    const n1 = all.filter((h) => play.has(h)).length;
+    if (!all.slice(0, n1).every((h) => play.has(h))) return;
+    const NONE = 'None, fold them all', right = n1 ? all[n1 - 1] : NONE;
+    if (!n1) { o.push({ n, right, opts: [...all.slice(0, 3), NONE] }); return; }
+    // four neighbours in order, with the right one anywhere among them
+    const lo = Math.max(0, n1 - 4), hi = Math.min(n1 - 1, Math.max(0, all.length - 4)), at = lo + Math.floor(Math.random() * (hi - lo + 1)), opts = all.slice(at, at + 4);
+    if (opts.length < 4) opts.push(NONE);
+    else if (Math.random() < 0.4) { opts.splice(opts[0] === right ? 3 : 0, 1); opts.push(NONE); } // so "none" isn't always the answer when it shows
+    o.push({ n, right, opts });
+  });
+  return o;
+}
+export const PREV = { 'open|HJ': 'open|UTG', 'open|CO': 'open|HJ', 'open|BTN': 'open|CO', 'open|SB': 'open|BTN', 'three|late': 'three|early' };
+export const diff = (a, b) => { const x = new Set([...CHARTS[a].r, ...CHARTS[a].c]), y = new Set([...CHARTS[b].r, ...CHARTS[b].c]); return { add: compact(new Set([...x].filter((h) => !y.has(h)))), drop: compact(new Set([...y].filter((h) => !x.has(h)))) }; };

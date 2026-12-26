@@ -84,3 +84,30 @@ export function handName([a, b]) {
   if (RANKS.indexOf(a[0]) < RANKS.indexOf(b[0])) [a, b] = [b, a];
   return a[0] === b[0] ? a[0] + b[0] : a[0] + b[0] + (a[1] === b[1] ? 's' : 'o');
 }
+const WORD = { A: 'ace', K: 'king', Q: 'queen', J: 'jack', T: '10', 9: '9', 8: '8', 7: '7', 6: '6', 5: '5', 4: '4', 3: '3', 2: '2' };
+/** What you hold, in words. group is used by the "What do you have?" drill. */
+export function describe(hole, board) {
+  const h = hole.map(toInt), b = board.map(toInt), k = kind([...h, ...b]), bk = kind(b), hr = h.map((c) => c >> 2).sort((a, x) => x - a), br = [...new Set(b.map((c) => c >> 2))].sort((a, x) => x - a);
+  const outs = drawOuts(hole, board), suits = [...h, ...b].reduce((m, c) => { m[c & 3] = (m[c & 3] || 0) + 1; return m; }, {});
+  const fd = board.length < 5 && Object.entries(suits).some(([s, n]) => n === 4 && h.some((c) => (c & 3) === +s)), draw = fd ? 'a flush draw' : outs.length >= 8 ? 'an open-ended straight draw' : outs.length >= 4 ? 'a gutshot' : '';
+  const pocket = hr[0] === hr[1], done = (group, text) => ({ group, text: text + (draw && k < 4 ? `, with ${draw}` : ''), draw, outs: outs.length });
+  if (k >= 4 && k > bk) return done('strong', { 4: 'a straight', 5: 'a flush', 6: 'a full house', 7: 'four of a kind', 8: 'a straight flush' }[k]);
+  if (k === 3 && bk < 3) return done('strong', pocket ? 'a set' : 'trips');
+  if (k === 2 && bk === 0) return done('strong', 'two pair');
+  if (k > bk && (k === 1 || k === 2)) {
+    if (pocket) { const over = br.filter((r) => r > hr[0]).length; return done(over ? (over === 1 ? 'middle' : 'low') : 'overpair', over ? `a pocket pair with ${over === 1 ? 'one card' : over + ' cards'} above it` : 'an overpair'); }
+    const p = hr.find((r) => br.includes(r)), at = br.indexOf(p), kick = hr.find((r) => r !== p); return done(at === 0 ? 'top' : at === 1 ? 'middle' : 'low', `${['top', 'second', 'third'][at] || 'bottom'} pair${kick != null ? `, ${WORD[RANKS[kick]]} kicker` : ''}`);
+  }
+  return done(outs.length >= 4 || fd ? 'draw' : 'nothing', draw ? `no pair, ${WORD[RANKS[hr[0]]]}-high` : `nothing, ${WORD[RANKS[hr[0]]]}-high`);
+}
+/** Dry, wet or in between, with the reasons. */
+export function texture(board) {
+  const b = board.map(toInt), r = [...new Set(b.map((c) => c >> 2))].sort((a, x) => a - x), su = [0, 0, 0, 0]; b.forEach((c) => su[c & 3]++);
+  const m = Math.max(...su), why = []; let s = 0;
+  if (m >= 3) { s += 3; why.push('three of one suit'); } else if (m === 2 && board.length === 3) { s += 1.5; why.push('a flush draw'); } else if (m === 2 && board.length === 4) { s += 1; why.push('a flush draw'); }
+  let run = false; for (let i = 0; i + 2 < r.length; i++) if (r[i + 2] - r[i] <= 4) run = true;
+  const near = r.some((x, i) => i && x - r[i - 1] === 1);
+  if (run) { s += 2; why.push('a straight is already possible'); } if (near) { s += 1; if (!run) why.push('cards next to each other'); }
+  if (r.length < b.length) { s -= 1; why.push('a pair on the board'); }
+  return { s, word: s <= 0.5 ? 'dry' : s >= 2.5 ? 'wet' : 'in between', why };
+}
