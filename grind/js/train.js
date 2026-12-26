@@ -1,5 +1,5 @@
 /* Practice questions. Each has { type, key, html parts, opts, best, why }. */
-import { CHARTS, SPOTS, best, say, edges, cell } from './charts.js';
+import { CHARTS, SPOTS, SEATS, firstSeat, best, say, edges, cell } from './charts.js';
 import { SLIPS, worst } from './analyse.js';
 import { drawOuts, describe, texture } from './cards.js';
 import { SPOTBANK } from './lessons.js';
@@ -13,6 +13,9 @@ export const DRILLS = [
   ['open', 'Opening', 'Raise or fold from each seat', 'Before the flop'],
   ['raise', 'Facing a raise', '3-bet, call or fold', 'Before the flop'],
   ['three', 'Facing a 3-bet', '4-bet, call or fold', 'Before the flop'],
+  ['forgot', 'Hands you forget', 'Every chart hand you\'ve got wrong, until you get it right', 'Before the flop'],
+  ['seat', 'From which seat?', 'The earliest seat that opens a hand', 'Before the flop'],
+  ['name', 'Name the chart', 'See the shape, say the spot', 'Before the flop'],
   ['sets', 'Small pairs', 'Is there enough behind to call?', 'Before the flop'],
   ['fold', 'Fold, call or bet', 'Spots with one clear answer', 'After the flop'],
   ['size', 'Bet sizes', 'How big to make it', 'After the flop'],
@@ -26,7 +29,7 @@ export const DRILLS = [
   ['combos', 'Count the ways', 'How many ways he can have a hand', 'The maths'],
   ['spr', 'Stack to pot', 'How committed are you?', 'The maths'],
 ];
-export const MIXED = DRILLS.map((d) => d[0]).filter((k) => !['mix', 'spots', 'mine'].includes(k));
+export const MIXED = DRILLS.map((d) => d[0]).filter((k) => !['mix', 'spots', 'mine', 'forgot', 'name'].includes(k));
 function chartQ(kind, miss, only, exact) {
   const spots = only ? [only] : SPOTS.filter(([k]) => k.startsWith(kind + '|')).map((x) => x[0]);
   const again = Object.keys(miss).filter((k) => k.startsWith(kind + '|') && miss[k] > 0 && spots.includes(k.split('|').slice(0, 2).join('|')));
@@ -125,6 +128,14 @@ function foldQ(recent) {
   const p = SPOTBANK.filter((x) => !recent.includes(x[0] + x[1] + x[4])), x = pick(p.length ? p : SPOTBANK);
   return { type: 'fold', key: 'fold', rid: x[0] + x[1] + x[4], title: { F: 'On the flop', T: 'On the turn', R: 'On the river' }[x[3]], text: x[2], cards: x[0].split(' '), board: (x[1] + ' ' + x[4]).trim().split(' '), ...mcq(x[5]), why: x[6] };
 }
+function seatQ() {
+  const pool = ['open|UTG', 'open|HJ', 'open|CO', 'open|BTN'].flatMap(edges), h = pick(pool), i = firstSeat(h), o = [...SEATS.map((x) => x[1]), 'None of them'];
+  return { type: 'seat', key: 'seat', title: 'Earliest seat?', text: "Everyone folds to you. What's the earliest seat you'd open this from?", cards: suited(h), opts: o, best: i, why: i === 4 ? `No seat opens ${h}.` : `${h} opens from the ${o[i].toLowerCase()}${i < 3 ? ' and every later seat' : ' only'}.` };
+}
+function nameQ() {
+  const s = pick(SPOTS), near = shuffle(SPOTS.filter((x) => x !== s)).slice(0, 3), o = SPOTS.filter((x) => x === s || near.includes(x));
+  return { type: 'name', key: 'name', title: 'Which chart is this?', text: s[0].startsWith('open') || s[0] === 'raise|SB' ? 'Blue raises.' : 'Dark blue raises, light blue calls.', grid: s[0], opts: o.map((x) => x[1]), best: o.indexOf(s), why: `It's "${s[1]}".` };
+}
 /** Decisions from your own hands: clear mistakes, mixed with clear good plays so the answer isn't always fold. */
 export function spotPool(H) {
   const pool = [];
@@ -163,7 +174,8 @@ export function question(kind, ctx) {
     if (mine.length && (kind !== 'mine' || Math.random() < 0.65)) { let r = Math.random() * mine.reduce((t, x) => t + x.n, 0), x = mine[0]; for (x of mine) { r -= x.n; if (r <= 0) break; } return { ...chartQ('', ctx.miss, null, x.key), note: x.n }; }
     const s = mine.length ? pick(mine).spot : 'open|UTG'; return chartQ('', ctx.miss, null, s + '|' + pick([...CHARTS[s].r, ...CHARTS[s].c]));
   }
+  if (kind === 'forgot') { const k = Object.keys(ctx.miss).filter((x) => ctx.miss[x] > 0 && CHARTS[x.split('|').slice(0, 2).join('|')]); return k.length ? chartQ('', ctx.miss, null, pick(k)) : chartQ(pick(['open', 'raise', 'three']), ctx.miss); }
   if (kind === 'spots') return spotQ(ctx.kinds && ctx.pool.some((x) => ctx.kinds.includes(x.tag)) ? ctx.pool.filter((x) => !x.tag || ctx.kinds.includes(x.tag)) : ctx.pool, ctx.recent) || chartQ('raise', ctx.miss);
-  const F = { price: priceQ, outs: outsQ, size: sizeQ, two4: two4Q, odds: oddsQ, bluffp: bluffQ, combos: combosQ, spr: sprQ, sets: setsQ, board: boardQ, read: readQ, fold: () => foldQ(ctx.recent) };
+  const F = { price: priceQ, outs: outsQ, size: sizeQ, two4: two4Q, odds: oddsQ, bluffp: bluffQ, combos: combosQ, spr: sprQ, sets: setsQ, board: boardQ, read: readQ, fold: () => foldQ(ctx.recent), seat: seatQ, name: nameQ };
   return F[kind] ? F[kind]() : chartQ(kind, ctx.miss, only);
 }
