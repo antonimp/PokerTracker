@@ -6,10 +6,11 @@ app, works offline, and keeps everything on your phone.
 ## What it does
 
 - **Today**: the day's one focus, a checklist of lessons and exercises, the rule to follow, what counts as a slip, and a pass mark
-- **Plan**: a 21-day plan, then week-long rounds on your two costliest leaks, with a checklist for moving up in stakes
+- **Plan**: 21 days ordered by what your own hands show costs you most, then week-long rounds on your two costliest leaks, with a checklist for moving up in stakes
+- **Progress**: your hands before the plan are the starting point. Eight skills show how often you get each one wrong, before and since, with a plain verdict on whether the change is real yet. Also slips over time, your trouble hands, week by week, and what you know next to what you do
 - **Leaks**: reads your CoinPoker hands and ranks what costs you most, with your downswing, results by seat and time of day, stats next to a usual range, and a test of stopping after a bad loss
 - **Hands**: every hand with a replayer, what went wrong, and four review questions. "Think it through" stops at each of your decisions and asks what you should be asking: seat, chart, players, what you have, the board, outs, price and stack to pot
-- **Train**: 17 kinds of practice: your own decisions, the charts, fold/call/bet spots, reading boards, bet sizes, pot odds, outs, bluff maths, combinations, stack to pot and small pairs. Hands you miss come back
+- **Train**: 18 kinds of practice: your own decisions, the hands you keep misplaying, the charts, fold/call/bet spots, reading boards, bet sizes, pot odds, outs, bluff maths, combinations, stack to pot and small pairs. Hands you miss come back
 - **Learn**: a 32-lesson course with a check after each, 10 charts, and pages for bet sizes, when to fold, the maths and the questions to ask on every street
 - **Memorise**: learn each chart in four steps (read it, find the edges, fill it in from blank, quiz) and get it back after 1, 3, 7, 14 and 30 days
 - **Sessions**: a pre-session check, a timer, a 15-minute sit-out after a lost stack, and a full stop after two

@@ -9,6 +9,7 @@ const suited = (h) => { const a = pick(S); let b = a; if (h.length === 2 || h[2]
 export const DRILLS = [
   ['mix', 'Mixed practice', 'A bit of everything, leaning on what you get wrong', ''],
   ['spots', 'Your own hands', 'Real decisions from your imported hands', ''],
+  ['mine', 'Your trouble hands', 'The ones you keep playing where the chart folds', ''],
   ['open', 'Opening', 'Raise or fold from each seat', 'Before the flop'],
   ['raise', 'Facing a raise', '3-bet, call or fold', 'Before the flop'],
   ['three', 'Facing a 3-bet', '4-bet, call or fold', 'Before the flop'],
@@ -25,12 +26,14 @@ export const DRILLS = [
   ['combos', 'Count the ways', 'How many ways he can have a hand', 'The maths'],
   ['spr', 'Stack to pot', 'How committed are you?', 'The maths'],
 ];
-export const MIXED = DRILLS.map((d) => d[0]).filter((k) => k !== 'mix' && k !== 'spots');
-function chartQ(kind, miss, only) {
+export const MIXED = DRILLS.map((d) => d[0]).filter((k) => !['mix', 'spots', 'mine'].includes(k));
+function chartQ(kind, miss, only, exact) {
   const spots = only ? [only] : SPOTS.filter(([k]) => k.startsWith(kind + '|')).map((x) => x[0]);
   const again = Object.keys(miss).filter((k) => k.startsWith(kind + '|') && miss[k] > 0 && spots.includes(k.split('|').slice(0, 2).join('|')));
   let spot, hand;
-  if (again.length && Math.random() < 0.35) { const k = pick(again).split('|'); spot = k[0] + '|' + k[1]; hand = k[2]; }
+  if (exact) { const k = exact.split('|'); kind = k[0]; }
+  if (exact) { const k = exact.split('|'); spot = k[0] + '|' + k[1]; hand = k[2]; }
+  else if (again.length && Math.random() < 0.35) { const k = pick(again).split('|'); spot = k[0] + '|' + k[1]; hand = k[2]; }
   else { spot = pick(spots); const r = Math.random(); hand = r < 0.62 ? pick(edges(spot)) : r < 0.85 ? pick([...CHARTS[spot].r, ...CHARTS[spot].c]) : cell(Math.floor(Math.random() * 13), Math.floor(Math.random() * 13)); }
   const b = best(spot, hand), keys = kind === 'open' ? ['F', 'R'] : ['F', 'C', 'R'], info = SPOTS.find((x) => x[0] === spot);
   return { type: kind, key: spot + '|' + hand, title: info[1], text: info[2], cards: suited(hand), opts: keys.map((k) => say(spot, k)), best: keys.indexOf(b), why: `${hand} is a ${say(spot, b).toLowerCase()} here.`, spot, hand };
@@ -153,7 +156,14 @@ export function question(kind, ctx) {
     for (const k of MIXED) { const s = ctx.score[k]; if (s && s.n >= 10 && s.ok / s.n < 0.75) bag.push(k, k, k); }
     kind = pick(bag);
   }
-  if (kind === 'spots') return spotQ(ctx.pool, ctx.recent) || chartQ('raise', ctx.miss);
+  // a third of chart questions come from hands you've really misplayed
+  const mine = (ctx.mine || []).filter((x) => kind === 'mine' || (only ? x.spot === only : x.spot.startsWith(kind + '|')));
+  if (kind === 'mine' || (['open', 'raise', 'three'].includes(kind) && mine.length > 4 && Math.random() < 0.33)) {
+    // trouble hands, with some good hands from the same seat so the answer isn't always fold
+    if (mine.length && (kind !== 'mine' || Math.random() < 0.65)) { let r = Math.random() * mine.reduce((t, x) => t + x.n, 0), x = mine[0]; for (x of mine) { r -= x.n; if (r <= 0) break; } return { ...chartQ('', ctx.miss, null, x.key), note: x.n }; }
+    const s = mine.length ? pick(mine).spot : 'open|UTG'; return chartQ('', ctx.miss, null, s + '|' + pick([...CHARTS[s].r, ...CHARTS[s].c]));
+  }
+  if (kind === 'spots') return spotQ(ctx.kinds && ctx.pool.some((x) => ctx.kinds.includes(x.tag)) ? ctx.pool.filter((x) => !x.tag || ctx.kinds.includes(x.tag)) : ctx.pool, ctx.recent) || chartQ('raise', ctx.miss);
   const F = { price: priceQ, outs: outsQ, size: sizeQ, two4: two4Q, odds: oddsQ, bluffp: bluffQ, combos: combosQ, spr: sprQ, sets: setsQ, board: boardQ, read: readQ, fold: () => foldQ(ctx.recent) };
   return F[kind] ? F[kind]() : chartQ(kind, ctx.miss, only);
 }

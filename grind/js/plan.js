@@ -82,6 +82,15 @@ export const LESSONS = {
     study: 'Import your latest hands. Open Leaks and compare "Before the plan" with "Since the plan". Then check the move-up list below and start the next round.' },
 };
 export const ROUND1 = ['openE', 'openL', 'facing', 'review', 'v3e', 'v3l', 'off', 'stack', 'mw1', 'mw2', 'review', 'riv1', 'riv2', 'off', 'size3', 'bluff', 'value', 'review', 'full', 'full', 'check'];
+/** Three weeks built from your own leaks (costliest first): preflop, then postflop, then your worst two again, then making more money. */
+export function personalPlan(leaks) {
+  const MAP = { tilt: ['tilt'], v3b: ['v3e', 'v3l'], loose: ['openE', 'facing'], stack: ['stack'], small: ['size3'], steal: ['openL'], multi: ['mw1', 'mw2'], river: ['riv1', 'riv2'], value: ['value'] };
+  const bad = leaks.filter((x) => x.state === 'leak' && MAP[x.id]).map((x) => x.id), pre = ['v3b', 'loose', 'stack', 'small', 'steal'], big = bad.filter((x) => x !== 'tilt').slice(0, 2);
+  const main = [...new Set([...(bad.includes('tilt') ? ['tilt'] : []), ...bad.filter((x) => pre.includes(x)).flatMap((x) => MAP[x]), ...bad.filter((x) => !pre.includes(x) && x !== 'tilt').flatMap((x) => MAP[x])])];
+  const again = big.map((x) => MAP[x][MAP[x].length - 1]), more = ['openE', 'openL', 'facing', 'value', 'bluff', 'size3', 'v3e', 'mw1', 'riv1', 'stack'].filter((x) => !main.includes(x));
+  const keep = main.slice(0, 13 - again.length), fill = more.slice(0, Math.max(0, 13 - again.length - keep.length)), play = [...keep, ...again, ...fill, 'full', 'full'];
+  let i = 0; return ['p', 'p', 'p', 'review', 'p', 'p', 'off', 'p', 'p', 'p', 'review', 'p', 'p', 'off', 'p', 'p', 'p', 'review', 'p', 'p', 'check'].map((x) => x === 'p' ? play[i++] : x);
+}
 /** Later rounds: a week on your two costliest leaks. */
 export const nextRound = (a, b) => [a, a, 'review', b, b, 'full', 'check'];
 export const QUESTIONS = ['Was my hand on the chart for that seat?', 'What did I think they had, and how did each bet change that?', 'What price was I getting, and did I win often enough for it?', 'If I bet: which worse hands call, or which better hands fold?'];
@@ -89,4 +98,4 @@ export const SIZES = [['Open raise', '3bb, plus 1bb for each limper'], ['3-bet i
 export const PRICES = [['One third of the pot', 20], ['Half the pot', 25], ['Two thirds of the pot', 29], ['Full pot', 33], ['Twice the pot', 40]];
 export const DRAWS = [['Flush draw', '20%', '35%'], ['Open-ended straight draw', '17%', '32%'], ['Gutshot', '9%', '17%'], ['Pair to a set', '4%', '8%']];
 export const PLAYERS = [['Calls everything', 'Never bluff. Bet your good hands bigger, on all three streets.'], ['Folds a lot', 'Raise their blinds and bet most flops when you\'re heads-up.'], ['Raises rarely', 'When they raise the turn or river, fold one pair.'], ['Raises constantly', 'Stay on the chart and let them bluff into your strong hands.']];
-export const TABLES = ["Look for several players seeing every flop, and short stacks who don't top up.", 'Sit with the loosest player on your right, so you act after them.', "Leave if everyone folds to raises or you can't spot anyone worse than you.", 'Stay at one table until you make fewer than two slips per 100 hands.'];
+export const TABLES = ["Look for several players seeing every flop, and short stacks who don't top up.", 'Sit with the loosest player on your right, so you act after them.', "Leave if everyone folds to raises or you can't spot anyone worse than you.", 'Stay at one table until you make fewer than 10 slips per 100 hands.'];

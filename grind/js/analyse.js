@@ -80,10 +80,11 @@ function slips(h) {
   const mine = h.acts.map((a, i) => [a, i]).filter(([a]) => a[1] === h.me && !['sb', 'bb', 'post'].includes(a[2]));
   const nLive = (st) => h.fln - new Set(h.acts.filter((a) => a[2] === 'fold' && a[0] !== 'P' && 'FTR'.indexOf(a[0]) < 'FTR'.indexOf(st)).map((a) => a[1])).size;
   let big = false, over = false, bluffed = false;
-  h.rc = null;
+  h.rc = null; h.rf = false; h.p40 = false;
   for (const [a, i] of mine) {
     const [st, , k, v, , pot, tc, ai] = a; inv += v / b;
-    if (st === 'P') { if (inv >= 40 && (k === 'raise' || k === 'call') && !TOP.has(h.name) && !big) { big = true; add('stack', i); } continue; }
+    if (st === 'P') { if (inv >= 40 && (k === 'raise' || k === 'call')) h.p40 = true; if (inv >= 40 && (k === 'raise' || k === 'call') && !TOP.has(h.name) && !big) { big = true; add('stack', i); } continue; }
+    if (st === 'R' && tc > 0 && tc / Math.max(0.01, pot - tc) >= 0.5 && strength(h.hole, h.board) <= 1) h.rf = true;
     if (k === 'fold') continue;
     const bd = boardAt(h, st), s = strength(h.hole, bd), draw = st !== 'R' && s === 0 ? drawOuts(h.hole, bd).length >= 4 : false;
     if ((k === 'bet' || k === 'raise') && s === 0 && !draw) {
@@ -171,3 +172,37 @@ export function stopTest(H, lim) {
   return { n, bb: t, skipped: H.length - n };
 }
 export function groups(H, key) { const m = new Map(); H.forEach((h) => { const k = key(h); if (!m.has(k)) m.set(k, []); m.get(k).push(h); }); return m; }
+
+/* ---------- tracking improvement: how often you make each mistake when you get the chance */
+const has = (h, ks) => h.slips.some(([k]) => ks.includes(k));
+/** id, name, what counts, mistakes, chances, target %, chances needed before judging, lessons, charts, drills */
+export const SKILLS = [
+  { id: 'open', leak: 'loose', name: 'Opening', what: 'opens and limps off the chart, and good opens folded', bad: (h) => has(h, ['open', 'limp', 'miss']), can: (h) => h.pf[0] && !h.pf[0].raises && !h.pf[0].limps && h.pos !== 'BB', aim: 5, min: 80, lessons: ['openE', 'openL'], charts: ['open|UTG', 'open|HJ', 'open|CO', 'open|BTN', 'open|SB'], drills: ['open'] },
+  { id: 'facing', leak: 'loose', name: 'Facing a raise', what: 'raises called with hands the chart folds', bad: (h) => has(h, ['callr']), can: (h) => h.pf[0] && h.pf[0].raises === 1, aim: 5, min: 80, lessons: ['facing', 'blinds'], charts: ['raise|IP', 'raise|SB', 'raise|BB'], drills: ['raise'] },
+  { id: 'v3b', leak: 'v3b', name: 'Folding to 3-bets', what: '3-bets you should have folded to', bad: (h) => has(h, ['v3b']), can: (h) => !!h.v3, aim: 10, min: 15, lessons: ['v3e', 'v3l'], charts: ['three|early', 'three|late'], drills: ['three'] },
+  { id: 'stack', leak: 'stack', name: 'Preflop all-ins', what: '40bb or more put in with less than QQ or AK', bad: (h) => has(h, ['stack']), can: (h) => h.p40, aim: 10, min: 5, lessons: ['stack', 'spr'], charts: [], drills: ['spr'] },
+  { id: 'multi', leak: 'multi', name: 'Multiway pots', what: 'bluffs, or big pots with one pair, against two or more players', bad: (h) => has(h, ['mwbluff', 'mwpair']), can: (h) => h.flop && h.fln > 2, aim: 10, min: 25, lessons: ['mw1', 'mw2'], charts: [], drills: ['fold'] },
+  { id: 'river', leak: 'river', name: 'Big river bets', what: 'big bets called with one pair or less', bad: (h) => has(h, ['river']), can: (h) => h.rf, aim: 25, min: 8, lessons: ['riv1', 'riv2', 'price'], charts: [], drills: ['price', 'combos'] },
+  { id: 'small', leak: 'small', name: '3-bet sizes', what: '3-bets that were too small', bad: (h) => has(h, ['small']), can: (h) => h.pf[0] && h.pf[0].raises === 1 && h.pf[0].k === 'raise', aim: 10, min: 15, lessons: ['size3'], charts: [], drills: ['size'] },
+  { id: 'tilt', leak: 'tilt', name: 'Stopping in time', what: 'hands dealt after two lost stacks in a day', bad: (h) => h.pastStop, can: () => true, aim: 0, min: 300, lessons: ['tilt'], charts: [], drills: [] },
+];
+export function skillRate(H, sk) { const c = H.filter(sk.can), b = c.filter(sk.bad); return { n: c.length, bad: b.length, pct: c.length ? 100 * b.length / c.length : null, bb: sum(b, (h) => bbOf(h) - h.ifFold) }; }
+/** Compares before and since, and says how sure it is. The z value is a standard two-proportion test. */
+export function verdict(b, a, sk) {
+  if (!a.n) return { s: 'wait', t: 'No hands since the plan began' };
+  if (a.n < sk.min) return { s: 'wait', t: `Too early: ${a.n} of ${sk.min} chances` };
+  const on = a.pct <= sk.aim; if (!b.n) return on ? { s: 'good', t: 'On target' } : { s: 'work', t: 'Above target' };
+  const p = (a.bad + b.bad) / (a.n + b.n), se = Math.sqrt(p * (1 - p) * (1 / a.n + 1 / b.n)), z = se ? (b.pct - a.pct) / 100 / se : 0;
+  if (on) return { s: 'good', t: b.pct <= sk.aim ? 'Still on target' : 'Fixed so far. Keep it there' };
+  if (z >= 1.64) return { s: 'good', t: 'Clearly better' }; if (z >= 0.7) return { s: 'mid', t: 'Looks better, not certain yet' };
+  if (z <= -1.64) return { s: 'bad', t: 'Clearly worse' }; if (z <= -0.7) return { s: 'bad', t: 'Slipping back' }; return { s: 'mid', t: 'No real change yet' };
+}
+/** Everything that breaks a rule, per 100 hands. Playing on after the stop is tracked by itself. */
+export const TABLE_SLIPS = Object.keys(SLIPS).filter((k) => k !== 'tilt');
+export const per100 = (H) => H.length ? 100 * slipCount(H, TABLE_SLIPS) / H.length : 0;
+/** Your own trouble hands: the ones you keep playing where the chart folds them. */
+export function trouble(H) {
+  const m = new Map();
+  for (const h of H) { const s = h.slips.find(([k]) => ['open', 'callr', 'v3b'].includes(k)); if (!s) continue; const f = h.pf[0], spot = s[0] === 'v3b' ? h.spot[0] : f.raises ? 'raise|' + (h.pos === 'SB' || h.pos === 'BB' ? h.pos : 'IP') : 'open|' + h.pos, k = spot + '|' + h.name, x = m.get(k) || { key: k, spot, hand: h.name, n: 0, bb: 0 }; x.n++; x.bb += bbOf(h) - h.ifFold; m.set(k, x); }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.bb - b.bb);
+}
