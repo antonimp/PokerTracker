@@ -5,7 +5,7 @@ app, works offline, and keeps everything on your phone.
 
 ## What it does
 
-- **Today**: the day's one focus, a checklist of lessons and exercises, the rule to follow, what counts as a slip, and a pass mark
+- **Today**: each day in three timed parts. Study (lessons, charts, practice), use it in your game (three or four "when this, do that" rules, what to leave alone, a pass mark, how the 90 minutes go), and look back (import, review slips, one line for next time). Steps tick themselves where the app can tell
 - **Plan**: 21 days ordered by what your own hands show costs you most, then week-long rounds on your two costliest leaks, with a checklist for moving up in stakes
 - **Progress**: your hands before the plan are the starting point. Eight skills show how often you get each one wrong, before and since, with a plain verdict on whether the change is real yet. Also slips over time, your trouble hands, week by week, and what you know next to what you do
 - **Leaks**: reads your CoinPoker hands and ranks what costs you most, with your downswing, results by seat and time of day, stats next to a usual range, and a test of stopping after a bad loss
