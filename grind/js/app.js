@@ -23,7 +23,7 @@ const fromIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new 
 const fmt = (d, o) => d.toLocaleDateString('en-GB', o), short = (d) => fmt(d, { day: 'numeric', month: 'short' }), when = (ms) => fmt(new Date(ms), { day: 'numeric', month: 'short' }) + ', ' + new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /* ---------- state */
-const fresh = () => ({ v: 1, theme: 'auto', plan: { stake: 0.1, rounds: [{ start: iso(addD(new Date(), 2)), days: ROUND1, hold: {}, log: {} }] }, pre: {}, session: null, sessions: [], lost: { day: 0, n: 0 }, train: { score: {}, days: {}, miss: {}, by: {} }, done: {}, memo: {}, rev: {}, bank: '', filter: { period: 'all', min: 0.1 } });
+const fresh = () => ({ v: 1, theme: 'auto', plan: { stake: 0.1, rounds: [{ start: iso(new Date()), days: ROUND1, hold: {}, log: {} }] }, pre: {}, session: null, sessions: [], lost: { day: 0, n: 0 }, train: { score: {}, days: {}, miss: {}, by: {} }, done: {}, memo: {}, rev: {}, bank: '', filter: { period: 'all', min: 0.1 } });
 let S = fresh(), H = [], pool = [], mine = [], saveT = 0;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => store.saveState(S).catch(() => toast("Couldn't save. Your phone may be out of space.")), 120); };
 const today = () => dayKey(Date.now()), lostToday = () => S.lost.day === today() ? S.lost.n : 0;
@@ -40,7 +40,7 @@ function rebuild() { pool = spotPool(H); mine = trouble(core()); own = null; fit
 /** Swaps the standard plan for a personal one, only while nothing has been done yet. */
 function fitPlan(force) {
   const R = S.plan.rounds[0]; if (S.plan.rounds.length > 1 || (!force && (S.plan.fit === 'off' || S.plan.fit > 0))) return false;
-  if (ownLeaks().n < 300 || (!force && (R.days.some((_, i) => dayResult(R, i).done) || keyOf(fromIso(R.start)) < today()))) return false;
+  if (ownLeaks().n < 300 || (!force && Object.values(R.log).some((l) => l.done))) return false;
   R.days = personalPlan(ownLeaks().L); S.plan.fit = ownLeaks().n; save(); return true;
 }
 /** Extra lessons for a day. Any the plan would miss are spread over it. */
@@ -397,7 +397,7 @@ function vSettings() {
     + `<section class="sec soft"><h2>Backup</h2><p>Everything lives in this app on this phone. Deleting the Home Screen icon deletes it, so save a backup now and then.</p><div class="row"><button data-a="backup">Save a backup</button><button data-a="restore">Restore one</button></div></section>`
     + `<section class="sec"><h2>Appearance</h2>${chips('theme', [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']], S.theme)}</section>`
     + (ses.length ? `<section class="sec soft"><h2>Your sessions</h2><div>${ses.map((s) => `<div class="li"><span></span><span class="t"><b>${when(s.start)}</b><span>${Math.round((s.end - s.start) / 6e4)} min${s.lost ? `, ${pl(s.lost, 'stack')} lost` : ''}${s.note ? '. ' + esc(s.note) : ''}</span></span><b>${s.mood ? s.mood + ' of 5' : ''}</b></div>`).join('')}</div></section>` : '')
-    + `<section class="sec"><h2>CoinPoker's rules</h2><p>Since June 2026 CoinPoker bans charts, solvers and training apps while its app is open. Use this app before and after you play. During a session it shows only a timer and your stop rule.</p></section><section class="sec soft"><h2>Good to know</h2><p>Results over a few thousand hands are mostly noise. Trust how often you fold, call and raise before you trust the money.</p><p>If playing stops being fun, or you catch yourself trying to win money back, take a proper break. BeGambleAware.org has free, confidential help.</p></section><section class="sec"><h2>Start over</h2><div class="row"><button data-a="wipe:hands">Delete all hands</button><button data-a="wipe:plan">Reset plan and practice</button></div><p class="mut sm">Version 1.2.0</p></section>`;
+    + `<section class="sec"><h2>CoinPoker's rules</h2><p>Since June 2026 CoinPoker bans charts, solvers and training apps while its app is open. Use this app before and after you play. During a session it shows only a timer and your stop rule.</p></section><section class="sec soft"><h2>Good to know</h2><p>Results over a few thousand hands are mostly noise. Trust how often you fold, call and raise before you trust the money.</p><p>If playing stops being fun, or you catch yourself trying to win money back, take a proper break. BeGambleAware.org has free, confidential help.</p></section><section class="sec"><h2>Start over</h2><div class="row"><button data-a="wipe:hands">Delete all hands</button><button data-a="wipe:plan">Reset plan and practice</button></div><p class="mut sm">Version 1.2.1</p></section>`;
 }
 
 /* ---------- moving around */
@@ -503,9 +503,12 @@ async function restoreFile(f) {
   } catch (e) { toast("That isn't a backup from this app."); }
 }
 
+/** Version 1.2.1: the first plan used to wait two days. If nothing's been done yet, it starts on 26 December instead. */
+function startToday() { const R = S.plan.rounds[0]; if (!S.plan.moved && S.plan.rounds.length === 1 && R.start === '2026-12-28' && !Object.values(R.log).some((l) => l.done)) R.start = '2026-12-26'; if (!S.plan.moved) { S.plan.moved = true; save(); } }
+
 /* ---------- start */
 (async () => {
-  try { await store.start(); const [s, h] = await Promise.all([store.loadState(), store.loadHands()]); if (s) S = { ...fresh(), ...s }; H = prepare(h); rebuild(); if (!s) save(); }
+  try { await store.start(); const [s, h] = await Promise.all([store.loadState(), store.loadHands()]); if (s) S = { ...fresh(), ...s }; startToday(); H = prepare(h); rebuild(); if (!s) save(); }
   catch (e) { toast("This browser won't let the app save. Turn off private browsing."); }
   theme(); if (location.hash && location.hash !== '#back') hist.push(location.hash); render(); if (S.session) wake();
   if ('serviceWorker' in navigator) { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S.session) toast('A new version is ready.', ['Reload', 'reload']); }); }
